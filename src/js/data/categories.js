@@ -10,7 +10,7 @@ export const CATEGORIES = [
     slug: 'jeans',
     tagline: 'Slim, Straight & Selvedge Denim',
     itemCount: '48 Styles',
-    image: 'https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=700&q=80'
+    image: 'https://images.unsplash.com/photo-1520965608146-71b8d5dc13b2?auto=format&fit=crop&w=700&q=80'
   },
   {
     id: 'cat-tshirts',

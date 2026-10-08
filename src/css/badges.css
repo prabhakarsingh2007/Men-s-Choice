@@ -1,0 +1,62 @@
+/**
+ * MEN'S CHOICE — Badges System
+ * Variants: NEW, SALE, BEST SELLER, OUT OF STOCK
+ * Minimalist, tailored luxury e-commerce tags
+ */
+
+.mc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-primary);
+  font-size: 0.6875rem; /* 11px */
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-xs);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 1. NEW Badge — Crisp Solid Black */
+.mc-badge-new {
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  border: 1px solid var(--color-primary);
+}
+
+/* 2. SALE Badge — Pure Accent Red */
+.mc-badge-sale {
+  background-color: var(--color-sale);
+  color: var(--color-bg);
+  border: 1px solid var(--color-sale);
+}
+
+/* 3. BEST SELLER Badge — Refined Warm Gold/Bronze */
+.mc-badge-bestseller {
+  background-color: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
+/* 4. OUT OF STOCK Badge — Muted Neutral Slate */
+.mc-badge-out-of-stock {
+  background-color: var(--color-bg-soft);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+/* Badge Sizes & Overlays */
+.mc-badge-pill {
+  border-radius: var(--radius-full);
+}
+
+.mc-badge-discount {
+  background-color: #FEF2F2;
+  color: var(--color-sale);
+  font-weight: var(--font-weight-bold);
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-xs);
+}

@@ -1,0 +1,335 @@
+/**
+ * MEN'S CHOICE — Announcement Bar & Navbar Component
+ * Desktop, Tablet & Mobile responsive navigation with mobile drawer
+ */
+
+/* 1. Top Announcement Bar */
+.mc-announcement-bar {
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  font-family: var(--font-family-primary);
+  font-size: 0.75rem; /* 12px */
+  letter-spacing: 0.04em;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
+  z-index: var(--z-header);
+}
+
+.mc-announcement-container {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.mc-announcement-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: var(--font-weight-medium);
+  margin: 0 auto;
+}
+
+.mc-announcement-links {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  color: var(--color-text-inverse-muted);
+  font-size: 0.6875rem;
+}
+
+.mc-announcement-link {
+  color: var(--color-text-inverse-muted);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: color var(--transition-fast);
+}
+
+.mc-announcement-link:hover {
+  color: #FFFFFF;
+}
+
+@media (max-width: 860px) {
+  .mc-announcement-links {
+    display: none;
+  }
+}
+
+/* 2. Main Header & Navbar */
+.mc-header {
+  position: sticky;
+  top: 0;
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border);
+  z-index: var(--z-header);
+  transition: all var(--transition-normal);
+}
+
+.mc-header-inner {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 var(--container-pad);
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+/* Left Brand Logo */
+.mc-nav-brand {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.mc-nav-logo-desktop {
+  height: 38px;
+  width: auto;
+  display: block;
+}
+
+.mc-nav-logo-mobile {
+  height: 32px;
+  width: auto;
+  display: none;
+}
+
+/* Center Navigation Links */
+.mc-nav-center {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mc-nav-link {
+  font-family: var(--font-family-primary);
+  font-size: 0.875rem; /* 14px */
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  padding: 0.5rem 0;
+  position: relative;
+  transition: color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.mc-nav-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0%;
+  height: 2px;
+  background-color: var(--color-primary);
+  transition: width var(--transition-normal);
+}
+
+.mc-nav-link:hover,
+.mc-nav-link.is-active {
+  color: var(--color-primary);
+}
+
+.mc-nav-link:hover::after,
+.mc-nav-link.is-active::after {
+  width: 100%;
+}
+
+.mc-nav-link-sale {
+  color: var(--color-sale);
+}
+
+.mc-nav-link-sale::after {
+  background-color: var(--color-sale);
+}
+
+/* Right Action Icons */
+.mc-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.mc-nav-icon-btn {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  position: relative;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  text-decoration: none;
+}
+
+.mc-nav-icon-btn:hover {
+  background-color: var(--color-bg-soft);
+  color: var(--color-primary);
+}
+
+/* Badge Counters for Bag and Wishlist */
+.mc-icon-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-size: 0.625rem; /* 10px */
+  font-weight: var(--font-weight-bold);
+  min-width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.mc-icon-badge-sale {
+  background-color: var(--color-sale);
+}
+
+/* Mobile Hamburger Toggle */
+.mc-nav-toggle-btn {
+  display: none;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+/* Responsive Navbar Breakpoints */
+@media (max-width: 1100px) {
+  .mc-nav-center {
+    gap: 1rem;
+  }
+  .mc-nav-link {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 960px) {
+  .mc-nav-center {
+    display: none;
+  }
+  .mc-nav-toggle-btn {
+    display: flex;
+  }
+  .mc-nav-logo-desktop {
+    display: none;
+  }
+  .mc-nav-logo-mobile {
+    display: block;
+  }
+  .mc-header-inner {
+    height: 64px;
+  }
+}
+
+/* 3. Mobile Slide-in Drawer */
+.mc-mobile-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+  z-index: var(--z-modal);
+}
+
+.mc-mobile-drawer-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.mc-mobile-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 320px;
+  max-width: 85vw;
+  background-color: var(--color-bg);
+  box-shadow: var(--shadow-dropdown);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: calc(var(--z-modal) + 1);
+}
+
+.mc-mobile-drawer-overlay.is-open .mc-mobile-drawer {
+  transform: translateX(0);
+}
+
+.mc-drawer-header {
+  padding: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mc-drawer-body {
+  padding: 1.25rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex-grow: 1;
+}
+
+.mc-drawer-link {
+  font-family: var(--font-family-primary);
+  font-size: 1rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  padding: 0.75rem 0.5rem;
+  border-radius: var(--radius-xs);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background-color var(--transition-fast);
+}
+
+.mc-drawer-link:hover {
+  background-color: var(--color-bg-soft);
+}
+
+.mc-drawer-link-sale {
+  color: var(--color-sale);
+  font-weight: var(--font-weight-semibold);
+}
+
+.mc-drawer-footer {
+  padding: 1.25rem;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}

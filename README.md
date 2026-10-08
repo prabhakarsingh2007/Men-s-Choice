@@ -1,0 +1,146 @@
+# MEN'S CHOICE — Modern & Premium Men's Fashion E-Commerce
+
+> **Your Style, Your Choice.**
+
+[![Brand](https://img.shields.io/badge/Brand-MEN'S%20CHOICE-111111?style=for-the-badge)](https://github.com/prabhakarsingh2007/Men-s-Choice.git)
+[![Phase](https://img.shields.io/badge/Phase%201-Brand%20Identity%20%26%20Design%20System-16A34A?style=for-the-badge)](https://github.com/prabhakarsingh2007/Men-s-Choice.git)
+
+---
+
+## Overview
+
+**MEN'S CHOICE** is an editorial, high-end men's fashion e-commerce platform built with modern architectural precision, clean typography, neutral luxury aesthetics, and reusable component foundations.
+
+Phase 1 establishes the foundational brand identity, design tokens, responsive layout framework, SVG asset system, and core UI component architecture.
+
+---
+
+## 1. Brand Identity & Positioning
+
+* **Brand Name:** MEN'S CHOICE
+* **Tagline:** *Your Style, Your Choice.*
+* **Positioning:** Modern, premium, and trustworthy men's fashion e-commerce brand.
+* **Aesthetic Tone:** Tailored luxury, high contrast, clean editorial typography, and zero artificial clutter.
+
+---
+
+## 2. Logo System
+
+Located in `src/assets/logo/`:
+
+* **Desktop Logo (`logo-desktop.svg`):** Full brand lockup with monogram, primary wordmark, and official tagline.
+* **White Logo (`logo-white.svg`):** Inverted version for dark backdrops and the footer.
+* **Mobile Logo (`logo-mobile.svg`):** Compact horizontal lockup tailored for mobile viewports.
+* **MC Monogram (`logo-monogram.svg`):** Interlocking architectural M and C emblem.
+* **Favicon (`favicon.svg`):** Square vector icon ready for browser tabs and web clip icons.
+* **Dark Logo (`logo-dark.svg`):** Crisp monochrome dark version.
+
+---
+
+## 3. Color System
+
+Tokens defined in `src/css/tokens.css`:
+
+| Token | CSS Variable | Hex Code | Description |
+|---|---|---|---|
+| **Primary** | `--color-primary` | `#111111` | Deep luxury black |
+| **Secondary** | `--color-secondary` | `#2B2B2B` | Charcoal secondary |
+| **Background** | `--color-bg` | `#FFFFFF` | Pure white canvas |
+| **Soft Background**| `--color-bg-soft` | `#F7F7F7` | Neutral gray backdrop |
+| **Primary Text** | `--color-text-primary`| `#111111` | High-contrast headline text |
+| **Secondary Text**| `--color-text-secondary`| `#6B7280` | Muted descriptions & metadata |
+| **Border** | `--color-border` | `#E5E7EB` | Subtle dividing lines |
+| **Success** | `--color-success` | `#16A34A` | Validations and confirmations |
+| **Error** | `--color-error` | `#DC2626` | Form errors & alerts |
+| **Sale** | `--color-sale` | `#DC2626` | Promotional badges & price discounts |
+
+---
+
+## 4. Typography Scale
+
+Powered by **Inter** and **Manrope** Google Fonts:
+
+* **Display:** `clamp(2.5rem, 5vw, 3.5rem)` (56px) / Weight: 800 / Line height: 1.15
+* **H1:** `clamp(2rem, 3.5vw, 2.5rem)` (40px) / Weight: 700 / Line height: 1.15
+* **H2:** `clamp(1.5rem, 2.5vw, 2rem)` (32px) / Weight: 600 / Line height: 1.2
+* **H3:** `clamp(1.25rem, 2vw, 1.5rem)` (24px) / Weight: 600 / Line height: 1.3
+* **H4:** `1.125rem` (18px) / Weight: 600 / Line height: 1.4
+* **Body:** `1rem` (16px) / Weight: 400 / Line height: 1.65
+* **Small:** `0.875rem` (14px) / Weight: 400 / Line height: 1.5
+* **Caption:** `0.75rem` (12px) / Weight: 600 / Letter-spacing: 0.15em (Uppercase)
+
+---
+
+## 5. Lucide Icon System
+
+Unified 24x24 SVG icons with a consistent 1.75px stroke width:
+
+* **Navigation & Commerce:** Search, User, Shopping Bag, Heart (outline & filled), Menu, Close
+* **Directions & Filters:** Arrow Right, Arrow Left, Chevron Down, Filter, Sort
+* **Ratings & Feedback:** Star (filled & outline), Check, Eye, Eye Off
+* **Assurances & Actions:** Truck (Free Delivery), Return (15-Day Returns), Secure Payment (Encrypted), Location, Edit, Delete, Plus, Minus
+* **Socials:** Instagram, Facebook, X (Twitter), YouTube
+
+---
+
+## 6. Component Architecture
+
+* **Button System (`src/css/buttons.css`):**
+  * Variants: Primary, Secondary, Outline, Ghost, Disabled
+  * Sizes: `sm`, `md`, `lg`, icon-only, full-width
+  * Supported states: Default, Hover, Active, Focus-visible, Disabled
+* **Input System (`src/css/inputs.css`):**
+  * Form controls: Text, Email, Password (with interactive eye toggle), Search (with icon), Select, Checkbox, Radio
+  * Validation states: Default, Focus, Error, Disabled, Success
+* **Badges (`src/css/badges.css`):**
+  * `NEW`, `SALE`, `BEST SELLER`, `OUT OF STOCK`, dynamic `% OFF` discounts
+* **Product Card (`src/css/product-card.css`, `src/js/components/product-card.js`):**
+  * Multiple product angle previews (Front, Back, Side, Detail)
+  * Interactive wishlist toggle
+  * Star ratings and review count
+  * Current price, strikethrough original price, discount percentage
+  * Quick View and Add to Cart interactive states
+* **Multi-Image Architecture (`src/js/data/products.js`):**
+  * Prepared data structure for single products having 4 distinct angles (Front, Back, Side/Model, Detail/Close-up) without creating separate product entries. Ready for Phase 2+ Product Details page.
+* **Category Card (`src/css/category-card.css`, `src/js/components/category-card.js`):**
+  * 6 menswear categories: Jeans, T-Shirts, Shirts, Trousers, Jackets, Shoes
+  * Scrim overlay, hover zoom, and animated arrow
+* **Announcement Bar (`src/js/components/announcement-bar.js`):**
+  * Free delivery threshold, return assurances, secure checkout, and order tracking
+* **Navbar Component (`src/js/components/navbar.js`):**
+  * Desktop navigation bar with category links and action badges
+  * Responsive mobile drawer navigation with smooth slide-in transition
+* **Footer Component (`src/js/components/footer.js`):**
+  * Brand column, quick links, help links, legal links, newsletter subscription, and payment partner badges
+
+---
+
+## 7. Responsive Breakpoints
+
+* **Desktop:** 1440px+ (4-column product grid, 6-column category cards, full horizontal nav)
+* **Tablet:** 768px (2 to 3 column fluid grid, compact category layout, hamburger toggle)
+* **Mobile:** 390px (Full slide-in drawer, stacked actions, 0 horizontal overflow)
+
+---
+
+## 8. Development & Build
+
+```bash
+# Install dependencies
+npm install
+
+# Start local development server
+npm run dev
+
+# Build production bundle
+npm run build
+
+# Preview production build
+npm run preview
+```
+
+---
+
+## Repository
+
+* **GitHub:** [https://github.com/prabhakarsingh2007/Men-s-Choice.git](https://github.com/prabhakarsingh2007/Men-s-Choice.git)

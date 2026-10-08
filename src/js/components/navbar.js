@@ -1,6 +1,6 @@
 /**
  * MEN'S CHOICE — Navbar Component
- * Reusable main header with responsive drawer navigation
+ * Reusable main header with responsive drawer navigation and route awareness
  */
 
 import { getIcon } from '../icons.js';
@@ -8,6 +8,14 @@ import { getIcon } from '../icons.js';
 export function createNavbar() {
   const header = document.createElement('header');
   header.className = 'mc-header';
+
+  const currentPath = window.location.pathname;
+  const searchParams = new URLSearchParams(window.location.search);
+  const activeCategory = searchParams.get('category') || '';
+  const activeBadge = searchParams.get('badge') || '';
+
+  const isHome = currentPath.endsWith('home.html') || currentPath === '/' || currentPath.endsWith('index.html');
+  const isShop = currentPath.endsWith('shop.html');
 
   header.innerHTML = `
     <div class="mc-header-inner">
@@ -17,41 +25,41 @@ export function createNavbar() {
       </button>
 
       <!-- Brand Logo -->
-      <a href="/" class="mc-nav-brand" aria-label="MEN'S CHOICE Home">
+      <a href="/home.html" class="mc-nav-brand" aria-label="MEN'S CHOICE Home">
         <img src="/src/assets/logo/logo-desktop.svg" alt="MEN'S CHOICE" class="mc-nav-logo-desktop" />
         <img src="/src/assets/logo/logo-mobile.svg" alt="MEN'S CHOICE" class="mc-nav-logo-mobile" />
       </a>
 
       <!-- Center Navigation Links -->
       <nav class="mc-nav-center" aria-label="Main Navigation">
-        <a href="#home" class="mc-nav-link is-active">Home</a>
-        <a href="#shop" class="mc-nav-link">Shop</a>
-        <a href="#jeans" class="mc-nav-link">Jeans</a>
-        <a href="#shirts" class="mc-nav-link">Shirts</a>
-        <a href="#tshirts" class="mc-nav-link">T-Shirts</a>
-        <a href="#trousers" class="mc-nav-link">Trousers</a>
-        <a href="#jackets" class="mc-nav-link">Jackets</a>
-        <a href="#new-arrivals" class="mc-nav-link">New Arrivals</a>
-        <a href="#sale" class="mc-nav-link mc-nav-link-sale">Sale</a>
+        <a href="/home.html" class="mc-nav-link ${isHome ? 'is-active' : ''}">Home</a>
+        <a href="/shop.html" class="mc-nav-link ${isShop && !activeCategory && !activeBadge ? 'is-active' : ''}">Shop</a>
+        <a href="/shop.html?category=Jeans" class="mc-nav-link ${isShop && activeCategory === 'Jeans' ? 'is-active' : ''}">Jeans</a>
+        <a href="/shop.html?category=Shirts" class="mc-nav-link ${isShop && activeCategory === 'Shirts' ? 'is-active' : ''}">Shirts</a>
+        <a href="/shop.html?category=T-Shirts" class="mc-nav-link ${isShop && activeCategory === 'T-Shirts' ? 'is-active' : ''}">T-Shirts</a>
+        <a href="/shop.html?category=Trousers" class="mc-nav-link ${isShop && activeCategory === 'Trousers' ? 'is-active' : ''}">Trousers</a>
+        <a href="/shop.html?category=Jackets" class="mc-nav-link ${isShop && activeCategory === 'Jackets' ? 'is-active' : ''}">Jackets</a>
+        <a href="/shop.html?sort=newest" class="mc-nav-link">New Arrivals</a>
+        <a href="/shop.html?badge=SALE" class="mc-nav-link mc-nav-link-sale ${isShop && activeBadge === 'SALE' ? 'is-active' : ''}">Sale</a>
       </nav>
 
       <!-- Right Action Icons -->
       <div class="mc-nav-actions">
-        <button type="button" class="mc-nav-icon-btn" id="mc-nav-search-btn" aria-label="Search products">
+        <a href="/shop.html" class="mc-nav-icon-btn" id="mc-nav-search-btn" aria-label="Search products">
           ${getIcon('search', { size: 20 })}
-        </button>
+        </a>
 
-        <a href="#wishlist" class="mc-nav-icon-btn" aria-label="Wishlist">
+        <a href="/shop.html" class="mc-nav-icon-btn" aria-label="Wishlist">
           ${getIcon('heart', { size: 20 })}
           <span class="mc-icon-badge" id="mc-wishlist-count">2</span>
         </a>
 
-        <a href="#cart" class="mc-nav-icon-btn" aria-label="Shopping Cart">
+        <a href="/shop.html" class="mc-nav-icon-btn" aria-label="Shopping Cart">
           ${getIcon('shopping-bag', { size: 20 })}
           <span class="mc-icon-badge mc-icon-badge-sale" id="mc-cart-count">1</span>
         </a>
 
-        <a href="#account" class="mc-nav-icon-btn" aria-label="My Account">
+        <a href="/home.html" class="mc-nav-icon-btn" aria-label="My Account">
           ${getIcon('user', { size: 20 })}
         </a>
       </div>
@@ -68,39 +76,39 @@ export function createNavbar() {
         </div>
 
         <div class="mc-drawer-body">
-          <a href="#home" class="mc-drawer-link">
+          <a href="/home.html" class="mc-drawer-link">
             <span>Home</span>
             ${getIcon('arrow-right', { size: 16 })}
           </a>
-          <a href="#shop" class="mc-drawer-link">
+          <a href="/shop.html" class="mc-drawer-link">
             <span>Shop All</span>
             ${getIcon('arrow-right', { size: 16 })}
           </a>
-          <a href="#jeans" class="mc-drawer-link">
+          <a href="/shop.html?category=Jeans" class="mc-drawer-link">
             <span>Jeans</span>
             ${getIcon('arrow-right', { size: 16 })}
           </a>
-          <a href="#shirts" class="mc-drawer-link">
+          <a href="/shop.html?category=Shirts" class="mc-drawer-link">
             <span>Shirts</span>
             ${getIcon('arrow-right', { size: 16 })}
           </a>
-          <a href="#tshirts" class="mc-drawer-link">
+          <a href="/shop.html?category=T-Shirts" class="mc-drawer-link">
             <span>T-Shirts</span>
             ${getIcon('arrow-right', { size: 16 })}
           </a>
-          <a href="#trousers" class="mc-drawer-link">
+          <a href="/shop.html?category=Trousers" class="mc-drawer-link">
             <span>Trousers</span>
             ${getIcon('arrow-right', { size: 16 })}
           </a>
-          <a href="#jackets" class="mc-drawer-link">
+          <a href="/shop.html?category=Jackets" class="mc-drawer-link">
             <span>Jackets</span>
             ${getIcon('arrow-right', { size: 16 })}
           </a>
-          <a href="#new-arrivals" class="mc-drawer-link">
+          <a href="/shop.html?sort=newest" class="mc-drawer-link">
             <span>New Arrivals</span>
             <span class="mc-badge mc-badge-new">NEW</span>
           </a>
-          <a href="#sale" class="mc-drawer-link mc-drawer-link-sale">
+          <a href="/shop.html?badge=SALE" class="mc-drawer-link mc-drawer-link-sale">
             <span>Sale & Offers</span>
             <span class="mc-badge mc-badge-sale">HOT</span>
           </a>

@@ -6,7 +6,7 @@ import { getIcon } from '../icons.js';
 
 export function createCategoryCard(category) {
   const card = document.createElement('a');
-  card.href = `#category-${category.slug}`;
+  card.href = `/shop.html?category=${encodeURIComponent(category.name)}`;
   card.className = 'mc-category-card';
   card.dataset.category = category.slug;
   card.setAttribute('aria-label', `Shop ${category.name}`);

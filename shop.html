@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop Men's Fashion & Jeans — MEN'S CHOICE</title>
+  <meta name="description" content="Explore MEN'S CHOICE premium men's fashion. Shop denim jeans, shirts, t-shirts, trousers, jackets, and accessories." />
+  <link rel="icon" type="image/svg+xml" href="/src/assets/logo/favicon.svg" />
+  <link rel="stylesheet" href="/src/css/main.css" />
+</head>
+<body>
+  <!-- Top Announcement Bar -->
+  <div id="announcement-mount"></div>
+
+  <!-- Main Navigation Bar -->
+  <div id="navbar-mount"></div>
+
+  <main class="mc-container" style="padding-bottom: 4rem;">
+    <!-- Breadcrumb Navigation -->
+    <nav class="mc-breadcrumb" aria-label="Breadcrumb">
+      <a href="/home.html" class="mc-breadcrumb-link">Home</a>
+      <span class="mc-breadcrumb-sep">/</span>
+      <a href="/shop.html" class="mc-breadcrumb-link">Shop</a>
+      <span class="mc-breadcrumb-sep">/</span>
+      <span class="mc-breadcrumb-current" id="mc-breadcrumb-category">Jeans</span>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="mc-shop-header">
+      <h1 class="mc-shop-title" id="mc-shop-title">Shop Men's Fashion</h1>
+      <p class="mc-shop-subtitle" id="mc-shop-subtitle">
+        Discover the latest styles for every occasion. Curated fits, premium fabrics, and tailored silhouettes.
+      </p>
+    </header>
+
+    <!-- Category Navigation Tabs -->
+    <nav class="mc-category-tabs" id="mc-category-tabs" aria-label="Category Navigation">
+      <button type="button" class="mc-cat-tab" data-category="All">All</button>
+      <button type="button" class="mc-cat-tab is-active" data-category="Jeans">Jeans</button>
+      <button type="button" class="mc-cat-tab" data-category="T-Shirts">T-Shirts</button>
+      <button type="button" class="mc-cat-tab" data-category="Shirts">Shirts</button>
+      <button type="button" class="mc-cat-tab" data-category="Trousers">Trousers</button>
+      <button type="button" class="mc-cat-tab" data-category="Jackets">Jackets</button>
+      <button type="button" class="mc-cat-tab" data-category="Shoes">Shoes</button>
+      <button type="button" class="mc-cat-tab" data-category="Accessories">Accessories</button>
+    </nav>
+
+    <!-- Jeans Fit Filter Bar (Primary Category Focus) -->
+    <div class="mc-fit-pills-bar" id="mc-fit-pills-bar">
+      <div class="mc-fit-pills-header">Filter by Fit:</div>
+      <div class="mc-fit-pills-row" id="mc-fit-pills-row">
+        <button type="button" class="mc-fit-pill" data-fit="Slim Fit">Slim Fit</button>
+        <button type="button" class="mc-fit-pill" data-fit="Regular Fit">Regular Fit</button>
+        <button type="button" class="mc-fit-pill" data-fit="Straight Fit">Straight Fit</button>
+        <button type="button" class="mc-fit-pill" data-fit="Relaxed Fit">Relaxed Fit</button>
+        <button type="button" class="mc-fit-pill" data-fit="Skinny Fit">Skinny Fit</button>
+        <button type="button" class="mc-fit-pill" data-fit="Tapered Fit">Tapered Fit</button>
+        <button type="button" class="mc-fit-pill" data-fit="Baggy Fit">Baggy Fit</button>
+      </div>
+    </div>
+
+    <!-- Controls Bar (Search, Count, Sort, Mobile Filter) -->
+    <div class="mc-controls-bar">
+      <!-- Search Input -->
+      <div class="mc-search-box">
+        <span class="mc-search-icon-left" id="search-icon-mount"></span>
+        <input type="search" id="mc-search-input" class="mc-search-input" placeholder="Search jeans, shirts, jackets..." aria-label="Search products" />
+        <button type="button" id="mc-search-clear-btn" class="mc-search-clear-btn" aria-label="Clear search">
+          <span id="search-clear-icon-mount"></span>
+        </button>
+      </div>
+
+      <!-- Mobile Filter Trigger -->
+      <button type="button" id="mc-mobile-filter-trigger" class="mc-mobile-filter-trigger">
+        <span id="mobile-filter-icon-mount"></span>
+        <span>Filter & Refine</span>
+      </button>
+
+      <div class="mc-controls-right">
+        <!-- Product Count -->
+        <span class="mc-product-count" id="mc-product-count">0 Products</span>
+
+        <!-- Sort Selector -->
+        <div class="mc-sort-wrap">
+          <label for="mc-sort-select" class="mc-sort-label">Sort by:</label>
+          <select id="mc-sort-select" class="mc-sort-select">
+            <option value="recommended">Recommended</option>
+            <option value="newest">Newest</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+            <option value="rating">Highest Rated</option>
+            <option value="popular">Most Popular</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Filter Chips Bar -->
+    <div class="mc-active-chips-bar" id="mc-active-chips-bar" style="display: none;">
+      <span class="mc-chips-label">Active Filters:</span>
+      <div id="mc-chips-list" style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;"></div>
+      <button type="button" id="mc-clear-all-chips-btn" class="mc-clear-all-btn">Clear All</button>
+    </div>
+
+    <!-- Shop Layout Grid (Filter Sidebar + Product Cards) -->
+    <div class="mc-shop-layout">
+      <!-- Desktop Left Filter Sidebar -->
+      <aside class="mc-filter-sidebar" id="mc-filter-sidebar">
+        <!-- Category Filter -->
+        <div class="mc-filter-group">
+          <h3 class="mc-filter-group-title">Category</h3>
+          <div class="mc-filter-list" id="sidebar-category-list">
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-cat-cb" value="Jeans" checked />
+              <span>Jeans</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-cat-cb" value="T-Shirts" />
+              <span>T-Shirts</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-cat-cb" value="Shirts" />
+              <span>Shirts</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-cat-cb" value="Trousers" />
+              <span>Trousers</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-cat-cb" value="Jackets" />
+              <span>Jackets</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-cat-cb" value="Shoes" />
+              <span>Shoes</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Fit Filter -->
+        <div class="mc-filter-group">
+          <h3 class="mc-filter-group-title">Fit Type</h3>
+          <div class="mc-filter-list" id="sidebar-fit-list">
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-fit-cb" value="Slim Fit" />
+              <span>Slim Fit</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-fit-cb" value="Regular Fit" />
+              <span>Regular Fit</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-fit-cb" value="Straight Fit" />
+              <span>Straight Fit</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-fit-cb" value="Relaxed Fit" />
+              <span>Relaxed Fit</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-fit-cb" value="Skinny Fit" />
+              <span>Skinny Fit</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-fit-cb" value="Tapered Fit" />
+              <span>Tapered Fit</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="checkbox" class="mc-checkbox sidebar-fit-cb" value="Baggy Fit" />
+              <span>Baggy Fit</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Size Filter -->
+        <div class="mc-filter-group">
+          <h3 class="mc-filter-group-title">Size</h3>
+          <div class="mc-size-filter-grid" id="sidebar-size-grid">
+            <button type="button" class="mc-size-filter-btn" data-size="28">28</button>
+            <button type="button" class="mc-size-filter-btn" data-size="30">30</button>
+            <button type="button" class="mc-size-filter-btn" data-size="32">32</button>
+            <button type="button" class="mc-size-filter-btn" data-size="34">34</button>
+            <button type="button" class="mc-size-filter-btn" data-size="36">36</button>
+            <button type="button" class="mc-size-filter-btn" data-size="38">38</button>
+            <button type="button" class="mc-size-filter-btn" data-size="40">40</button>
+          </div>
+        </div>
+
+        <!-- Color Filter -->
+        <div class="mc-filter-group">
+          <h3 class="mc-filter-group-title">Color</h3>
+          <div class="mc-color-filter-list" id="sidebar-color-list">
+            <button type="button" class="mc-color-filter-pill" data-color="Blue">
+              <span class="mc-color-dot" style="background-color: #1E3A8A;"></span> Blue
+            </button>
+            <button type="button" class="mc-color-filter-pill" data-color="Black">
+              <span class="mc-color-dot" style="background-color: #1F2937;"></span> Black
+            </button>
+            <button type="button" class="mc-color-filter-pill" data-color="Grey">
+              <span class="mc-color-dot" style="background-color: #4B5563;"></span> Grey
+            </button>
+            <button type="button" class="mc-color-filter-pill" data-color="White">
+              <span class="mc-color-dot" style="background-color: #FFFFFF;"></span> White
+            </button>
+            <button type="button" class="mc-color-filter-pill" data-color="Beige">
+              <span class="mc-color-dot" style="background-color: #F5F5DC;"></span> Beige
+            </button>
+          </div>
+        </div>
+
+        <!-- Price Range Filter -->
+        <div class="mc-filter-group">
+          <h3 class="mc-filter-group-title">Price Range</h3>
+          <div class="mc-price-range-wrap">
+            <input type="range" id="sidebar-price-slider" class="mc-price-slider" min="500" max="5000" step="100" value="5000" />
+            <div class="mc-price-labels">
+              <span>₹500</span>
+              <span id="sidebar-price-max-val">₹5,000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rating Filter -->
+        <div class="mc-filter-group">
+          <h3 class="mc-filter-group-title">Rating</h3>
+          <div class="mc-filter-list">
+            <label class="mc-rating-filter-item">
+              <input type="radio" name="rating-filter" class="mc-radio sidebar-rating-radio" value="4" />
+              <span>4★ & above</span>
+            </label>
+            <label class="mc-rating-filter-item">
+              <input type="radio" name="rating-filter" class="mc-radio sidebar-rating-radio" value="3" />
+              <span>3★ & above</span>
+            </label>
+            <label class="mc-rating-filter-item">
+              <input type="radio" name="rating-filter" class="mc-radio sidebar-rating-radio" value="2" />
+              <span>2★ & above</span>
+            </label>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Column: Product Cards & Pagination -->
+      <section>
+        <div class="mc-product-grid" id="shop-product-grid"></div>
+        <div class="mc-pagination" id="shop-pagination"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Mobile Filter Bottom Sheet / Drawer -->
+  <div class="mc-filter-drawer-overlay" id="mc-filter-drawer-overlay" aria-hidden="true">
+    <div class="mc-filter-drawer" role="dialog" aria-modal="true" aria-label="Filter Products">
+      <div class="mc-drawer-filter-header">
+        <h3 class="text-h4">Filter & Refine</h3>
+        <button type="button" id="mc-filter-drawer-close" class="mc-nav-icon-btn" aria-label="Close filters">
+          <span id="filter-drawer-close-icon"></span>
+        </button>
+      </div>
+
+      <div class="mc-drawer-filter-body" id="mc-mobile-drawer-body">
+        <!-- Cloned or rendered filter sections for mobile -->
+      </div>
+
+      <div class="mc-drawer-filter-footer">
+        <button type="button" id="mc-drawer-clear-btn" class="mc-btn mc-btn-outline" style="flex: 1;">Clear All</button>
+        <button type="button" id="mc-drawer-apply-btn" class="mc-btn mc-btn-primary" style="flex: 1;">Apply Filters</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer Mount -->
+  <div id="footer-mount"></div>
+
+  <!-- Main Controller Module -->
+  <script type="module" src="/src/js/shop.js"></script>
+</body>
+</html>

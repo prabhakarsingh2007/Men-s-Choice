@@ -12,6 +12,7 @@
 @import './category-card.css';
 @import './navbar.css';
 @import './footer.css';
+@import './shop.css';
 
 /* Universal Reset */
 *, *::before, *::after {

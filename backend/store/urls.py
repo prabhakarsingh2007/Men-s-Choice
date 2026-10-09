@@ -12,7 +12,7 @@ from .views import (
     AdminStockHistoryListView, AdminOrderListView, AdminOrderDetailView,
     AdminOrderStatusUpdateView, AdminReportView, AdminExportOrdersCSVView,
     AdminCategoryListCreateView, ProductReviewListCreateView, ReviewDetailView,
-    AdminReviewListView
+    AdminReviewListView, PublicFeaturedReviewsView, NewsletterSubscribeView
 )
 
 urlpatterns = [
@@ -29,9 +29,13 @@ urlpatterns = [
     path('products/', ProductListView.as_view(), name='product_list'),
     path('products/<str:pk_or_slug>/', ProductDetailView.as_view(), name='product_detail'),
 
-    # Product Reviews & Ratings (Phase 11)
+    # Product Reviews & Ratings (Phase 11) & Public Featured
+    path('reviews/featured/', PublicFeaturedReviewsView.as_view(), name='featured_reviews'),
     path('products/<str:pk_or_slug>/reviews/', ProductReviewListCreateView.as_view(), name='product_review_list_create'),
     path('reviews/<int:review_id>/', ReviewDetailView.as_view(), name='review_detail'),
+
+    # Newsletter
+    path('newsletter/subscribe/', NewsletterSubscribeView.as_view(), name='newsletter_subscribe'),
 
     # Cart
     path('cart/', CartView.as_view(), name='cart_detail'),

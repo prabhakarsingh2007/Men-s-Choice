@@ -203,15 +203,17 @@ class WishlistSerializer(serializers.ModelSerializer):
 class ReviewSerializer(serializers.ModelSerializer):
     user_name = serializers.SerializerMethodField()
     is_mine = serializers.SerializerMethodField()
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    product_slug = serializers.CharField(source='product.slug', read_only=True)
 
     class Meta:
         model = Review
         fields = [
-            'id', 'product', 'user', 'user_name', 'rating', 'title',
+            'id', 'product', 'product_name', 'product_slug', 'user', 'user_name', 'rating', 'title',
             'comment', 'is_verified_purchase', 'is_approved',
             'created_at', 'updated_at', 'is_mine'
         ]
-        read_only_fields = ['id', 'user', 'product', 'is_verified_purchase', 'is_approved', 'created_at', 'updated_at', 'is_mine']
+        read_only_fields = ['id', 'user', 'product', 'product_name', 'product_slug', 'is_verified_purchase', 'is_approved', 'created_at', 'updated_at', 'is_mine']
 
     def get_user_name(self, obj):
         if obj.user:

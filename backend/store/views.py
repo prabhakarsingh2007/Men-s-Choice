@@ -1561,4 +1561,32 @@ class AdminReviewListView(APIView):
         })
 
 
+class PublicFeaturedReviewsView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        reviews = Review.objects.filter(is_approved=True).select_related('product', 'user').order_by('-rating', '-created_at')[:8]
+        serializer = ReviewSerializer(reviews, many=True, context={'request': request})
+        return Response({
+            'success': True,
+            'reviews': serializer.data
+        })
+
+
+class NewsletterSubscribeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = str(request.data.get('email', '')).strip().lower()
+        if not email or '@' not in email or '.' not in email:
+            return Response({'success': False, 'message': 'Please provide a valid email address.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        return Response({
+            'success': True,
+            'message': 'Welcome to MEN\'S CHOICE Circle! Use code MENSCHOICE10 for 10% off your first order.',
+            'code': 'MENSCHOICE10'
+        }, status=status.HTTP_200_OK)
+
+
+
 

@@ -125,7 +125,16 @@ export function queryProducts(params = {}) {
 export function getProductById(id) {
   if (!id) return null;
   const targetId = String(id).trim().toLowerCase();
-  return SAMPLE_PRODUCTS.find(p => p.id.toLowerCase() === targetId || p.slug.toLowerCase() === targetId) || null;
+  const directMatch = SAMPLE_PRODUCTS.find(p => p.id.toLowerCase() === targetId || p.slug.toLowerCase() === targetId);
+  if (directMatch) return directMatch;
+
+  // Handle numeric index mapping (e.g. database ID 1 -> SAMPLE_PRODUCTS[0])
+  const numericId = parseInt(targetId, 10);
+  if (!isNaN(numericId) && numericId >= 1) {
+    const idx = (numericId - 1) % SAMPLE_PRODUCTS.length;
+    return SAMPLE_PRODUCTS[idx];
+  }
+  return null;
 }
 
 export function getProductBySlug(slug) {

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Customer Account — MEN'S CHOICE</title>
+  <meta name="description" content="Register for a new MEN'S CHOICE account to unlock express checkout, order tracking, exclusive offers, and wishlist synchronization." />
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/src/assets/logo/favicon.svg" />
+
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- CSS Entry -->
+  <link rel="stylesheet" href="/src/css/main.css" />
+</head>
+<body>
+  <!-- Global Mount Points -->
+  <div id="navbar-root"></div>
+
+  <main class="mc-auth-wrapper">
+    <div class="mc-container">
+      <!-- Breadcrumb -->
+      <nav class="mc-breadcrumb" aria-label="Breadcrumb">
+        <a href="/home.html">Home</a>
+        <span class="mc-breadcrumb-sep">/</span>
+        <span class="mc-breadcrumb-current">Create Account</span>
+      </nav>
+
+      <div class="mc-auth-card">
+        <div class="mc-auth-header">
+          <h1 class="mc-auth-title">Join MEN'S CHOICE</h1>
+          <p class="mc-auth-subtitle">Create your account for express checkout and personalized style curation</p>
+        </div>
+
+        <!-- Integration Notice -->
+        <div class="mc-auth-notice">
+          <div class="mc-auth-notice-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            Integration Ready Registration
+          </div>
+          <div class="mc-auth-notice-text">
+            Client-side validation is active. Once connected to a Django backend, account records, password hashing (PBKDF2/Argon2), and SMS/Email verification will be processed securely on the server.
+          </div>
+        </div>
+
+        <form id="register-form" class="mc-auth-form" novalidate>
+          <div id="register-alert" class="mc-auth-alert" style="display: none;" role="alert"></div>
+
+          <!-- Full Name -->
+          <div class="mc-form-group">
+            <label for="reg-name" class="mc-label">Full Name <span class="mc-required">*</span></label>
+            <div class="mc-input-wrapper">
+              <input
+                type="text"
+                id="reg-name"
+                name="name"
+                class="mc-input"
+                placeholder="e.g. Rahul Sharma"
+                autocomplete="name"
+                required
+              />
+            </div>
+            <span class="mc-field-error" id="name-error"></span>
+          </div>
+
+          <!-- Email -->
+          <div class="mc-form-group">
+            <label for="reg-email" class="mc-label">Email Address <span class="mc-required">*</span></label>
+            <div class="mc-input-wrapper">
+              <input
+                type="email"
+                id="reg-email"
+                name="email"
+                class="mc-input"
+                placeholder="name@example.com"
+                autocomplete="email"
+                required
+              />
+            </div>
+            <span class="mc-field-error" id="email-error"></span>
+          </div>
+
+          <!-- Mobile Number -->
+          <div class="mc-form-group">
+            <label for="reg-phone" class="mc-label">Mobile Number <span class="mc-required">*</span></label>
+            <div class="mc-input-wrapper">
+              <input
+                type="tel"
+                id="reg-phone"
+                name="phone"
+                class="mc-input"
+                placeholder="+91 98765 43210"
+                autocomplete="tel"
+                required
+              />
+            </div>
+            <span class="mc-field-error" id="phone-error"></span>
+          </div>
+
+          <!-- Password -->
+          <div class="mc-form-group">
+            <label for="reg-password" class="mc-label">Password <span class="mc-required">*</span></label>
+            <div class="mc-input-wrapper">
+              <input
+                type="password"
+                id="reg-password"
+                name="password"
+                class="mc-input"
+                placeholder="At least 8 characters"
+                autocomplete="new-password"
+                required
+              />
+              <button
+                type="button"
+                class="mc-password-toggle"
+                id="reg-password-toggle"
+                aria-label="Show password"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="reg-eye-icon">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+            <span class="mc-field-error" id="password-error"></span>
+          </div>
+
+          <!-- Confirm Password -->
+          <div class="mc-form-group">
+            <label for="reg-confirm-password" class="mc-label">Confirm Password <span class="mc-required">*</span></label>
+            <div class="mc-input-wrapper">
+              <input
+                type="password"
+                id="reg-confirm-password"
+                name="confirmPassword"
+                class="mc-input"
+                placeholder="Re-enter your password"
+                autocomplete="new-password"
+                required
+              />
+            </div>
+            <span class="mc-field-error" id="confirm-password-error"></span>
+          </div>
+
+          <!-- Terms & Conditions -->
+          <div class="mc-form-group">
+            <label class="mc-checkbox-label">
+              <input type="checkbox" id="reg-terms" name="terms" class="mc-checkbox" required />
+              <span>I agree to the <a href="#" style="color: var(--color-primary); text-decoration: underline;">Terms of Service</a> & <a href="#" style="color: var(--color-primary); text-decoration: underline;">Privacy Policy</a></span>
+            </label>
+            <span class="mc-field-error" id="terms-error"></span>
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit" id="reg-submit-btn" class="mc-btn mc-btn-primary mc-btn-block mc-auth-submit-btn">
+            <span class="mc-btn-text">Create Account</span>
+          </button>
+        </form>
+
+        <div class="mc-auth-footer">
+          <p>Already have an account? <a href="/login.html" class="mc-auth-link">Sign In</a></p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Global Footer Mount Point -->
+  <div id="footer-root"></div>
+
+  <!-- JavaScript Entry -->
+  <script type="module" src="/src/js/register.js"></script>
+</body>
+</html>

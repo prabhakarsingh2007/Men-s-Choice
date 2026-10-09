@@ -1,0 +1,245 @@
+/**
+ * MEN'S CHOICE — Authentication & Account Stylesheet
+ */
+
+/* 1. Auth Page Wrapper */
+.mc-auth-wrapper {
+  max-width: 460px;
+  margin: 2.5rem auto 4rem auto;
+}
+
+.mc-auth-card {
+  background-color: #FFFFFF;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 2.5rem 2rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.mc-auth-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mc-auth-title {
+  font-family: var(--font-family-display);
+  font-size: 1.75rem;
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: -0.02em;
+}
+
+.mc-auth-subtitle {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.mc-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.mc-auth-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.mc-auth-link {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  font-weight: var(--font-weight-medium);
+  transition: color var(--transition-fast);
+}
+
+.mc-auth-link:hover {
+  color: var(--color-secondary);
+}
+
+.mc-auth-footer-note {
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.mc-auth-notice-box {
+  background-color: var(--color-bg-soft);
+  border-left: 3px solid var(--color-primary);
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.78125rem;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+/* 2. Customer Account Dashboard Layout */
+.mc-account-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 2.5rem;
+  margin-top: 2rem;
+  margin-bottom: 4rem;
+  align-items: start;
+}
+
+@media (max-width: 992px) {
+  .mc-account-layout {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}
+
+.mc-account-sidebar {
+  background-color: #FFFFFF;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  position: sticky;
+  top: 90px;
+}
+
+.mc-account-user-box {
+  padding: 1.5rem;
+  background-color: var(--color-bg-soft);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.mc-user-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-weight: var(--font-weight-extrabold);
+  font-size: 1.125rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mc-account-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.mc-account-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition-fast);
+}
+
+.mc-account-nav-btn:last-child {
+  border-bottom: none;
+}
+
+.mc-account-nav-btn:hover {
+  background-color: var(--color-bg-soft);
+  color: var(--color-text-primary);
+}
+
+.mc-account-nav-btn.is-active {
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-weight: var(--font-weight-bold);
+}
+
+.mc-account-panel {
+  background-color: #FFFFFF;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 2rem;
+}
+
+.mc-panel-title {
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-bold);
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Order History Cards */
+.mc-order-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+}
+
+.mc-order-header {
+  background-color: var(--color-bg-soft);
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mc-order-body {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.mc-order-item-thumb {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.mc-order-thumb-img {
+  width: 60px;
+  height: 75px;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border);
+}
+
+/* Address Cards */
+.mc-address-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.mc-address-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  position: relative;
+}
+
+.mc-address-card.is-default {
+  border-color: var(--color-primary);
+  background-color: var(--color-bg-soft);
+}

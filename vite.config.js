@@ -1,0 +1,21 @@
+import { defineConfig } from 'vite';
+import { resolve } from 'path';
+
+export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        home: resolve(__dirname, 'home.html'),
+        shop: resolve(__dirname, 'shop.html'),
+        product: resolve(__dirname, 'product.html'),
+        cart: resolve(__dirname, 'cart.html'),
+        wishlist: resolve(__dirname, 'wishlist.html'),
+        login: resolve(__dirname, 'login.html'),
+        register: resolve(__dirname, 'register.html'),
+        forgotPassword: resolve(__dirname, 'forgot-password.html'),
+        account: resolve(__dirname, 'account.html'),
+      },
+    },
+  },
+});

@@ -6,6 +6,7 @@
 import { getIcon } from '../icons.js';
 import { onCartChange } from '../services/cart-service.js';
 import { onWishlistChange } from '../services/wishlist-service.js';
+import { getCurrentUser } from '../services/auth-service.js';
 
 export function createNavbar() {
   const header = document.createElement('header');
@@ -20,6 +21,10 @@ export function createNavbar() {
   const isShop = currentPath.endsWith('shop.html');
   const isCart = currentPath.endsWith('cart.html');
   const isWishlist = currentPath.endsWith('wishlist.html');
+  const isAccount = currentPath.endsWith('account.html') || currentPath.endsWith('login.html') || currentPath.endsWith('register.html') || currentPath.endsWith('forgot-password.html');
+
+  const currentUser = getCurrentUser();
+  const accountHref = currentUser ? '/account.html' : '/login.html';
 
   header.innerHTML = `
     <div class="mc-header-inner">
@@ -63,7 +68,7 @@ export function createNavbar() {
           <span class="mc-icon-badge mc-icon-badge-sale" id="mc-cart-count">0</span>
         </a>
 
-        <a href="/home.html" class="mc-nav-icon-btn" aria-label="My Account">
+        <a href="${accountHref}" class="mc-nav-icon-btn ${isAccount ? 'is-active' : ''}" aria-label="My Account" title="${currentUser ? currentUser.name : 'Account'}">
           ${getIcon('user', { size: 20 })}
         </a>
       </div>

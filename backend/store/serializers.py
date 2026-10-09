@@ -4,7 +4,8 @@ from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
-    Address, Cart, CartItem, Wishlist, Order, OrderItem, Review
+    Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
+    StockHistory, OrderStatusHistory
 )
 
 
@@ -117,9 +118,13 @@ class ProductImageSerializer(serializers.ModelSerializer):
 
 
 class ProductVariantSerializer(serializers.ModelSerializer):
+    is_low_stock = serializers.BooleanField(read_only=True)
+    is_out_of_stock = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = ProductVariant
-        fields = ['id', 'size', 'color_name', 'color_hex', 'stock_quantity']
+        fields = ['id', 'size', 'color_name', 'color_hex', 'sku', 'stock_quantity', 'low_stock_threshold', 'is_low_stock', 'is_out_of_stock']
+
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -217,3 +222,84 @@ class OrderSerializer(serializers.ModelSerializer):
             'shipping_city', 'shipping_state', 'shipping_address',
             'created_at', 'items', 'is_cancellable'
         ]
+
+
+class StockHistorySerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    variant_info = serializers.SerializerMethodField()
+    staff_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = StockHistory
+        fields = [
+            'id', 'variant', 'variant_info', 'product', 'product_name',
+            'staff_user', 'staff_name', 'previous_quantity', 'new_quantity',
+            'change_amount', 'reason', 'created_at'
+        ]
+
+    def get_variant_info(self, obj):
+        return f"Size {obj.variant.size} ({obj.variant.color_name})"
+
+    def get_staff_name(self, obj):
+        if obj.staff_user:
+            return obj.staff_user.get_full_name() or obj.staff_user.username
+        return "System"
+
+
+class OrderStatusHistorySerializer(serializers.ModelSerializer):
+    changed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderStatusHistory
+        fields = ['id', 'order', 'changed_by', 'changed_by_name', 'from_status', 'to_status', 'notes', 'created_at']
+
+    def get_changed_by_name(self, obj):
+        if obj.changed_by:
+            return obj.changed_by.get_full_name() or obj.changed_by.username
+        return "System"
+
+
+class AdminOrderSerializer(serializers.ModelSerializer):
+    items = OrderItemSerializer(many=True, read_only=True)
+    status_history = OrderStatusHistorySerializer(many=True, read_only=True)
+    customer_email = serializers.EmailField(source='user.email', read_only=True)
+    customer_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = [
+            'id', 'order_number', 'customer_email', 'customer_name',
+            'subtotal', 'delivery_charge', 'discount', 'total_amount',
+            'status', 'payment_status', 'payment_method',
+            'razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature',
+            'shipping_name', 'shipping_phone', 'shipping_pincode',
+            'shipping_city', 'shipping_state', 'shipping_address',
+            'created_at', 'updated_at', 'items', 'status_history'
+        ]
+
+    def get_customer_name(self, obj):
+        if obj.user:
+            name = f"{obj.user.first_name} {obj.user.last_name}".strip()
+            return name if name else obj.user.username
+        return obj.shipping_name
+
+
+class AdminProductWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = [
+            'id', 'name', 'slug', 'subtitle', 'description', 'price', 'original_price',
+            'badge', 'category', 'fit', 'fabric', 'care', 'rating', 'review_count',
+            'is_featured', 'is_trending', 'is_best_seller', 'is_archived'
+        ]
+
+    def validate_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Price must be greater than zero.")
+        return value
+
+    def validate_original_price(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("Original price cannot be negative.")
+        return value
+

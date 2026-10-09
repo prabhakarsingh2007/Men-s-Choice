@@ -195,9 +195,47 @@ To test webhook events locally during development:
 2. Add your ngrok URL in Razorpay Dashboard -> Settings -> Webhooks: `https://<your-ngrok-subdomain>.ngrok-free.app/api/payments/webhook/`
 3. Set Secret: `menschoicewebhooksecret123` and select events `payment.captured`, `order.paid`, and `payment.failed`.
 
+## 12. Admin Dashboard & Inventory Management (Phase 9)
+
+Phase 9 implements an executive, protected Admin Dashboard (`/admin-dashboard.html`) for store administrators and staff:
+
+* **Staff Security & Role-Based Permissions:**
+  - Strict server-side permission checks using DRF `permissions.IsAdminUser` on all `/api/admin/` endpoints. Non-staff customers receive a `403 Forbidden` response.
+  - Self-contained staff authentication form prefilled for quick administrative access.
+  - Excludes customer passwords, secrets, or raw payment details from API responses.
+
+* **Executive Dashboard & Real-Time Analytics (`GET /api/admin/dashboard-stats/`):**
+  - KPI summary cards for Total Products, Active Catalogue, Low-Stock Alerts (`<= 10`), Out-of-Stock Count (`== 0`), Total Orders, Pending Orders, Confirmed Payments, and Verified Paid Revenue.
+  - **Verified Sales Revenue Metric:** Calculated strictly from orders with `payment_status == 'PAID'`. Unpaid, pending, or COD orders not yet collected are excluded from revenue figures.
+  - Visual SVG sales trend chart and order status breakdown distribution.
+
+* **Product Catalogue Management (`/api/admin/products/`):**
+  - Search, filter by category (Jeans, T-Shirts, Shirts, Trousers, Jackets, Accessories), and status (Active vs Archived).
+  - Add and Edit products with server-side field, price (`> 0`), and category validations.
+  - Upload multiple product images with server-side file type (JPG, PNG, WEBP) and file size (`<= 5MB`) validation serving from Django `MEDIA_ROOT`.
+
+* **Variant Inventory & Stock History (`/api/admin/inventory/`):**
+  - Track stock levels per size, color, and unique SKU.
+  - Low-stock threshold alerts and out-of-stock indicators.
+  - Stock Adjustment modal requiring reason (Restock, Audit Correction, Return, Write-off) and enforcing negative stock prevention (`new_quantity >= 0`).
+  - **Audit Logging (`StockHistory`):** Records staff user, variant, previous quantity, new quantity, change delta (`+/-`), timestamp, and reason for every manual or automated stock change.
+  - **Atomic Transaction & Locking (`select_for_update()`):** Uses row-level database locking during checkout to prevent concurrent over-purchasing and race conditions.
+
+* **Order Fulfillment & Status History (`/api/admin/orders/`):**
+  - Search orders by order number, customer name, email, or phone.
+  - View immutable shipping snapshot, ordered items with size/color variants, and payment reference IDs.
+  - Staff can update order status (`AWAITING_PAYMENT` -> `PROCESSING` -> `SHIPPED` -> `DELIVERED` / `CANCELLED`) with custom notes.
+  - Status transitions are validated and logged in `OrderStatusHistory`. Payment status CANNOT be manually marked as paid from the order status selector.
+
+* **Reports & CSV Export (`GET /api/admin/reports/`, `GET /api/admin/export-orders-csv/`):**
+  - Date range filtering for orders and sales reports.
+  - Top 10 best-selling products based on verified paid order items.
+  - Restrict CSV export to authorized staff. CSV headers clearly distinguish order total amount from verified paid revenue.
+
 ---
 
 ## Repository
 
 * **GitHub:** [https://github.com/prabhakarsingh2007/Men-s-Choice.git](https://github.com/prabhakarsingh2007/Men-s-Choice.git)
+
 

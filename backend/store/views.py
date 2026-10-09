@@ -1,25 +1,31 @@
 import os
+import csv
 import random
 import string
 import datetime
 from decimal import Decimal
 import razorpay
 from django.db import transaction
+from django.http import HttpResponse
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.db.models import Q, Sum, Count, F
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
-    Address, Cart, CartItem, Wishlist, Order, OrderItem, Review
+    Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
+    StockHistory, OrderStatusHistory
 )
 from .serializers import (
     UserSerializer, RegisterSerializer, LoginSerializer, ChangePasswordSerializer,
     CategorySerializer, ProductSerializer, AddressSerializer,
-    CartSerializer, CartItemSerializer, WishlistSerializer, OrderSerializer
+    CartSerializer, CartItemSerializer, WishlistSerializer, OrderSerializer,
+    StockHistorySerializer, OrderStatusHistorySerializer, AdminOrderSerializer,
+    AdminProductWriteSerializer, ProductImageSerializer, ProductVariantSerializer
 )
+
 
 
 class RegisterView(APIView):
@@ -473,13 +479,15 @@ class CreateOrderView(APIView):
                     item_subtotal = item_unit_price * item.quantity
                     subtotal += item_subtotal
 
-                    # Stock Check
-                    variant = ProductVariant.objects.filter(product=product, size=item.size).first()
+                    # Stock Check with row-level lock (select_for_update)
+                    variant = ProductVariant.objects.select_for_update().filter(product=product, size=item.size).first()
                     if variant:
                         if variant.stock_quantity < item.quantity:
                             raise ValueError(f"Product '{product.name}' (Size {item.size}) is out of stock or exceeds available stock ({variant.stock_quantity} remaining).")
+                        
+                        prev_stock = variant.stock_quantity
                         variant.stock_quantity -= item.quantity
-                        variant_stock_updates.append(variant)
+                        variant_stock_updates.append((variant, prev_stock, item.quantity))
 
                     primary_img = product.images.filter(is_primary=True).first()
                     img_url = primary_img.image_url if primary_img else (product.images.first().image_url if product.images.exists() else '')
@@ -525,8 +533,25 @@ class CreateOrderView(APIView):
                 for item_kwargs in order_items_to_create:
                     OrderItem.objects.create(order=order, **item_kwargs)
 
-                for var in variant_stock_updates:
+                for var, prev_stock, qty_deducted in variant_stock_updates:
                     var.save()
+                    StockHistory.objects.create(
+                        variant=var,
+                        product=var.product,
+                        staff_user=None,
+                        previous_quantity=prev_stock,
+                        new_quantity=var.stock_quantity,
+                        change_amount=-qty_deducted,
+                        reason=f"Order placement #{order.order_number}"
+                    )
+
+                OrderStatusHistory.objects.create(
+                    order=order,
+                    changed_by=user,
+                    from_status='NONE',
+                    to_status='AWAITING_PAYMENT',
+                    notes=f"Order created with payment method {payment_method}"
+                )
 
                 # Clear User Cart
                 cart_items.delete()
@@ -541,6 +566,7 @@ class CreateOrderView(APIView):
             return Response({'success': False, 'message': str(val_err)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as err:
             return Response({'success': False, 'message': f"Order placement error: {str(err)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 
 class OrderListView(APIView):
@@ -771,4 +797,535 @@ class RazorpayWebhookView(APIView):
                     print('Webhook update error:', ex)
 
         return Response({'status': 'success', 'event': event_type}, status=status.HTTP_200_OK)
+
+
+# -------------------------------------------------------------------
+# ADMIN DASHBOARD & MANAGEMENT ENDPOINTS (PHASE 9)
+# -------------------------------------------------------------------
+
+class AdminDashboardStatsView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        total_products = Product.objects.filter(is_archived=False).count()
+        active_products = total_products
+        low_stock_products = ProductVariant.objects.filter(stock_quantity__gt=0, stock_quantity__lte=F('low_stock_threshold')).count()
+        out_of_stock_products = ProductVariant.objects.filter(stock_quantity=0).count()
+
+        total_orders = Order.objects.count()
+        pending_orders = Order.objects.filter(status__in=['AWAITING_PAYMENT', 'PENDING_PAYMENT', 'PROCESSING']).count()
+        confirmed_payments = Order.objects.filter(payment_status='PAID').count()
+        
+        # Sales revenue calculated ONLY from verified successful payments
+        sales_revenue = float(Order.objects.filter(payment_status='PAID').aggregate(Sum('total_amount'))['total_amount__sum'] or 0.0)
+
+        # Sales trend by date for paid orders
+        paid_orders = Order.objects.filter(payment_status='PAID').order_by('created_at')
+        daily_sales = {}
+        for o in paid_orders:
+            date_key = o.created_at.strftime('%Y-%m-%d')
+            daily_sales[date_key] = daily_sales.get(date_key, 0.0) + float(o.total_amount)
+
+        sales_trend = [{'date': k, 'amount': round(v, 2)} for k, v in daily_sales.items()]
+
+        # Order status breakdown
+        status_counts = Order.objects.values('status').annotate(count=Count('id'))
+        status_breakdown = [{'status': item['status'], 'count': item['count']} for item in status_counts]
+
+        return Response({
+            'success': True,
+            'metrics': {
+                'total_products': total_products,
+                'active_products': active_products,
+                'low_stock_products': low_stock_products,
+                'out_of_stock_products': out_of_stock_products,
+                'total_orders': total_orders,
+                'pending_orders': pending_orders,
+                'confirmed_payments': confirmed_payments,
+                'sales_revenue': round(sales_revenue, 2),
+            },
+            'sales_trend': sales_trend,
+            'status_breakdown': status_breakdown,
+        })
+
+
+class AdminProductListCreateView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        search = request.query_params.get('search', '').strip()
+        category_id = request.query_params.get('category', '')
+        status_filter = request.query_params.get('status', 'active')
+
+        products = Product.objects.all().select_related('category').prefetch_related('variants', 'images')
+
+        if status_filter == 'active':
+            products = products.filter(is_archived=False)
+        elif status_filter == 'archived':
+            products = products.filter(is_archived=True)
+
+        if category_id:
+            products = products.filter(category_id=category_id)
+
+        if search:
+            products = products.filter(
+                Q(name__icontains=search) |
+                Q(slug__icontains=search) |
+                Q(description__icontains=search)
+            )
+
+        products = products.order_by('-created_at')
+        serializer = ProductSerializer(products, many=True)
+        return Response({'success': True, 'products': serializer.data})
+
+    def post(self, request):
+        data = request.data.copy()
+        
+        name = data.get('name', '').strip()
+        price = data.get('price')
+        category_id = data.get('category')
+
+        if not name:
+            return Response({'success': False, 'message': 'Product name is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not price or float(price) <= 0:
+            return Response({'success': False, 'message': 'Price must be a positive number.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not category_id:
+            return Response({'success': False, 'message': 'Category is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not data.get('slug'):
+            from django.utils.text import slugify
+            data['slug'] = slugify(name)
+
+        serializer = AdminProductWriteSerializer(data=data)
+        if serializer.is_valid():
+            product = serializer.save()
+
+            # Create variants
+            variants_data = request.data.get('variants', [])
+            if isinstance(variants_data, list) and len(variants_data) > 0:
+                for v in variants_data:
+                    ProductVariant.objects.create(
+                        product=product,
+                        size=v.get('size', '32'),
+                        color_name=v.get('color_name', 'Standard'),
+                        color_hex=v.get('color_hex', '#000000'),
+                        sku=v.get('sku', f"{product.slug[:10].upper()}-{v.get('size', '32')}"),
+                        stock_quantity=int(v.get('stock_quantity', 50)),
+                        low_stock_threshold=int(v.get('low_stock_threshold', 10))
+                    )
+            else:
+                for sz in ['30', '32', '34']:
+                    ProductVariant.objects.create(
+                        product=product,
+                        size=sz,
+                        color_name='Standard',
+                        color_hex='#000000',
+                        sku=f"{product.slug[:10].upper()}-{sz}",
+                        stock_quantity=50,
+                        low_stock_threshold=10
+                    )
+
+            return Response({
+                'success': True,
+                'message': f"Product '{product.name}' created successfully.",
+                'product': ProductSerializer(product).data
+            }, status=status.HTTP_201_CREATED)
+        return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AdminProductDetailView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request, product_id):
+        try:
+            product = Product.objects.prefetch_related('variants', 'images').get(pk=product_id)
+        except Product.DoesNotExist:
+            return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response({'success': True, 'product': ProductSerializer(product).data})
+
+    def patch(self, request, product_id):
+        try:
+            product = Product.objects.get(pk=product_id)
+        except Product.DoesNotExist:
+            return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = AdminProductWriteSerializer(product, data=request.data, partial=True)
+        if serializer.is_valid():
+            updated_prod = serializer.save()
+            return Response({
+                'success': True,
+                'message': f"Product '{updated_prod.name}' updated.",
+                'product': ProductSerializer(updated_prod).data
+            })
+        return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, product_id):
+        try:
+            product = Product.objects.get(pk=product_id)
+            product.is_archived = True
+            product.save()
+            return Response({'success': True, 'message': f"Product '{product.name}' archived."})
+        except Product.DoesNotExist:
+            return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+
+class AdminProductImageUploadView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request, product_id):
+        try:
+            product = Product.objects.get(pk=product_id)
+        except Product.DoesNotExist:
+            return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        image_file = request.FILES.get('image')
+        if not image_file:
+            return Response({'success': False, 'message': 'No image file uploaded.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        ext = os.path.splitext(image_file.name)[1].lower()
+        if ext not in ['.jpg', '.jpeg', '.png', '.webp']:
+            return Response({'success': False, 'message': 'Only JPG, JPEG, PNG, and WEBP image files are allowed.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if image_file.size > 5 * 1024 * 1024:
+            return Response({'success': False, 'message': 'Image file size must be 5MB or smaller.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        from django.core.files.storage import default_storage
+        file_path = default_storage.save(f"products/{image_file.name}", image_file)
+        media_url = f"/media/{file_path}"
+
+        is_primary = str(request.data.get('is_primary', 'false')).lower() == 'true'
+        if is_primary:
+            ProductImage.objects.filter(product=product).update(is_primary=False)
+
+        img_obj = ProductImage.objects.create(
+            product=product,
+            image_url=media_url,
+            alt_text=product.name,
+            is_primary=is_primary or not ProductImage.objects.filter(product=product).exists(),
+            display_order=ProductImage.objects.filter(product=product).count() + 1
+        )
+
+        return Response({
+            'success': True,
+            'message': 'Image uploaded successfully.',
+            'image': ProductImageSerializer(img_obj).data,
+            'product': ProductSerializer(product).data
+        }, status=status.HTTP_201_CREATED)
+
+
+class AdminInventoryListView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        search = request.query_params.get('search', '').strip()
+        status_filter = request.query_params.get('status', 'all')
+
+        variants = ProductVariant.objects.select_related('product')
+
+        if status_filter == 'low':
+            variants = variants.filter(stock_quantity__gt=0, stock_quantity__lte=F('low_stock_threshold'))
+        elif status_filter == 'out':
+            variants = variants.filter(stock_quantity=0)
+
+        if search:
+            variants = variants.filter(
+                Q(sku__icontains=search) |
+                Q(product__name__icontains=search) |
+                Q(color_name__icontains=search) |
+                Q(size__icontains=search)
+            )
+
+        variants = variants.order_by('product__name', 'size')
+
+        data = []
+        for v in variants:
+            data.append({
+                'id': v.id,
+                'product_id': v.product.id,
+                'product_name': v.product.name,
+                'size': v.size,
+                'color_name': v.color_name,
+                'sku': v.sku,
+                'stock_quantity': v.stock_quantity,
+                'low_stock_threshold': v.low_stock_threshold,
+                'is_low_stock': v.is_low_stock,
+                'is_out_of_stock': v.is_out_of_stock,
+            })
+
+        return Response({'success': True, 'inventory': data})
+
+
+class AdminStockAdjustView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request):
+        variant_id = request.data.get('variant_id')
+        new_quantity = request.data.get('new_quantity')
+        reason = str(request.data.get('reason', 'Manual Stock Adjustment')).strip()
+
+        if variant_id is None or new_quantity is None:
+            return Response({'success': False, 'message': 'variant_id and new_quantity are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            new_qty = int(new_quantity)
+            if new_qty < 0:
+                return Response({'success': False, 'message': 'Stock quantity cannot be negative.'}, status=status.HTTP_400_BAD_REQUEST)
+        except ValueError:
+            return Response({'success': False, 'message': 'Invalid stock quantity integer value.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with transaction.atomic():
+                variant = ProductVariant.objects.select_for_update().get(pk=variant_id)
+                old_qty = variant.stock_quantity
+                change_amount = new_qty - old_qty
+
+                variant.stock_quantity = new_qty
+                variant.save()
+
+                StockHistory.objects.create(
+                    variant=variant,
+                    product=variant.product,
+                    staff_user=request.user,
+                    previous_quantity=old_qty,
+                    new_quantity=new_qty,
+                    change_amount=change_amount,
+                    reason=reason
+                )
+
+                return Response({
+                    'success': True,
+                    'message': f"Stock for {variant.product.name} ({variant.size}) updated from {old_qty} to {new_qty}.",
+                    'variant': ProductVariantSerializer(variant).data
+                })
+        except ProductVariant.DoesNotExist:
+            return Response({'success': False, 'message': 'Product variant not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+
+class AdminStockHistoryListView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        history = StockHistory.objects.select_related('variant', 'product', 'staff_user').order_by('-created_at')[:100]
+        serializer = StockHistorySerializer(history, many=True)
+        return Response({'success': True, 'history': serializer.data})
+
+
+class AdminOrderListView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        search = request.query_params.get('search', '').strip()
+        status_filter = request.query_params.get('status', 'all')
+        payment_filter = request.query_params.get('payment_status', 'all')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        orders = Order.objects.select_related('user').prefetch_related('items', 'status_history')
+
+        if status_filter != 'all':
+            orders = orders.filter(status=status_filter)
+
+        if payment_filter != 'all':
+            orders = orders.filter(payment_status=payment_filter)
+
+        if start_date:
+            orders = orders.filter(created_at__date__gte=start_date)
+        if end_date:
+            orders = orders.filter(created_at__date__lte=end_date)
+
+        if search:
+            orders = orders.filter(
+                Q(order_number__icontains=search) |
+                Q(shipping_name__icontains=search) |
+                Q(shipping_phone__icontains=search) |
+                Q(user__email__icontains=search)
+            )
+
+        orders = orders.order_by('-created_at')
+        serializer = AdminOrderSerializer(orders, many=True)
+        return Response({'success': True, 'orders': serializer.data})
+
+
+class AdminOrderDetailView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request, order_number):
+        try:
+            order = Order.objects.select_related('user').prefetch_related('items', 'status_history').get(order_number=order_number)
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = AdminOrderSerializer(order)
+        return Response({'success': True, 'order': serializer.data})
+
+
+class AdminOrderStatusUpdateView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def patch(self, request, order_number):
+        new_status = request.data.get('status')
+        notes = str(request.data.get('notes', '')).strip()
+
+        valid_statuses = ['AWAITING_PAYMENT', 'PENDING_PAYMENT', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
+        if not new_status or new_status not in valid_statuses:
+            return Response({'success': False, 'message': f"Invalid status. Must be one of: {', '.join(valid_statuses)}"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with transaction.atomic():
+                order = Order.objects.select_for_update().get(order_number=order_number)
+                old_status = order.status
+
+                if old_status == new_status:
+                    return Response({'success': True, 'message': 'Status unchanged.', 'order': AdminOrderSerializer(order).data})
+
+                if old_status in ['DELIVERED', 'CANCELLED'] and new_status != old_status:
+                    return Response({'success': False, 'message': f"Order #{order_number} is '{old_status}' and cannot change status."}, status=status.HTTP_400_BAD_REQUEST)
+
+                order.status = new_status
+                order.save()
+
+                OrderStatusHistory.objects.create(
+                    order=order,
+                    changed_by=request.user,
+                    from_status=old_status,
+                    to_status=new_status,
+                    notes=notes or f"Order status updated to {new_status} by staff."
+                )
+
+                if new_status == 'CANCELLED':
+                    for item in order.items.all():
+                        if item.product:
+                            variant = ProductVariant.objects.filter(product=item.product, size=item.size).first()
+                            if variant:
+                                prev_stock = variant.stock_quantity
+                                variant.stock_quantity += item.quantity
+                                variant.save()
+
+                                StockHistory.objects.create(
+                                    variant=variant,
+                                    product=variant.product,
+                                    staff_user=request.user,
+                                    previous_quantity=prev_stock,
+                                    new_quantity=variant.stock_quantity,
+                                    change_amount=item.quantity,
+                                    reason=f"Order #{order.order_number} cancelled by staff"
+                                )
+
+                return Response({
+                    'success': True,
+                    'message': f"Order #{order_number} status updated from '{old_status}' to '{new_status}'.",
+                    'order': AdminOrderSerializer(order).data
+                })
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+
+class AdminReportView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        orders_qs = Order.objects.all()
+        if start_date:
+            orders_qs = orders_qs.filter(created_at__date__gte=start_date)
+        if end_date:
+            orders_qs = orders_qs.filter(created_at__date__lte=end_date)
+
+        total_orders = orders_qs.count()
+        paid_orders = orders_qs.filter(payment_status='PAID')
+        verified_paid_sales = float(paid_orders.aggregate(Sum('total_amount'))['total_amount__sum'] or 0.0)
+
+        best_sellers = OrderItem.objects.filter(order__payment_status='PAID')\
+            .values('product_name')\
+            .annotate(total_qty=Sum('quantity'), total_revenue=Sum(F('unit_price') * F('quantity')))\
+            .order_by('-total_qty')[:10]
+
+        low_stock_variants = ProductVariant.objects.filter(stock_quantity__lte=F('low_stock_threshold')).select_related('product')
+        low_stock_data = [{
+            'product_name': v.product.name,
+            'size': v.size,
+            'color': v.color_name,
+            'sku': v.sku,
+            'stock_quantity': v.stock_quantity,
+            'is_out_of_stock': v.is_out_of_stock
+        } for v in low_stock_variants]
+
+        return Response({
+            'success': True,
+            'reports': {
+                'total_orders': total_orders,
+                'verified_paid_sales': round(verified_paid_sales, 2),
+                'best_selling_products': list(best_sellers),
+                'low_stock_variants': low_stock_data,
+            }
+        })
+
+
+class AdminExportOrdersCSVView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        orders = Order.objects.select_related('user').prefetch_related('items').order_by('-created_at')
+        if start_date:
+            orders = orders.filter(created_at__date__gte=start_date)
+        if end_date:
+            orders = orders.filter(created_at__date__lte=end_date)
+
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = f'attachment; filename="mens_choice_orders_{datetime.datetime.now().strftime("%Y%m%d_%H%M%S")}.csv"'
+
+        writer = csv.writer(response)
+        writer.writerow([
+            'Order Number', 'Date', 'Customer Name', 'Customer Email',
+            'Customer Phone', 'Shipping City', 'Status', 'Payment Status',
+            'Payment Method', 'Subtotal', 'Delivery Charge', 'Discount',
+            'Total Amount', 'Verified Paid Revenue'
+        ])
+
+        for o in orders:
+            cust_name = f"{o.user.first_name} {o.user.last_name}".strip() if o.user else o.shipping_name
+            cust_email = o.user.email if o.user else ''
+            verified_revenue = str(o.total_amount) if o.payment_status == 'PAID' else '0.00'
+
+            writer.writerow([
+                o.order_number,
+                o.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+                cust_name or o.shipping_name,
+                cust_email,
+                o.shipping_phone,
+                o.shipping_city,
+                o.status,
+                o.payment_status,
+                o.payment_method,
+                str(o.subtotal),
+                str(o.delivery_charge),
+                str(o.discount),
+                str(o.total_amount),
+                verified_revenue
+            ])
+
+        return response
+
+
+class AdminCategoryListCreateView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        categories = Category.objects.all()
+        serializer = CategorySerializer(categories, many=True)
+        return Response({'success': True, 'categories': serializer.data})
+
+    def post(self, request):
+        serializer = CategorySerializer(data=request.data)
+        if serializer.is_valid():
+            cat = serializer.save()
+            return Response({'success': True, 'category': CategorySerializer(cat).data}, status=status.HTTP_201_CREATED)
+        return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
 

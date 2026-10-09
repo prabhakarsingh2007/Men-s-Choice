@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard & Inventory — MEN'S CHOICE</title>
+  <meta name="description" content="Executive Admin Dashboard for MEN'S CHOICE. Manage products, variant inventory, order statuses, and verified sales analytics." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/src/css/main.css" />
+</head>
+<body class="admin-body">
+
+  <!-- Header -->
+  <header class="admin-header">
+    <a href="/home.html" class="admin-brand">
+      <span class="admin-logo-badge">MC</span>
+      <span class="admin-brand-title">MEN'S CHOICE</span>
+      <span class="admin-portal-tag">Executive Portal</span>
+    </a>
+
+    <div class="admin-user-nav">
+      <div class="admin-user-info">
+        <div class="admin-avatar" id="admin-user-avatar">A</div>
+        <span id="admin-user-name">Staff Admin</span>
+      </div>
+      <a href="/home.html" class="admin-btn admin-btn-secondary admin-btn-sm">Store Front</a>
+      <button id="admin-logout-btn" class="admin-btn admin-btn-secondary admin-btn-sm">Sign Out</button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="admin-tabs-nav" aria-label="Admin Sections">
+    <button class="admin-tab-btn active" data-tab="overview">
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+      Overview
+    </button>
+    <button class="admin-tab-btn" data-tab="products">
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+      Products
+    </button>
+    <button class="admin-tab-btn" data-tab="inventory">
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      Inventory & Stock
+    </button>
+    <button class="admin-tab-btn" data-tab="orders">
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+      Order Management
+    </button>
+    <button class="admin-tab-btn" data-tab="reports">
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      Reports & Export
+    </button>
+  </nav>
+
+  <!-- Main Content Body -->
+  <main class="admin-content">
+    <div id="tab-pane-container">
+      <!-- Dynamic Tab Panes Mounted Here -->
+      <div style="text-align: center; padding: 4rem;">Loading executive dashboard...</div>
+    </div>
+  </main>
+
+  <!-- Modal Container -->
+  <div id="admin-modal-mount"></div>
+
+  <!-- Toast Notification Container -->
+  <div id="admin-toast-mount"></div>
+
+  <script type="module" src="/src/js/admin-dashboard.js"></script>
+</body>
+</html>

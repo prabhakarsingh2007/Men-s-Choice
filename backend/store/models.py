@@ -57,6 +57,8 @@ class Product(models.Model):
     is_featured = models.BooleanField(default=False)
     is_trending = models.BooleanField(default=False)
     is_best_seller = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -90,13 +92,24 @@ class ProductVariant(models.Model):
     size = models.CharField(max_length=20)  # e.g. 30, 32, 34 or S, M, L
     color_name = models.CharField(max_length=50, default='Standard')
     color_hex = models.CharField(max_length=20, default='#000000')
+    sku = models.CharField(max_length=50, blank=True, default='')
     stock_quantity = models.PositiveIntegerField(default=50)
+    low_stock_threshold = models.PositiveIntegerField(default=10)
 
     class Meta:
         unique_together = ('product', 'size', 'color_name')
 
     def __str__(self):
         return f"{self.product.name} - Size {self.size} ({self.color_name}) - Stock: {self.stock_quantity}"
+
+    @property
+    def is_low_stock(self):
+        return 0 < self.stock_quantity <= self.low_stock_threshold
+
+    @property
+    def is_out_of_stock(self):
+        return self.stock_quantity == 0
+
 
 
 class Address(models.Model):
@@ -253,3 +266,36 @@ class Review(models.Model):
 
     def __str__(self):
         return f"Review by {self.user.username} for {self.product.name}"
+
+
+class StockHistory(models.Model):
+    variant = models.ForeignKey(ProductVariant, on_delete=models.CASCADE, related_name='stock_logs')
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='stock_logs')
+    staff_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    previous_quantity = models.PositiveIntegerField()
+    new_quantity = models.PositiveIntegerField()
+    change_amount = models.IntegerField()
+    reason = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Stock change for {self.variant}: {self.change_amount} ({self.reason})"
+
+
+class OrderStatusHistory(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='status_history')
+    changed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    from_status = models.CharField(max_length=30)
+    to_status = models.CharField(max_length=30)
+    notes = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Order #{self.order.order_number}: {self.from_status} -> {self.to_status}"
+

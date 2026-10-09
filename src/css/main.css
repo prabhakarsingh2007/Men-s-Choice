@@ -17,6 +17,8 @@
 @import './cart.css';
 @import './wishlist.css';
 @import './auth.css';
+@import './admin.css';
+
 
 /* Universal Reset */
 *, *::before, *::after {

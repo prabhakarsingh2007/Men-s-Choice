@@ -6,7 +6,12 @@ from .views import (
     CartView, AddToCartView, UpdateCartItemView, ClearCartView,
     WishlistView, ToggleWishlistView, AddressListCreateView, AddressDetailView,
     OrderListView, OrderDetailView, CreateOrderView, CancelOrderView,
-    CreateRazorpayOrderView, VerifyRazorpayPaymentView, RazorpayWebhookView
+    CreateRazorpayOrderView, VerifyRazorpayPaymentView, RazorpayWebhookView,
+    AdminDashboardStatsView, AdminProductListCreateView, AdminProductDetailView,
+    AdminProductImageUploadView, AdminInventoryListView, AdminStockAdjustView,
+    AdminStockHistoryListView, AdminOrderListView, AdminOrderDetailView,
+    AdminOrderStatusUpdateView, AdminReportView, AdminExportOrdersCSVView,
+    AdminCategoryListCreateView
 )
 
 urlpatterns = [
@@ -45,4 +50,20 @@ urlpatterns = [
     path('payments/create-razorpay-order/', CreateRazorpayOrderView.as_view(), name='create_razorpay_order'),
     path('payments/verify-signature/', VerifyRazorpayPaymentView.as_view(), name='verify_razorpay_payment'),
     path('payments/webhook/', RazorpayWebhookView.as_view(), name='razorpay_webhook'),
+
+    # Admin & Inventory Management (Phase 9)
+    path('admin/dashboard-stats/', AdminDashboardStatsView.as_view(), name='admin_dashboard_stats'),
+    path('admin/products/', AdminProductListCreateView.as_view(), name='admin_product_list_create'),
+    path('admin/products/<int:product_id>/', AdminProductDetailView.as_view(), name='admin_product_detail'),
+    path('admin/products/<int:product_id>/images/', AdminProductImageUploadView.as_view(), name='admin_product_image_upload'),
+    path('admin/inventory/', AdminInventoryListView.as_view(), name='admin_inventory_list'),
+    path('admin/inventory/adjust/', AdminStockAdjustView.as_view(), name='admin_stock_adjust'),
+    path('admin/inventory/history/', AdminStockHistoryListView.as_view(), name='admin_stock_history'),
+    path('admin/orders/', AdminOrderListView.as_view(), name='admin_order_list'),
+    path('admin/orders/<str:order_number>/', AdminOrderDetailView.as_view(), name='admin_order_detail'),
+    path('admin/orders/<str:order_number>/status/', AdminOrderStatusUpdateView.as_view(), name='admin_order_status_update'),
+    path('admin/reports/', AdminReportView.as_view(), name='admin_report'),
+    path('admin/export-orders-csv/', AdminExportOrdersCSVView.as_view(), name='admin_export_orders_csv'),
+    path('admin/categories/', AdminCategoryListCreateView.as_view(), name='admin_category_list_create'),
 ]
+

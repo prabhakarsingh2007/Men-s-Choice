@@ -64,6 +64,11 @@ export function getWishlistItems() {
   return products;
 }
 
+export function getWishlist() {
+  return getWishlistItems();
+}
+
+
 export function isWishlisted(productId) {
   const ids = loadRawWishlist();
   return ids.includes(productId);

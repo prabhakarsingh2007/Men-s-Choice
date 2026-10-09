@@ -12,12 +12,15 @@ dist-ssr/
 # Python / Django
 venv/
 .venv/
+backend/venv/
+backend/.env
 env/
 __pycache__/
 *.py[cod]
 *$py.class
 *.sqlite3
 db.sqlite3
+backend/db.sqlite3
 media/
 staticfiles/
 

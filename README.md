@@ -123,20 +123,41 @@ Unified 24x24 SVG icons with a consistent 1.75px stroke width:
 
 ---
 
-## 8. Development & Build
+## 9. Django REST Backend Integration (Phase 6)
 
-```bash
-# Install dependencies
-npm install
+The project features a full Python & Django REST Framework backend API in the `backend/` directory:
 
-# Start local development server
+* **Authentication:** Real Django session & cookie authentication (`POST /api/auth/login/`, `POST /api/auth/register/`, `POST /api/auth/logout/`, `GET/PATCH /api/auth/profile/`, `POST /api/auth/change-password/`, `POST /api/auth/password-reset/`).
+* **Database ORM:** SQLite database with models for `CustomerProfile`, `Category`, `Product`, `ProductImage`, `ProductVariant`, `Address`, `Cart`, `CartItem`, `Wishlist`, `Order`, `OrderItem`, and `Review`.
+* **Product APIs:** `GET /api/products/`, `GET /api/products/<id_or_slug>/`, `GET /api/categories/` with filtering by category, price, size, search query, sorting, and pagination.
+* **Cart & Wishlist APIs:** `GET/POST/PATCH/DELETE /api/cart/` and `/api/wishlist/toggle/`.
+* **Django Admin Panel:** Comprehensive management dashboard for staff users.
+
+### Quick Start Commands (PowerShell)
+
+```powershell
+# 1. Create and Activate Python Virtual Environment
+python -m venv backend/venv
+.\backend\venv\Scripts\Activate.ps1
+
+# 2. Install Backend Dependencies
+pip install django djangorestframework django-cors-headers python-dotenv pillow
+
+# 3. Apply Database Migrations
+python backend/manage.py migrate
+
+# 4. Seed Categories and Product Catalog
+python backend/manage.py seed_db
+
+# 5. Create Superuser (Admin Access)
+# Default admin credentials: admin / adminpassword123
+python backend/manage.py shell -c "from django.contrib.auth.models import User; User.objects.filter(username='admin').exists() or User.objects.create_superuser('admin', 'admin@menschoice.com', 'adminpassword123')"
+
+# 6. Start Django Backend Server (Port 8000)
+python backend/manage.py runserver 8000
+
+# 7. Start Frontend Development Server (Port 5173 / 5174) in a second terminal
 npm run dev
-
-# Build production bundle
-npm run build
-
-# Preview production build
-npm run preview
 ```
 
 ---
@@ -144,3 +165,4 @@ npm run preview
 ## Repository
 
 * **GitHub:** [https://github.com/prabhakarsingh2007/Men-s-Choice.git](https://github.com/prabhakarsingh2007/Men-s-Choice.git)
+

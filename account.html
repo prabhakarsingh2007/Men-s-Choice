@@ -114,19 +114,7 @@
                 Update your contact details and default account information.
               </p>
 
-              <div class="mc-auth-notice" style="margin-bottom: var(--space-6);">
-                <div class="mc-auth-notice-title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                  </svg>
-                  Client State & Server Synchronization
-                </div>
-                <div class="mc-auth-notice-text">
-                  Profile edits in this demo are stored in local active state. When a Django backend is active, updates are validated and persisted securely via <code>PATCH /api/auth/profile/</code>.
-                </div>
-              </div>
+
 
               <form id="profile-form" class="mc-auth-form" novalidate>
                 <div class="mc-form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4);">
@@ -331,19 +319,7 @@
                 Ensure your account stays secure by using a strong password.
               </p>
 
-              <div class="mc-auth-notice" style="margin-bottom: var(--space-6);">
-                <div class="mc-auth-notice-title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                  </svg>
-                  Django Security Integration
-                </div>
-                <div class="mc-auth-notice-text">
-                  In live production, password changes perform server-side validation against Django's <code>PasswordResetForm</code> / <code>PasswordChangeForm</code> ensuring PBKDF2 salt hashing and session key rotation.
-                </div>
-              </div>
+
 
               <form id="password-change-form" class="mc-auth-form" style="max-width: 480px;" novalidate>
                 <div id="pwd-change-alert" class="mc-auth-alert" style="display: none;" role="alert"></div>

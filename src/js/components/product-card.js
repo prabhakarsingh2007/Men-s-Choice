@@ -1,9 +1,12 @@
 /**
  * MEN'S CHOICE — Product Card Component Renderer
- * Supports multi-image switching, wishlist toggling, quickview, and navigation to product page
+ * Supports multi-image switching, wishlist toggling, quickview, and cart operations
  */
 
 import { getIcon } from '../icons.js';
+import { addToCart } from '../services/cart-service.js';
+import { toggleWishlist, isWishlisted } from '../services/wishlist-service.js';
+import { showToast } from './toast.js';
 
 export function createProductCard(product) {
   const card = document.createElement('article');
@@ -55,6 +58,7 @@ export function createProductCard(product) {
   `).join('');
 
   const productUrl = `/product.html?id=${encodeURIComponent(product.id)}`;
+  const wishlistedState = isWishlisted(product.id);
 
   card.innerHTML = `
     <div class="mc-card-media">
@@ -62,9 +66,9 @@ export function createProductCard(product) {
         ${badgeHtml}
       </div>
 
-      <button type="button" class="mc-card-wishlist-btn ${product.isWishlisted ? 'is-active' : ''}" 
+      <button type="button" class="mc-card-wishlist-btn ${wishlistedState ? 'is-active' : ''}" 
         aria-label="Save ${product.name} to wishlist">
-        ${product.isWishlisted ? getIcon('heart-filled', { size: 18 }) : getIcon('heart', { size: 18 })}
+        ${wishlistedState ? getIcon('heart-filled', { size: 18 }) : getIcon('heart', { size: 18 })}
       </button>
 
       <a href="${productUrl}" class="mc-card-image-link" aria-label="View ${product.name} details">
@@ -147,11 +151,12 @@ export function createProductCard(product) {
   wishlistBtn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    product.isWishlisted = !product.isWishlisted;
-    wishlistBtn.classList.toggle('is-active', product.isWishlisted);
-    wishlistBtn.innerHTML = product.isWishlisted 
+    const isNowWishlisted = toggleWishlist(product.id);
+    wishlistBtn.classList.toggle('is-active', isNowWishlisted);
+    wishlistBtn.innerHTML = isNowWishlisted 
       ? getIcon('heart-filled', { size: 18 }) 
       : getIcon('heart', { size: 18 });
+    showToast(isNowWishlisted ? `${product.name} saved to Wishlist!` : 'Removed from Wishlist', 'info');
   });
 
   // Add to Cart handler
@@ -160,6 +165,13 @@ export function createProductCard(product) {
     addCartBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      
+      const defaultSize = product.sizes ? product.sizes[0] : '32';
+      const defaultColor = product.colors ? product.colors[0] : 'Default';
+      
+      addToCart(product.id, defaultSize, defaultColor, 1);
+      showToast(`${product.name} (Size ${defaultSize}) added to cart!`, 'success');
+
       const originalText = addCartBtn.innerHTML;
       addCartBtn.innerHTML = `${getIcon('check', { size: 16 })} Added!`;
       addCartBtn.classList.add('mc-btn-secondary');

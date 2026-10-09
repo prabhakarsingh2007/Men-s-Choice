@@ -1,9 +1,11 @@
 /**
  * MEN'S CHOICE — Navbar Component
- * Reusable main header with responsive drawer navigation and route awareness
+ * Reusable main header with responsive drawer navigation, route awareness, and reactive cart/wishlist badges
  */
 
 import { getIcon } from '../icons.js';
+import { onCartChange } from '../services/cart-service.js';
+import { onWishlistChange } from '../services/wishlist-service.js';
 
 export function createNavbar() {
   const header = document.createElement('header');
@@ -16,6 +18,8 @@ export function createNavbar() {
 
   const isHome = currentPath.endsWith('home.html') || currentPath === '/' || currentPath.endsWith('index.html');
   const isShop = currentPath.endsWith('shop.html');
+  const isCart = currentPath.endsWith('cart.html');
+  const isWishlist = currentPath.endsWith('wishlist.html');
 
   header.innerHTML = `
     <div class="mc-header-inner">
@@ -49,14 +53,14 @@ export function createNavbar() {
           ${getIcon('search', { size: 20 })}
         </a>
 
-        <a href="/shop.html" class="mc-nav-icon-btn" aria-label="Wishlist">
+        <a href="/wishlist.html" class="mc-nav-icon-btn ${isWishlist ? 'is-active' : ''}" aria-label="Wishlist">
           ${getIcon('heart', { size: 20 })}
-          <span class="mc-icon-badge" id="mc-wishlist-count">2</span>
+          <span class="mc-icon-badge" id="mc-wishlist-count">0</span>
         </a>
 
-        <a href="/shop.html" class="mc-nav-icon-btn" aria-label="Shopping Cart">
+        <a href="/cart.html" class="mc-nav-icon-btn ${isCart ? 'is-active' : ''}" aria-label="Shopping Cart">
           ${getIcon('shopping-bag', { size: 20 })}
-          <span class="mc-icon-badge mc-icon-badge-sale" id="mc-cart-count">1</span>
+          <span class="mc-icon-badge mc-icon-badge-sale" id="mc-cart-count">0</span>
         </a>
 
         <a href="/home.html" class="mc-nav-icon-btn" aria-label="My Account">
@@ -103,6 +107,14 @@ export function createNavbar() {
           <a href="/shop.html?category=Jackets" class="mc-drawer-link">
             <span>Jackets</span>
             ${getIcon('arrow-right', { size: 16 })}
+          </a>
+          <a href="/cart.html" class="mc-drawer-link">
+            <span>Shopping Cart</span>
+            ${getIcon('shopping-bag', { size: 16 })}
+          </a>
+          <a href="/wishlist.html" class="mc-drawer-link">
+            <span>Wishlist</span>
+            ${getIcon('heart', { size: 16 })}
           </a>
           <a href="/shop.html?sort=newest" class="mc-drawer-link">
             <span>New Arrivals</span>
@@ -155,6 +167,24 @@ export function createNavbar() {
   closeBtn.addEventListener('click', closeDrawer);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) closeDrawer();
+  });
+
+  // Subscribe to Cart and Wishlist count updates
+  const cartBadge = header.querySelector('#mc-cart-count');
+  const wishlistBadge = header.querySelector('#mc-wishlist-count');
+
+  onCartChange((totals) => {
+    if (cartBadge) {
+      cartBadge.textContent = totals.count;
+      cartBadge.style.display = totals.count > 0 ? 'inline-flex' : 'none';
+    }
+  });
+
+  onWishlistChange((totals) => {
+    if (wishlistBadge) {
+      wishlistBadge.textContent = totals.count;
+      wishlistBadge.style.display = totals.count > 0 ? 'inline-flex' : 'none';
+    }
   });
 
   return header;

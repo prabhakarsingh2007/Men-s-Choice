@@ -8,6 +8,8 @@ import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
 import { createProductCard } from './components/product-card.js';
 import { getProductById, getRelatedProducts } from './services/product-service.js';
+import { addToCart } from './services/cart-service.js';
+import { toggleWishlist, isWishlisted } from './services/wishlist-service.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -398,6 +400,7 @@ document.addEventListener('DOMContentLoaded', () => {
     addToCartBtn.addEventListener('click', () => {
       if (!validatePurchase()) return;
 
+      addToCart(product.id, selectedSize, selectedColor, quantity);
       showToast(`${product.name} (Size ${selectedSize}, Qty ${quantity}) added to cart!`, 'success');
       
       const origText = addToCartBtn.innerHTML;
@@ -415,20 +418,27 @@ document.addEventListener('DOMContentLoaded', () => {
   if (buyNowBtn) {
     buyNowBtn.addEventListener('click', () => {
       if (!validatePurchase()) return;
-      showToast(`Proceeding to Checkout: ${product.name} (Size ${selectedSize}, Qty ${quantity})`, 'info');
+      addToCart(product.id, selectedSize, selectedColor, quantity);
+      window.location.href = '/cart.html';
     });
   }
 
   // H. Wishlist Handler
   const wishlistBtn = document.getElementById('pdp-wishlist-btn');
   if (wishlistBtn) {
+    const isW = isWishlisted(product.id);
+    wishlistBtn.classList.toggle('is-active', isW);
+    wishlistBtn.innerHTML = isW 
+      ? getIcon('heart-filled', { size: 20 }) 
+      : getIcon('heart', { size: 20 });
+
     wishlistBtn.addEventListener('click', () => {
-      product.isWishlisted = !product.isWishlisted;
-      wishlistBtn.classList.toggle('is-active', product.isWishlisted);
-      wishlistBtn.innerHTML = product.isWishlisted 
+      const isNowW = toggleWishlist(product.id);
+      wishlistBtn.classList.toggle('is-active', isNowW);
+      wishlistBtn.innerHTML = isNowW 
         ? getIcon('heart-filled', { size: 20 }) 
         : getIcon('heart', { size: 20 });
-      showToast(product.isWishlisted ? `${product.name} saved to Wishlist!` : 'Removed from Wishlist', 'info');
+      showToast(isNowW ? `${product.name} saved to Wishlist!` : 'Removed from Wishlist', 'info');
     });
   }
 

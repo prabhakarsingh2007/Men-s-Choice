@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopping Bag — MEN'S CHOICE</title>
+  <meta name="description" content="View and manage items in your MEN'S CHOICE shopping bag. Review sizes, quantities, and proceed to checkout." />
+  <link rel="icon" type="image/svg+xml" href="/src/assets/logo/favicon.svg" />
+  <link rel="stylesheet" href="/src/css/main.css" />
+</head>
+<body>
+  <!-- Top Announcement Bar Mount -->
+  <div id="announcement-mount"></div>
+
+  <!-- Main Navigation Bar Mount -->
+  <div id="navbar-mount"></div>
+
+  <main class="mc-container" style="padding-bottom: 4rem;">
+    <!-- Breadcrumb -->
+    <nav class="mc-breadcrumb" aria-label="Breadcrumb">
+      <a href="/home.html" class="mc-breadcrumb-link">Home</a>
+      <span class="mc-breadcrumb-sep">/</span>
+      <span class="mc-breadcrumb-current">Shopping Bag</span>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="mc-shop-header" style="margin-bottom: 1rem;">
+      <h1 class="mc-shop-title">Shopping Bag</h1>
+      <p class="mc-shop-subtitle" id="cart-subtitle-count">Review your selected items before proceeding to checkout.</p>
+    </header>
+
+    <!-- Cart Main Content Mount (Rendered dynamically by cart.js) -->
+    <div id="cart-main-mount"></div>
+  </main>
+
+  <!-- Footer Mount -->
+  <div id="footer-mount"></div>
+
+  <!-- Main Cart Controller Module -->
+  <script type="module" src="/src/js/cart.js"></script>
+</body>
+</html>

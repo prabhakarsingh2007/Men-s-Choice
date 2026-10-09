@@ -14,6 +14,8 @@
 @import './footer.css';
 @import './shop.css';
 @import './product-details.css';
+@import './cart.css';
+@import './wishlist.css';
 
 /* Universal Reset */
 *, *::before, *::after {

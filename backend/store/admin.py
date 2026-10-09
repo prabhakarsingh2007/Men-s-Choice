@@ -1,7 +1,8 @@
 from django.contrib import admin
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
-    Address, Cart, CartItem, Wishlist, Order, OrderItem, Review
+    Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
+    StockHistory, OrderStatusHistory
 )
 
 
@@ -17,8 +18,8 @@ class ProductVariantInline(admin.TabularInline):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ['id', 'name', 'category', 'price', 'original_price', 'badge', 'rating', 'is_featured', 'is_trending']
-    list_filter = ['category', 'badge', 'is_featured', 'is_trending', 'is_best_seller']
+    list_display = ['id', 'name', 'category', 'price', 'original_price', 'badge', 'rating', 'is_featured', 'is_trending', 'is_archived']
+    list_filter = ['category', 'badge', 'is_featured', 'is_trending', 'is_best_seller', 'is_archived']
     search_fields = ['name', 'description', 'subtitle', 'slug']
     prepopulated_fields = {'slug': ('name',)}
     inlines = [ProductImageInline, ProductVariantInline]
@@ -92,3 +93,19 @@ class CartAdmin(admin.ModelAdmin):
 class ReviewAdmin(admin.ModelAdmin):
     list_display = ['product', 'user', 'rating', 'created_at']
     list_filter = ['rating']
+
+
+@admin.register(StockHistory)
+class StockHistoryAdmin(admin.ModelAdmin):
+    list_display = ['created_at', 'variant', 'product', 'staff_user', 'previous_quantity', 'new_quantity', 'change_amount', 'reason']
+    list_filter = ['reason', 'created_at']
+    search_fields = ['product__name', 'variant__sku', 'reason', 'staff_user__username']
+    readonly_fields = ['variant', 'product', 'staff_user', 'previous_quantity', 'new_quantity', 'change_amount', 'reason', 'created_at']
+
+
+@admin.register(OrderStatusHistory)
+class OrderStatusHistoryAdmin(admin.ModelAdmin):
+    list_display = ['created_at', 'order', 'changed_by', 'from_status', 'to_status', 'notes']
+    list_filter = ['from_status', 'to_status', 'created_at']
+    search_fields = ['order__order_number', 'notes', 'changed_by__username']
+    readonly_fields = ['order', 'changed_by', 'from_status', 'to_status', 'notes', 'created_at']

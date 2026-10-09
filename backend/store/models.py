@@ -57,10 +57,11 @@ class Product(models.Model):
     is_featured = models.BooleanField(default=False)
     is_trending = models.BooleanField(default=False)
     is_best_seller = models.BooleanField(default=False)
-    is_archived = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False, db_index=True)
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
+
 
     def __str__(self):
         return self.name
@@ -92,7 +93,7 @@ class ProductVariant(models.Model):
     size = models.CharField(max_length=20)  # e.g. 30, 32, 34 or S, M, L
     color_name = models.CharField(max_length=50, default='Standard')
     color_hex = models.CharField(max_length=20, default='#000000')
-    sku = models.CharField(max_length=50, blank=True, default='')
+    sku = models.CharField(max_length=50, blank=True, default='', db_index=True)
     stock_quantity = models.PositiveIntegerField(default=50)
     low_stock_threshold = models.PositiveIntegerField(default=10)
 
@@ -209,11 +210,12 @@ class Order(models.Model):
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
     
-    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='AWAITING_PAYMENT')
-    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='UNPAID')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='AWAITING_PAYMENT', db_index=True)
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='UNPAID', db_index=True)
     payment_method = models.CharField(max_length=50, default='COD')
     # Razorpay Payment References
-    razorpay_order_id = models.CharField(max_length=100, blank=True, default='')
+    razorpay_order_id = models.CharField(max_length=100, blank=True, default='', db_index=True)
+
     razorpay_payment_id = models.CharField(max_length=100, blank=True, default='')
     razorpay_signature = models.CharField(max_length=255, blank=True, default='')
 

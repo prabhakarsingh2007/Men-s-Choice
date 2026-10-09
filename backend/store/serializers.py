@@ -1,3 +1,4 @@
+import re
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
@@ -37,6 +38,14 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("A user with this email address already exists.")
         return value
 
+    def validate_phone(self, value):
+        clean_phone = re.sub(r'[\s+-]', '', value)
+        if len(clean_phone) > 10 and clean_phone.startswith('91'):
+            clean_phone = clean_phone[2:]
+        if not re.match(r'^[6-9]\d{9}$', clean_phone):
+            raise serializers.ValidationError("Please enter a valid 10-digit Indian mobile number.")
+        return value
+
     def create(self, validated_data):
         name_parts = validated_data['name'].split(' ', 1)
         first_name = name_parts[0]
@@ -66,7 +75,6 @@ class LoginSerializer(serializers.Serializer):
         password = data.get('password')
 
         if email and password:
-            # Check user by email
             try:
                 user_obj = User.objects.get(email__iexact=email)
                 username = user_obj.username
@@ -141,8 +149,22 @@ class ProductSerializer(serializers.ModelSerializer):
 class AddressSerializer(serializers.ModelSerializer):
     class Meta:
         model = Address
-        fields = ['id', 'full_name', 'phone', 'address_line1', 'address_line2', 'city', 'state', 'pincode', 'address_type', 'is_default']
+        fields = ['id', 'full_name', 'phone', 'address_line1', 'landmark', 'city', 'state', 'pincode', 'address_type', 'is_default']
         read_only_fields = ['id']
+
+    def validate_phone(self, value):
+        clean_phone = re.sub(r'[\s+-]', '', value)
+        if len(clean_phone) > 10 and clean_phone.startswith('91'):
+            clean_phone = clean_phone[2:]
+        if not re.match(r'^[6-9]\d{9}$', clean_phone):
+            raise serializers.ValidationError("Please enter a valid 10-digit Indian mobile number.")
+        return value
+
+    def validate_pincode(self, value):
+        clean_pin = value.strip()
+        if not re.match(r'^\d{6}$', clean_pin):
+            raise serializers.ValidationError("Please enter a valid 6-digit Indian pincode.")
+        return clean_pin
 
 
 class CartItemSerializer(serializers.ModelSerializer):
@@ -174,14 +196,23 @@ class WishlistSerializer(serializers.ModelSerializer):
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    subtotal = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+
     class Meta:
         model = OrderItem
-        fields = ['id', 'product_name', 'product_image', 'size', 'color', 'unit_price', 'quantity']
+        fields = ['id', 'product_name', 'product_image', 'size', 'color', 'unit_price', 'quantity', 'subtotal']
 
 
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
+    is_cancellable = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Order
-        fields = ['id', 'order_number', 'total_amount', 'status', 'payment_method', 'shipping_name', 'shipping_phone', 'shipping_address', 'created_at', 'items']
+        fields = [
+            'id', 'order_number', 'subtotal', 'delivery_charge', 'discount',
+            'total_amount', 'status', 'payment_status', 'payment_method',
+            'shipping_name', 'shipping_phone', 'shipping_pincode',
+            'shipping_city', 'shipping_state', 'shipping_address',
+            'created_at', 'items', 'is_cancellable'
+        ]

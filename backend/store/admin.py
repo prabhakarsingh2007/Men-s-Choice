@@ -17,7 +17,7 @@ class ProductVariantInline(admin.TabularInline):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ['name', 'category', 'price', 'original_price', 'badge', 'rating', 'is_featured', 'is_trending']
+    list_display = ['id', 'name', 'category', 'price', 'original_price', 'badge', 'rating', 'is_featured', 'is_trending']
     list_filter = ['category', 'badge', 'is_featured', 'is_trending', 'is_best_seller']
     search_fields = ['name', 'description', 'subtitle', 'slug']
     prepopulated_fields = {'slug': ('name',)}
@@ -39,21 +39,37 @@ class CustomerProfileAdmin(admin.ModelAdmin):
 class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
-    readonly_fields = ['product_name', 'product_image', 'size', 'color', 'unit_price', 'quantity']
+    readonly_fields = ['product', 'product_name', 'product_image', 'size', 'color', 'unit_price', 'quantity', 'subtotal']
 
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ['order_number', 'user', 'total_amount', 'status', 'payment_method', 'created_at']
-    list_filter = ['status', 'payment_method', 'created_at']
-    search_fields = ['order_number', 'user__email', 'shipping_name', 'shipping_phone']
+    list_display = ['order_number', 'user', 'subtotal', 'delivery_charge', 'total_amount', 'status', 'payment_status', 'payment_method', 'created_at']
+    list_filter = ['status', 'payment_status', 'payment_method', 'created_at']
+    search_fields = ['order_number', 'user__email', 'shipping_name', 'shipping_phone', 'shipping_pincode', 'shipping_city']
+    readonly_fields = ['order_number', 'created_at', 'updated_at', 'subtotal', 'total_amount', 'delivery_charge']
     inlines = [OrderItemInline]
+    fieldsets = (
+        ('Order Identification', {
+            'fields': ('order_number', 'user', 'created_at', 'updated_at')
+        }),
+        ('Status & Payment', {
+            'fields': ('status', 'payment_status', 'payment_method')
+        }),
+        ('Financial Summary', {
+            'fields': ('subtotal', 'delivery_charge', 'discount', 'total_amount')
+        }),
+        ('Immutable Shipping Snapshot', {
+            'fields': ('shipping_name', 'shipping_phone', 'shipping_pincode', 'shipping_city', 'shipping_state', 'shipping_address')
+        }),
+    )
 
 
 @admin.register(Address)
 class AddressAdmin(admin.ModelAdmin):
-    list_display = ['full_name', 'user', 'city', 'state', 'pincode', 'address_type', 'is_default']
-    search_fields = ['full_name', 'user__email', 'city', 'pincode']
+    list_display = ['full_name', 'user', 'phone', 'city', 'state', 'pincode', 'address_type', 'is_default']
+    search_fields = ['full_name', 'user__email', 'phone', 'city', 'pincode']
+    list_filter = ['address_type', 'is_default']
 
 
 @admin.register(Wishlist)

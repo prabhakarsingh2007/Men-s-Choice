@@ -1,0 +1,158 @@
+/**
+ * MEN'S CHOICE — Order & Address Service Layer
+ * Interacts with Django REST Framework order & address endpoints.
+ */
+
+const API_BASE = 'http://127.0.0.1:8000/api';
+
+/**
+ * Fetch customer's saved addresses
+ */
+export async function getSavedAddresses() {
+  try {
+    const res = await fetch(`${API_BASE}/addresses/`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.success ? data.addresses : [];
+  } catch (err) {
+    console.error('Failed to fetch addresses:', err);
+    return [];
+  }
+}
+
+/**
+ * Create a new saved address
+ */
+export async function createAddress(addressData) {
+  const res = await fetch(`${API_BASE}/addresses/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(addressData),
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    return { success: true, addresses: data.addresses };
+  } else {
+    return {
+      success: false,
+      message: data.message || (data.errors ? Object.values(data.errors).flat().join(' ') : 'Invalid address data.'),
+    };
+  }
+}
+
+/**
+ * Update an existing address
+ */
+export async function updateAddress(addressId, addressData) {
+  const res = await fetch(`${API_BASE}/addresses/${addressId}/`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(addressData),
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    return { success: true, addresses: data.addresses };
+  } else {
+    return { success: false, message: data.message || 'Failed to update address.' };
+  }
+}
+
+/**
+ * Delete a saved address
+ */
+export async function deleteAddress(addressId) {
+  const res = await fetch(`${API_BASE}/addresses/${addressId}/`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  const data = await res.json();
+  return { success: data.success, addresses: data.addresses || [] };
+}
+
+/**
+ * Place Order via Django API: POST /api/orders/create/
+ */
+export async function createOrder({ addressId = null, addressData = null, paymentMethod = 'COD' }) {
+  const payload = {
+    payment_method: paymentMethod,
+  };
+  if (addressId) payload.address_id = addressId;
+  if (addressData) payload.address = addressData;
+
+  const res = await fetch(`${API_BASE}/orders/create/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json();
+  if (res.ok && data.success) {
+    return { success: true, order: data.order, message: data.message };
+  } else {
+    return {
+      success: false,
+      message: data.message || (data.errors ? Object.values(data.errors).flat().join(' ') : 'Failed to place order.'),
+    };
+  }
+}
+
+/**
+ * Fetch Order History: GET /api/orders/
+ */
+export async function getCustomerOrders() {
+  try {
+    const res = await fetch(`${API_BASE}/orders/`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.success ? data.orders : [];
+  } catch (err) {
+    console.error('Failed to fetch orders:', err);
+    return [];
+  }
+}
+
+/**
+ * Fetch single Order Details: GET /api/orders/<order_number>/
+ */
+export async function getOrderDetails(orderNumber) {
+  const res = await fetch(`${API_BASE}/orders/${orderNumber}/`, {
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    return { success: true, order: data.order };
+  } else {
+    return { success: false, message: data.message || 'Order not found or access denied.' };
+  }
+}
+
+/**
+ * Cancel Order: POST /api/orders/<order_number>/cancel/
+ */
+export async function cancelOrder(orderNumber) {
+  const res = await fetch(`${API_BASE}/orders/${orderNumber}/cancel/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    return { success: true, order: data.order, message: data.message };
+  } else {
+    return { success: false, message: data.message || 'Failed to cancel order.' };
+  }
+}

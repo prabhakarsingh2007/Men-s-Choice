@@ -96,20 +96,20 @@ class ProductVariant(models.Model):
         unique_together = ('product', 'size', 'color_name')
 
     def __str__(self):
-        return f"{self.product.name} - Size {self.size} ({self.color_name})"
+        return f"{self.product.name} - Size {self.size} ({self.color_name}) - Stock: {self.stock_quantity}"
 
 
 class Address(models.Model):
     ADDRESS_TYPES = (
         ('HOME', 'Home'),
-        ('OFFICE', 'Office'),
+        ('OFFICE', 'Work / Office'),
         ('OTHER', 'Other'),
     )
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='addresses')
     full_name = models.CharField(max_length=100)
     phone = models.CharField(max_length=20)
-    address_line1 = models.CharField(max_length=255)
-    address_line2 = models.CharField(max_length=255, blank=True, default='')
+    address_line1 = models.CharField(max_length=255)  # House/Building & Street
+    landmark = models.CharField(max_length=255, blank=True, default='')  # Optional Landmark
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100)
     pincode = models.CharField(max_length=10)
@@ -119,9 +119,10 @@ class Address(models.Model):
 
     class Meta:
         verbose_name_plural = 'Addresses'
+        ordering = ['-is_default', '-created_at']
 
     def __str__(self):
-        return f"{self.full_name} - {self.city} ({self.address_type})"
+        return f"{self.full_name} - {self.city}, {self.pincode} ({self.address_type})"
 
 
 class Cart(models.Model):
@@ -175,29 +176,55 @@ class Wishlist(models.Model):
 
 class Order(models.Model):
     STATUS_CHOICES = (
-        ('PENDING', 'Pending'),
+        ('AWAITING_PAYMENT', 'Awaiting Payment'),
+        ('PENDING_PAYMENT', 'Pending Payment'),
         ('PROCESSING', 'Processing'),
         ('SHIPPED', 'In Transit'),
         ('DELIVERED', 'Delivered'),
         ('CANCELLED', 'Cancelled'),
     )
+    PAYMENT_STATUS_CHOICES = (
+        ('UNPAID', 'Unpaid'),
+        ('PAID', 'Paid'),
+        ('REFUNDED', 'Refunded'),
+    )
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='orders')
     order_number = models.CharField(max_length=50, unique=True)
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    delivery_charge = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PROCESSING')
-    payment_method = models.CharField(max_length=50, default='UPI')
+    
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='AWAITING_PAYMENT')
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='UNPAID')
+    payment_method = models.CharField(max_length=50, default='COD')
+
+    # Immutable shipping snapshot
     shipping_name = models.CharField(max_length=100)
     shipping_phone = models.CharField(max_length=20)
+    shipping_pincode = models.CharField(max_length=10, blank=True, default='')
+    shipping_city = models.CharField(max_length=100, blank=True, default='')
+    shipping_state = models.CharField(max_length=100, blank=True, default='')
     shipping_address = models.TextField()
+
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
 
     def __str__(self):
-        return f"Order #{self.order_number} ({self.status})"
+        return f"Order #{self.order_number} - {self.status} ({self.total_amount})"
+
+    @property
+    def is_cancellable(self):
+        return self.status in ['AWAITING_PAYMENT', 'PENDING_PAYMENT', 'PROCESSING']
 
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
-    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True)
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True)
     product_name = models.CharField(max_length=200)
     product_image = models.CharField(max_length=255, blank=True, default='')
     size = models.CharField(max_length=20)
@@ -206,7 +233,11 @@ class OrderItem(models.Model):
     quantity = models.PositiveIntegerField(default=1)
 
     def __str__(self):
-        return f"{self.quantity}x {self.product_name}"
+        return f"{self.quantity}x {self.product_name} ({self.size})"
+
+    @property
+    def subtotal(self):
+        return self.unit_price * self.quantity
 
 
 class Review(models.Model):

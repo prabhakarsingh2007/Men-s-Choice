@@ -15,6 +15,8 @@ export default defineConfig({
         register: resolve(__dirname, 'register.html'),
         forgotPassword: resolve(__dirname, 'forgot-password.html'),
         account: resolve(__dirname, 'account.html'),
+        checkout: resolve(__dirname, 'checkout.html'),
+        orderConfirmation: resolve(__dirname, 'order-confirmation.html'),
       },
     },
   },

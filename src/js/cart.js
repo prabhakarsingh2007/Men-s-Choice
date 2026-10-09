@@ -266,7 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const checkoutBtn = document.getElementById('cart-checkout-btn');
     if (checkoutBtn) {
       checkoutBtn.addEventListener('click', () => {
-        showToast('Proceeding to Checkout... (Phase 6 feature)', 'info');
+        window.location.href = '/checkout.html';
       });
     }
 

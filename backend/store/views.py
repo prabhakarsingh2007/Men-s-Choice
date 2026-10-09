@@ -1,3 +1,8 @@
+import random
+import string
+import datetime
+from decimal import Decimal
+from django.db import transaction
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -112,7 +117,7 @@ class ChangePasswordView(APIView):
             user = request.user
             user.set_password(serializer.validated_data['new_password'])
             user.save()
-            login(request, user)  # Keep session active
+            login(request, user)
             return Response({
                 'success': True,
                 'message': 'Password changed successfully.'
@@ -131,8 +136,6 @@ class PasswordResetView(APIView):
         email = request.data.get('email')
         if not email:
             return Response({'success': False, 'message': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
-        
-        # Security: Do not reveal if email exists or not
         return Response({
             'success': True,
             'message': 'If an account exists with this email, password reset instructions have been sent.'
@@ -154,7 +157,6 @@ class ProductListView(APIView):
     def get(self, request):
         products = Product.objects.all().prefetch_related('images', 'variants', 'category')
 
-        # Filters
         category_name = request.query_params.get('category')
         badge = request.query_params.get('badge')
         search_query = request.query_params.get('search')
@@ -192,7 +194,6 @@ class ProductListView(APIView):
         if size:
             products = products.filter(variants__size=size).distinct()
 
-        # Sorting
         if sort_by == 'price-asc':
             products = products.order_by('price')
         elif sort_by == 'price-desc':
@@ -228,7 +229,6 @@ class ProductDetailView(APIView):
         return Response({'success': True, 'product': serializer.data})
 
 
-# Helper function to get or create cart
 def get_user_cart(request):
     if request.user.is_authenticated:
         cart, _ = Cart.objects.get_or_create(user=request.user)
@@ -254,8 +254,8 @@ class AddToCartView(APIView):
 
     def post(self, request):
         product_id = request.data.get('product_id')
-        size = request.data.get('size', '32')
-        color = request.data.get('color', 'Standard')
+        size = str(request.data.get('size', '32'))
+        color = str(request.data.get('color', 'Standard'))
         quantity = int(request.data.get('quantity', 1))
 
         try:
@@ -374,16 +374,224 @@ class AddressListCreateView(APIView):
     def post(self, request):
         serializer = AddressSerializer(data=request.data)
         if serializer.is_valid():
+            if serializer.validated_data.get('is_default'):
+                Address.objects.filter(user=request.user).update(is_default=False)
             serializer.save(user=request.user)
+            addresses = Address.objects.filter(user=request.user)
+            return Response({'success': True, 'addresses': AddressSerializer(addresses, many=True).data}, status=status.HTTP_201_CREATED)
+        return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AddressDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, address_id):
+        try:
+            address = Address.objects.get(pk=address_id, user=request.user)
+        except Address.DoesNotExist:
+            return Response({'success': False, 'message': 'Address not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = AddressSerializer(address, data=request.data, partial=True)
+        if serializer.is_valid():
+            if serializer.validated_data.get('is_default'):
+                Address.objects.filter(user=request.user).exclude(pk=address_id).update(is_default=False)
+            serializer.save()
             addresses = Address.objects.filter(user=request.user)
             return Response({'success': True, 'addresses': AddressSerializer(addresses, many=True).data})
         return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, address_id):
+        try:
+            address = Address.objects.get(pk=address_id, user=request.user)
+            address.delete()
+        except Address.DoesNotExist:
+            pass
+        addresses = Address.objects.filter(user=request.user)
+        return Response({'success': True, 'addresses': AddressSerializer(addresses, many=True).data})
+
+
+class CreateOrderView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        cart = get_user_cart(request)
+        cart_items = cart.items.all().select_related('product')
+
+        if not cart_items.exists():
+            return Response({'success': False, 'message': 'Your shopping cart is empty.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        address_id = request.data.get('address_id')
+        new_address_data = request.data.get('address')
+        payment_method = request.data.get('payment_method', 'COD')
+
+        # 1. Resolve Delivery Address
+        shipping_name = ''
+        shipping_phone = ''
+        shipping_pincode = ''
+        shipping_city = ''
+        shipping_state = ''
+        shipping_address = ''
+
+        if address_id:
+            try:
+                addr_obj = Address.objects.get(pk=address_id, user=user)
+                shipping_name = addr_obj.full_name
+                shipping_phone = addr_obj.phone
+                shipping_pincode = addr_obj.pincode
+                shipping_city = addr_obj.city
+                shipping_state = addr_obj.state
+                shipping_address = f"{addr_obj.address_line1}, {addr_obj.landmark + ', ' if addr_obj.landmark else ''}{addr_obj.city}, {addr_obj.state} - {addr_obj.pincode} ({addr_obj.address_type})"
+            except Address.DoesNotExist:
+                return Response({'success': False, 'message': 'Selected shipping address not found.'}, status=status.HTTP_404_NOT_FOUND)
+        elif new_address_data:
+            addr_serializer = AddressSerializer(data=new_address_data)
+            if not addr_serializer.is_valid():
+                return Response({'success': False, 'errors': addr_serializer.errors, 'message': 'Invalid shipping address fields.'}, status=status.HTTP_400_BAD_REQUEST)
+            addr_obj = addr_serializer.save(user=user)
+            shipping_name = addr_obj.full_name
+            shipping_phone = addr_obj.phone
+            shipping_pincode = addr_obj.pincode
+            shipping_city = addr_obj.city
+            shipping_state = addr_obj.state
+            shipping_address = f"{addr_obj.address_line1}, {addr_obj.landmark + ', ' if addr_obj.landmark else ''}{addr_obj.city}, {addr_obj.state} - {addr_obj.pincode} ({addr_obj.address_type})"
+        else:
+            return Response({'success': False, 'message': 'Delivery address is required to place an order.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 2. Database Transaction: Recalculate Subtotal, Validate & Reduce Stock, Save Order
+        try:
+            with transaction.atomic():
+                subtotal = Decimal('0.00')
+                order_items_to_create = []
+                variant_stock_updates = []
+
+                for item in cart_items:
+                    product = item.product
+                    item_unit_price = product.price
+                    item_subtotal = item_unit_price * item.quantity
+                    subtotal += item_subtotal
+
+                    # Stock Check
+                    variant = ProductVariant.objects.filter(product=product, size=item.size).first()
+                    if variant:
+                        if variant.stock_quantity < item.quantity:
+                            raise ValueError(f"Product '{product.name}' (Size {item.size}) is out of stock or exceeds available stock ({variant.stock_quantity} remaining).")
+                        variant.stock_quantity -= item.quantity
+                        variant_stock_updates.append(variant)
+
+                    primary_img = product.images.filter(is_primary=True).first()
+                    img_url = primary_img.image_url if primary_img else (product.images.first().image_url if product.images.exists() else '')
+
+                    order_items_to_create.append({
+                        'product': product,
+                        'product_name': product.name,
+                        'product_image': img_url,
+                        'size': item.size,
+                        'color': item.color,
+                        'unit_price': item_unit_price,
+                        'quantity': item.quantity,
+                    })
+
+                # Calculate Delivery & Discount
+                delivery_charge = Decimal('0.00') if subtotal >= Decimal('999.00') else Decimal('99.00')
+                discount = Decimal('0.00')
+                total_amount = subtotal + delivery_charge - discount
+
+                # Generate Unique Order Number
+                date_str = datetime.datetime.now().strftime('%Y%m%d')
+                rand_str = ''.join(random.choices(string.digits, k=4))
+                order_number = f"MC-ORD-{date_str}-{rand_str}"
+
+                order = Order.objects.create(
+                    user=user,
+                    order_number=order_number,
+                    subtotal=subtotal,
+                    delivery_charge=delivery_charge,
+                    discount=discount,
+                    total_amount=total_amount,
+                    status='AWAITING_PAYMENT',
+                    payment_status='UNPAID',
+                    payment_method=payment_method,
+                    shipping_name=shipping_name,
+                    shipping_phone=shipping_phone,
+                    shipping_pincode=shipping_pincode,
+                    shipping_city=shipping_city,
+                    shipping_state=shipping_state,
+                    shipping_address=shipping_address,
+                )
+
+                for item_kwargs in order_items_to_create:
+                    OrderItem.objects.create(order=order, **item_kwargs)
+
+                for var in variant_stock_updates:
+                    var.save()
+
+                # Clear User Cart
+                cart_items.delete()
+
+                return Response({
+                    'success': True,
+                    'message': 'Order placed successfully.',
+                    'order': OrderSerializer(order).data
+                }, status=status.HTTP_201_CREATED)
+
+        except ValueError as val_err:
+            return Response({'success': False, 'message': str(val_err)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as err:
+            return Response({'success': False, 'message': f"Order placement error: {str(err)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class OrderListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        orders = Order.objects.filter(user=request.user).order_by('-created_at')
+        orders = Order.objects.filter(user=request.user).prefetch_related('items').order_by('-created_at')
         serializer = OrderSerializer(orders, many=True)
         return Response({'success': True, 'orders': serializer.data})
+
+
+class OrderDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, order_number):
+        try:
+            order = Order.objects.prefetch_related('items').get(order_number=order_number, user=request.user)
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = OrderSerializer(order)
+        return Response({'success': True, 'order': serializer.data})
+
+
+class CancelOrderView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, order_number):
+        try:
+            order = Order.objects.get(order_number=order_number, user=request.user)
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if not order.is_cancellable:
+            return Response({'success': False, 'message': f"Order #{order_number} cannot be cancelled in its current status ('{order.status}')."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with transaction.atomic():
+                order.status = 'CANCELLED'
+                order.save()
+
+                # Restore stock for ordered variants
+                for item in order.items.all():
+                    if item.product:
+                        variant = ProductVariant.objects.filter(product=item.product, size=item.size).first()
+                        if variant:
+                            variant.stock_quantity += item.quantity
+                            variant.save()
+
+                return Response({
+                    'success': True,
+                    'message': f"Order #{order_number} has been cancelled and stock restored.",
+                    'order': OrderSerializer(order).data
+                })
+        except Exception as e:
+            return Response({'success': False, 'message': f"Failed to cancel order: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

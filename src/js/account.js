@@ -6,6 +6,7 @@ import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
 import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutUser } from './services/auth-service.js';
 import { getWishlist } from './services/wishlist-service.js';
+import { getCustomerOrders, getSavedAddresses, cancelOrder, deleteAddress } from './services/order-service.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -80,10 +81,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Update URL hash without scroll jumping
     window.history.replaceState(null, '', `#${tabId}`);
 
-    // If wishlist tab is selected, refresh wishlist items summary
-    if (tabId === 'wishlist') {
-      renderWishlistSummary();
-    }
+    if (tabId === 'orders') renderOrderHistory();
+    if (tabId === 'addresses') renderAddressesList();
+    if (tabId === 'wishlist') renderWishlistSummary();
   }
 
   tabBtns.forEach(btn => {
@@ -134,6 +134,134 @@ document.addEventListener('DOMContentLoaded', () => {
       profSaveBtn.innerHTML = `Save Changes`;
     }
   });
+
+  // Render Real Orders History
+  async function renderOrderHistory() {
+    const container = document.getElementById('orders-list-container');
+    const badgeCount = document.getElementById('orders-badge-count');
+    if (!container) return;
+
+    container.innerHTML = `<div style="text-align: center; color: var(--color-text-secondary); padding: 1.5rem;">Loading orders...</div>`;
+
+    const orders = await getCustomerOrders();
+    if (badgeCount) badgeCount.textContent = orders.length;
+
+    if (orders.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: var(--space-8) var(--space-4);">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--color-text-muted);">📦</div>
+          <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem;">No Orders Placed Yet</h3>
+          <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-4);">Your order history will appear here once you make your first purchase.</p>
+          <a href="/shop.html" class="mc-btn mc-btn-primary mc-btn-sm">Start Shopping</a>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = orders.map(order => `
+      <div class="mc-order-card" style="border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-4); margin-bottom: var(--space-4); background: var(--color-bg);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--color-bg-soft); padding-bottom: 0.5rem;">
+          <div>
+            <div style="font-weight: 700; font-family: monospace; font-size: 0.95rem;">Order #${order.order_number}</div>
+            <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed on ${new Date(order.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+          </div>
+          <div style="display: flex; gap: 0.4rem; align-items: center;">
+            <span class="mc-badge ${order.status === 'CANCELLED' ? 'mc-badge-sale' : 'mc-badge-new'}">${order.status}</span>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem;">
+          ${order.items.map(item => `
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <div style="width: 44px; height: 52px; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-bg-soft); flex-shrink: 0;">
+                <img src="${item.product_image || '/src/assets/products/jeans-1.jpg'}" alt="${item.product_name}" style="width: 100%; height: 100%; object-fit: cover;" />
+              </div>
+              <div style="flex: 1;">
+                <div style="font-size: 0.8125rem; font-weight: 600;">${item.product_name}</div>
+                <div style="font-size: 0.75rem; color: var(--color-text-secondary);">Size: ${item.size} | Qty: ${item.quantity} | ₹${parseFloat(item.unit_price).toLocaleString('en-IN')} each</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="font-size: 0.875rem; color: var(--color-text-secondary);">
+            Total: <strong style="color: var(--color-primary); font-weight: 700;">₹${parseFloat(order.total_amount).toLocaleString('en-IN')}</strong> (${order.payment_method} - ${order.payment_status})
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <a href="/order-confirmation.html?order_number=${order.order_number}" class="mc-btn mc-btn-secondary mc-btn-sm">View Receipt</a>
+            ${order.is_cancellable ? `<button type="button" class="mc-btn mc-btn-secondary mc-btn-sm cancel-order-btn" data-ordernumber="${order.order_number}" style="color: #DC2626; border-color: #FECACA;">Cancel Order</button>` : ''}
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    // Attach cancel listeners
+    container.querySelectorAll('.cancel-order-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const num = e.target.getAttribute('data-ordernumber');
+        if (!confirm(`Are you sure you want to cancel Order #${num}?`)) return;
+
+        btn.disabled = true;
+        btn.textContent = 'Cancelling...';
+
+        const res = await cancelOrder(num);
+        if (res.success) {
+          showToast(`Order #${num} has been cancelled.`, 'info');
+          renderOrderHistory();
+        } else {
+          showToast(res.message || 'Failed to cancel order.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Cancel Order';
+        }
+      });
+    });
+  }
+
+  // Render Saved Addresses
+  async function renderAddressesList() {
+    const container = document.querySelector('.mc-address-grid');
+    if (!container) return;
+
+    const addresses = await getSavedAddresses();
+
+    if (addresses.length === 0) {
+      container.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: var(--space-6); color: var(--color-text-secondary);">
+          No saved addresses found. Add a new address during checkout or from your profile.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = addresses.map(addr => `
+      <div class="mc-address-card ${addr.is_default ? 'is-default' : ''}">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+          <div class="mc-address-type">${addr.full_name} (${addr.address_type})</div>
+          ${addr.is_default ? '<span class="mc-badge mc-badge-sale">DEFAULT</span>' : ''}
+        </div>
+        <div class="mc-address-text">
+          ${addr.address_line1}${addr.landmark ? ', ' + addr.landmark : ''}<br />
+          ${addr.city}, ${addr.state} - ${addr.pincode}
+        </div>
+        <div class="mc-address-phone">Phone: ${addr.phone}</div>
+        <div style="margin-top: var(--space-4); display: flex; gap: 0.5rem;">
+          <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm delete-addr-btn" data-id="${addr.id}" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: #DC2626;">Delete</button>
+        </div>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.delete-addr-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const id = e.target.getAttribute('data-id');
+        if (confirm('Delete this address?')) {
+          await deleteAddress(id);
+          showToast('Address deleted.', 'info');
+          renderAddressesList();
+        }
+      });
+    });
+  }
 
   // Change Password Form
   const pwdForm = document.getElementById('password-change-form');

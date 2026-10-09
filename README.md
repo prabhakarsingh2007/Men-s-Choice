@@ -160,6 +160,20 @@ python backend/manage.py runserver 8000
 npm run dev
 ```
 
+## 10. Checkout & Order Management (Phase 7)
+
+Phase 7 introduces end-to-end checkout, delivery address management, atomic database order placement, stock deduction/restoration, and order history:
+
+* **Delivery Address Management (`GET/POST/PATCH/DELETE /api/addresses/`):** Full address form with server-side validation for Indian 10-digit mobile numbers and 6-digit pincodes. Customer data isolation guarantees customers can only view/edit their own addresses.
+* **Atomic Order Placement (`POST /api/orders/create/`):**
+  - Requires customer authentication.
+  - Subtotal, delivery charges (Free >= ₹999, else ₹99), discounts, and totals calculated on the backend. Client-submitted prices are ignored.
+  - Checks variant stock quantity and deducts stock within a single `transaction.atomic()` block.
+  - Saves an immutable shipping address and item snapshot on the `Order` record.
+  - Clears backend cart upon successful order creation.
+* **Customer Order History & Details (`GET /api/orders/`, `GET /api/orders/<order_number>/`):** Real-time order status tracking with customer access control.
+* **Order Cancellation (`POST /api/orders/<order_number>/cancel/`):** Order cancellation permitted for orders awaiting payment or processing; automatically restores item stock quantities to database inventory.
+
 ---
 
 ## Repository

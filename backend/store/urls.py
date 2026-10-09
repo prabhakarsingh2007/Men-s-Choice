@@ -4,7 +4,8 @@ from .views import (
     ChangePasswordView, PasswordResetView,
     CategoryListView, ProductListView, ProductDetailView,
     CartView, AddToCartView, UpdateCartItemView, ClearCartView,
-    WishlistView, ToggleWishlistView, AddressListCreateView, OrderListView
+    WishlistView, ToggleWishlistView, AddressListCreateView, AddressDetailView,
+    OrderListView, OrderDetailView, CreateOrderView, CancelOrderView
 )
 
 urlpatterns = [
@@ -27,9 +28,15 @@ urlpatterns = [
     path('cart/item/<int:item_id>/', UpdateCartItemView.as_view(), name='cart_update_item'),
     path('cart/clear/', ClearCartView.as_view(), name='cart_clear'),
 
-    # Wishlist & Addresses & Orders
+    # Wishlist & Addresses
     path('wishlist/', WishlistView.as_view(), name='wishlist_detail'),
     path('wishlist/toggle/', ToggleWishlistView.as_view(), name='wishlist_toggle'),
     path('addresses/', AddressListCreateView.as_view(), name='address_list_create'),
+    path('addresses/<int:address_id>/', AddressDetailView.as_view(), name='address_detail'),
+
+    # Orders (Phase 7)
     path('orders/', OrderListView.as_view(), name='order_list'),
+    path('orders/create/', CreateOrderView.as_view(), name='order_create'),
+    path('orders/<str:order_number>/', OrderDetailView.as_view(), name='order_detail'),
+    path('orders/<str:order_number>/cancel/', CancelOrderView.as_view(), name='order_cancel'),
 ]

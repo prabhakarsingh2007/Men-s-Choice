@@ -174,6 +174,27 @@ Phase 7 introduces end-to-end checkout, delivery address management, atomic data
 * **Customer Order History & Details (`GET /api/orders/`, `GET /api/orders/<order_number>/`):** Real-time order status tracking with customer access control.
 * **Order Cancellation (`POST /api/orders/<order_number>/cancel/`):** Order cancellation permitted for orders awaiting payment or processing; automatically restores item stock quantities to database inventory.
 
+## 11. Razorpay Payment Integration (Phase 8)
+
+Phase 8 implements official Razorpay Test Mode online payments using the Razorpay Python SDK and Checkout JS SDK:
+
+* **Environment Configuration (`backend/.env`):**
+  ```env
+  RAZORPAY_KEY_ID=rzp_test_menschoicekey123
+  RAZORPAY_KEY_SECRET=menschoicesecretkey123
+  RAZORPAY_WEBHOOK_SECRET=menschoicewebhooksecret123
+  ```
+* **Razorpay Order Initialization (`POST /api/payments/create-razorpay-order/`):** Converts order total to smallest currency unit (paise), creates Razorpay Order via SDK, and stores `razorpay_order_id` on the database `Order` model.
+* **Backend Signature Verification (`POST /api/payments/verify-signature/`):** Verifies HMAC-SHA256 signature using `client.utility.verify_payment_signature(...)`. Validates `razorpay_order_id` match. Upon verification, updates `payment_status = 'PAID'` and `status = 'PROCESSING'`.
+* **Idempotent Webhooks (`POST /api/payments/webhook/`):** Verifies `X-Razorpay-Signature` against `RAZORPAY_WEBHOOK_SECRET` on raw request body. Automatically captures `payment.captured` and `order.paid` events.
+* **Frontend Checkout Integration:** Launches Razorpay Checkout JS modal overlay (`https://checkout.razorpay.com/v1/checkout.js`) with prefilled customer details. Supports payment retries for pending orders without creating duplicate local orders.
+
+### Local Webhook Setup Instructions
+To test webhook events locally during development:
+1. Install [ngrok](https://ngrok.com/) or localtunnel: `ngrok http 8000`
+2. Add your ngrok URL in Razorpay Dashboard -> Settings -> Webhooks: `https://<your-ngrok-subdomain>.ngrok-free.app/api/payments/webhook/`
+3. Set Secret: `menschoicewebhooksecret123` and select events `payment.captured`, `order.paid`, and `payment.failed`.
+
 ---
 
 ## Repository

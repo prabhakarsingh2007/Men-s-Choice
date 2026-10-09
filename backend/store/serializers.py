@@ -212,6 +212,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'order_number', 'subtotal', 'delivery_charge', 'discount',
             'total_amount', 'status', 'payment_status', 'payment_method',
+            'razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature',
             'shipping_name', 'shipping_phone', 'shipping_pincode',
             'shipping_city', 'shipping_state', 'shipping_address',
             'created_at', 'items', 'is_cancellable'

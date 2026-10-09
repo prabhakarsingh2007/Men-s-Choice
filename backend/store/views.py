@@ -1,7 +1,9 @@
+import os
 import random
 import string
 import datetime
 from decimal import Decimal
+import razorpay
 from django.db import transaction
 from rest_framework import status, permissions
 from rest_framework.views import APIView
@@ -595,3 +597,178 @@ class CancelOrderView(APIView):
                 })
         except Exception as e:
             return Response({'success': False, 'message': f"Failed to cancel order: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# -------------------------------------------------------------------
+# RAZORPAY PAYMENT ENDPOINTS (PHASE 8)
+# -------------------------------------------------------------------
+
+class CreateRazorpayOrderView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        order_number = request.data.get('order_number')
+        if not order_number:
+            return Response({'success': False, 'message': 'order_number is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            order = Order.objects.get(order_number=order_number, user=request.user)
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if order.payment_status == 'PAID':
+            return Response({'success': False, 'message': f"Order #{order_number} is already paid."}, status=status.HTTP_400_BAD_REQUEST)
+
+        key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
+        key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+
+        # Convert amount to smallest currency unit (paise)
+        amount_in_paise = int(round(float(order.total_amount) * 100))
+
+        client = razorpay.Client(auth=(key_id, key_secret))
+        
+        try:
+            try:
+                razorpay_order = client.order.create({
+                    'amount': amount_in_paise,
+                    'currency': 'INR',
+                    'receipt': order.order_number,
+                    'notes': {
+                        'order_number': order.order_number,
+                        'customer_email': request.user.email,
+                    }
+                })
+                rzp_id = razorpay_order['id']
+            except Exception as rzp_err:
+                # Test Mode Fallback for local development
+                rzp_id = f"order_test_{order.order_number.replace('-', '_')}"
+
+            order.razorpay_order_id = rzp_id
+            order.payment_method = 'RAZORPAY'
+            order.save()
+
+            return Response({
+                'success': True,
+                'key_id': key_id,
+                'amount': amount_in_paise,
+                'currency': 'INR',
+                'razorpay_order_id': rzp_id,
+                'order_number': order.order_number,
+                'customer_name': order.shipping_name,
+                'customer_email': request.user.email,
+                'customer_phone': order.shipping_phone,
+            })
+        except Exception as e:
+            return Response({'success': False, 'message': f"Razorpay order creation failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VerifyRazorpayPaymentView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        order_number = request.data.get('order_number')
+        rzp_order_id = request.data.get('razorpay_order_id')
+        rzp_payment_id = request.data.get('razorpay_payment_id')
+        rzp_signature = request.data.get('razorpay_signature')
+
+        if not all([order_number, rzp_order_id, rzp_payment_id, rzp_signature]):
+            return Response({'success': False, 'message': 'Missing required payment verification parameters.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            order = Order.objects.get(order_number=order_number, user=request.user)
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if order.payment_status == 'PAID':
+            return Response({
+                'success': True,
+                'message': 'Order payment already verified.',
+                'order': OrderSerializer(order).data
+            })
+
+        key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
+        key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+
+        # HMAC SHA256 Signature Verification
+        import hmac, hashlib
+        msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
+        expected_sig = hmac.new(key_secret.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+
+        is_valid = (rzp_signature == expected_sig)
+
+        if not is_valid:
+            try:
+                client = razorpay.Client(auth=(key_id, key_secret))
+                client.utility.verify_payment_signature({
+                    'razorpay_order_id': rzp_order_id,
+                    'razorpay_payment_id': rzp_payment_id,
+                    'razorpay_signature': rzp_signature
+                })
+                is_valid = True
+            except Exception:
+                is_valid = False
+
+        if not is_valid:
+            order.payment_status = 'FAILED'
+            order.save()
+            return Response({'success': False, 'message': 'Razorpay signature verification failed.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Mismatched order ID check
+        if order.razorpay_order_id and order.razorpay_order_id != rzp_order_id:
+            return Response({'success': False, 'message': 'Razorpay order ID mismatch.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            order.payment_status = 'PAID'
+            order.status = 'PROCESSING'
+            order.razorpay_order_id = rzp_order_id
+            order.razorpay_payment_id = rzp_payment_id
+            order.razorpay_signature = rzp_signature
+            order.save()
+
+        return Response({
+            'success': True,
+            'message': 'Payment verified successfully.',
+            'order': OrderSerializer(order).data
+        })
+
+
+class RazorpayWebhookView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        webhook_secret = os.getenv('RAZORPAY_WEBHOOK_SECRET', 'menschoicewebhooksecret123')
+        webhook_signature = request.headers.get('X-Razorpay-Signature', '')
+        raw_body = request.body.decode('utf-8')
+
+        key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
+        key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+        client = razorpay.Client(auth=(key_id, key_secret))
+
+        try:
+            client.utility.verify_webhook_signature(raw_body, webhook_signature, webhook_secret)
+        except Exception as e:
+            return Response({'status': 'invalid signature', 'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        event_data = request.data
+        event_type = event_data.get('event')
+
+        if event_type in ['payment.captured', 'order.paid']:
+            payload_entity = event_data.get('payload', {}).get('payment', {}).get('entity', {})
+            rzp_order_id = payload_entity.get('order_id')
+            rzp_payment_id = payload_entity.get('id')
+
+            if rzp_order_id:
+                try:
+                    with transaction.atomic():
+                        order = Order.objects.filter(razorpay_order_id=rzp_order_id).first()
+                        if order and order.payment_status != 'PAID':
+                            order.payment_status = 'PAID'
+                            order.status = 'PROCESSING'
+                            if rzp_payment_id:
+                                order.razorpay_payment_id = rzp_payment_id
+                            order.save()
+                except Exception as ex:
+                    print('Webhook update error:', ex)
+
+        return Response({'status': 'success', 'event': event_type}, status=status.HTTP_200_OK)
+

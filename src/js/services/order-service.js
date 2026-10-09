@@ -1,6 +1,6 @@
 /**
- * MEN'S CHOICE — Order & Address Service Layer
- * Interacts with Django REST Framework order & address endpoints.
+ * MEN'S CHOICE — Order & Payment Service Layer
+ * Interacts with Django REST Framework order & Razorpay payment endpoints.
  */
 
 const API_BASE = 'http://127.0.0.1:8000/api';
@@ -154,5 +154,46 @@ export async function cancelOrder(orderNumber) {
     return { success: true, order: data.order, message: data.message };
   } else {
     return { success: false, message: data.message || 'Failed to cancel order.' };
+  }
+}
+
+/**
+ * Create Razorpay Order: POST /api/payments/create-razorpay-order/
+ */
+export async function createRazorpayOrder(orderNumber) {
+  const res = await fetch(`${API_BASE}/payments/create-razorpay-order/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ order_number: orderNumber }),
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    return { success: true, data };
+  } else {
+    return { success: false, message: data.message || 'Failed to initialize Razorpay payment.' };
+  }
+}
+
+/**
+ * Verify Razorpay Signature: POST /api/payments/verify-signature/
+ */
+export async function verifyRazorpayPayment({ orderNumber, razorpayOrderId, razorpayPaymentId, razorpaySignature }) {
+  const res = await fetch(`${API_BASE}/payments/verify-signature/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({
+      order_number: orderNumber,
+      razorpay_order_id: razorpayOrderId,
+      razorpay_payment_id: razorpayPaymentId,
+      razorpay_signature: razorpaySignature,
+    }),
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    return { success: true, order: data.order, message: data.message };
+  } else {
+    return { success: false, message: data.message || 'Razorpay payment signature verification failed.' };
   }
 }

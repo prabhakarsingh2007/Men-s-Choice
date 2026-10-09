@@ -1,10 +1,11 @@
 /**
- * MEN'S CHOICE — Order Confirmation Controller
+ * MEN'S CHOICE — Order Confirmation & Payment Retry Controller
  */
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
-import { getOrderDetails } from './services/order-service.js';
+import { getOrderDetails, createRazorpayOrder, verifyRazorpayPayment } from './services/order-service.js';
+import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Mount Header & Footer
@@ -50,21 +51,39 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const order = result.order;
 
+  const isUnpaid = order.payment_status === 'UNPAID' && order.status !== 'CANCELLED';
+
   detailsContainer.innerHTML = `
     <!-- Summary Header Card -->
     <div class="mc-card" style="padding: var(--space-6); margin-bottom: var(--space-6);">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-4); border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-4); margin-bottom: var(--space-4);">
         <div>
           <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed on ${new Date(order.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-          <div style="font-size: 1.1rem; font-weight: 700; margin-top: 0.2rem;">Status: <span class="mc-badge mc-badge-new">${order.status}</span></div>
+          <div style="font-size: 1.1rem; font-weight: 700; margin-top: 0.2rem;">Status: <span class="mc-badge ${order.status === 'CANCELLED' ? 'mc-badge-sale' : 'mc-badge-new'}">${order.status}</span></div>
         </div>
         <div>
-          <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Payment Method</div>
-          <div style="font-size: 0.9375rem; font-weight: 600;">${order.payment_method} (${order.payment_status})</div>
+          <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Payment Status</div>
+          <div style="font-size: 0.9375rem; font-weight: 700; color: ${order.payment_status === 'PAID' ? 'var(--color-success)' : 'var(--color-primary)'};">
+            ${order.payment_status} (${order.payment_method})
+          </div>
+          ${order.razorpay_payment_id ? `<div style="font-size: 0.75rem; color: var(--color-text-secondary); font-family: monospace;">Ref: ${order.razorpay_payment_id}</div>` : ''}
         </div>
       </div>
 
-      <!-- Line Items List -->
+      ${isUnpaid ? `
+        <!-- Pay Now Action Bar for Unpaid Orders -->
+        <div style="background: #FFFBEB; border: 1px solid #FCD34D; padding: var(--space-4); border-radius: var(--radius-xs); margin-bottom: var(--space-6); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <div style="font-weight: 700; font-size: 0.95rem; color: #92400E;">Payment Pending</div>
+            <div style="font-size: 0.8125rem; color: #B45309;">Complete payment via Razorpay Test Mode to confirm order processing.</div>
+          </div>
+          <button type="button" class="mc-btn mc-btn-primary" id="retry-pay-btn" style="padding: 0.5rem 1.25rem; font-size: 0.875rem;">
+            Pay Now (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})
+          </button>
+        </div>
+      ` : ''}
+
+      <!-- Ordered Items -->
       <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: var(--space-3);">Ordered Items</h3>
       <div style="display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-6);">
         ${order.items.map(item => `
@@ -106,4 +125,70 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>
     </div>
   `;
+
+  // Attach Retry Payment Event
+  const retryBtn = document.getElementById('retry-pay-btn');
+  if (retryBtn) {
+    retryBtn.addEventListener('click', async () => {
+      retryBtn.disabled = true;
+      retryBtn.innerHTML = `<span class="mc-spinner"></span> Initializing...`;
+
+      const rzpRes = await createRazorpayOrder(order.order_number);
+      if (!rzpRes.success || !rzpRes.data) {
+        showToast(rzpRes.message || 'Could not initialize Razorpay checkout.', 'error');
+        retryBtn.disabled = false;
+        retryBtn.innerHTML = `Pay Now (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})`;
+        return;
+      }
+
+      const rzpData = rzpRes.data;
+
+      if (typeof window.Razorpay !== 'function') {
+        showToast('Razorpay Checkout SDK not available.', 'error');
+        retryBtn.disabled = false;
+        return;
+      }
+
+      const options = {
+        key: rzpData.key_id,
+        amount: rzpData.amount,
+        currency: rzpData.currency,
+        name: "MEN'S CHOICE",
+        description: `Order #${rzpData.order_number}`,
+        order_id: rzpData.razorpay_order_id,
+        prefill: {
+          name: rzpData.customer_name,
+          email: rzpData.customer_email,
+          contact: rzpData.customer_phone
+        },
+        theme: { color: "#111111" },
+        handler: async function(response) {
+          showToast('Verifying payment signature...', 'info');
+          const verifyRes = await verifyRazorpayPayment({
+            orderNumber: rzpData.order_number,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpaySignature: response.razorpay_signature,
+          });
+
+          if (verifyRes.success) {
+            showToast('Payment verified successfully!', 'success');
+          } else {
+            showToast(verifyRes.message || 'Payment verification failed.', 'error');
+          }
+          window.location.reload();
+        },
+        modal: {
+          ondismiss: function() {
+            showToast('Payment window closed.', 'info');
+            retryBtn.disabled = false;
+            retryBtn.innerHTML = `Pay Now (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})`;
+          }
+        }
+      };
+
+      const rzpInstance = new window.Razorpay(options);
+      rzpInstance.open();
+    });
+  }
 });

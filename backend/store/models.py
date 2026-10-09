@@ -199,6 +199,10 @@ class Order(models.Model):
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='AWAITING_PAYMENT')
     payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='UNPAID')
     payment_method = models.CharField(max_length=50, default='COD')
+    # Razorpay Payment References
+    razorpay_order_id = models.CharField(max_length=100, blank=True, default='')
+    razorpay_payment_id = models.CharField(max_length=100, blank=True, default='')
+    razorpay_signature = models.CharField(max_length=255, blank=True, default='')
 
     # Immutable shipping snapshot
     shipping_name = models.CharField(max_length=100)

@@ -1,12 +1,12 @@
 /**
- * MEN'S CHOICE — Checkout Controller
+ * MEN'S CHOICE — Checkout Controller with Razorpay Payment Integration
  */
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
 import { isAuthenticated } from './services/auth-service.js';
 import { getCartItems, clearCart } from './services/cart-service.js';
-import { getSavedAddresses, createOrder } from './services/order-service.js';
+import { getSavedAddresses, createOrder, createRazorpayOrder, verifyRazorpayPayment } from './services/order-service.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -36,7 +36,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savedAddressesContainer = document.getElementById('saved-addresses-container');
   const toggleNewAddrBtn = document.getElementById('toggle-new-address-btn');
   const newAddrWrapper = document.getElementById('new-address-form-wrapper');
-  const newAddrForm = document.getElementById('new-address-form');
 
   const itemsListContainer = document.getElementById('checkout-items-list');
   const subtotalEl = document.getElementById('chk-summary-subtotal');
@@ -57,7 +56,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     savedAddresses = await getSavedAddresses();
 
     if (savedAddresses.length === 0) {
-      // No saved address, show form automatically
       isNewAddressActive = true;
       newAddrWrapper.style.display = 'block';
       toggleNewAddrBtn.style.display = 'none';
@@ -71,7 +69,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       toggleNewAddrBtn.style.display = 'inline-block';
       isNewAddressActive = false;
 
-      // Select default or first address
       const defaultAddr = savedAddresses.find(a => a.is_default) || savedAddresses[0];
       selectedAddressId = defaultAddr.id;
 
@@ -92,12 +89,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         </label>
       `).join('');
 
-      // Add radio listener
       const radios = savedAddressesContainer.querySelectorAll('input[name="selected-address"]');
       radios.forEach(radio => {
         radio.addEventListener('change', (e) => {
           selectedAddressId = parseInt(e.target.value, 10);
-          loadAddresses(); // Refresh border highlighting
+          loadAddresses();
         });
       });
     }
@@ -112,7 +108,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     toggleNewAddrBtn.textContent = isNewAddressActive ? 'Cancel New Address' : '+ Add New Address';
   });
 
-  // 2. Render Order Items & Totals Summary
+  // 2. Render Order Summary
   function renderOrderSummary() {
     itemsListContainer.innerHTML = cartItems.map(item => `
       <div style="display: flex; gap: 0.75rem; align-items: center;">
@@ -140,7 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   renderOrderSummary();
 
-  // 3. Form Input Validation Helpers
+  // 3. Form Input Validation
   function validateNewAddressForm() {
     const nameInput = document.getElementById('chk-name');
     const phoneInput = document.getElementById('chk-phone');
@@ -153,7 +149,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let hasError = false;
 
-    // Clear errors
     ['chk-name-error', 'chk-phone-error', 'chk-line1-error', 'chk-pincode-error', 'chk-city-error', 'chk-state-error'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.textContent = '';
@@ -169,7 +164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('chk-phone-error').textContent = 'Please enter your mobile number.';
       hasError = true;
     } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
-      document.getElementById('chk-phone-error').textContent = 'Please enter a valid 10-digit Indian mobile number (e.g. 9876543210).';
+      document.getElementById('chk-phone-error').textContent = 'Please enter a valid 10-digit Indian mobile number.';
       hasError = true;
     }
 
@@ -212,7 +207,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
 
-  // 4. Place Order Click Handler
+  // 4. Place Order & Trigger Razorpay
   placeOrderBtn.addEventListener('click', async () => {
     checkoutAlert.style.display = 'none';
 
@@ -233,27 +228,98 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const paymentMethod = document.querySelector('input[name="payment-method"]:checked')?.value || 'COD';
 
-    // Anti-duplicate click lock
     placeOrderBtn.disabled = true;
     placeOrderBtn.innerHTML = `<span class="mc-spinner"></span> Processing Order...`;
 
     try {
-      const response = await createOrder({ addressId, addressData, paymentMethod });
+      // Step A: Create Local Order in Database
+      const orderRes = await createOrder({ addressId, addressData, paymentMethod });
 
-      if (response.success && response.order) {
-        clearCart(); // Clear local guest cart copy
-        showToast('Order placed successfully!', 'success');
-        setTimeout(() => {
-          window.location.href = `/order-confirmation.html?order_number=${response.order.order_number}`;
-        }, 500);
-      } else {
-        checkoutAlert.textContent = response.message || 'Failed to place order. Please check item stock or address.';
+      if (!orderRes.success || !orderRes.order) {
+        checkoutAlert.textContent = orderRes.message || 'Failed to create order.';
         checkoutAlert.style.display = 'block';
         placeOrderBtn.disabled = false;
         placeOrderBtn.innerHTML = `Place Order`;
+        return;
       }
+
+      const order = orderRes.order;
+      clearCart(); // Clear local cart state
+
+      if (paymentMethod === 'COD') {
+        showToast('Order placed with Cash on Delivery!', 'success');
+        setTimeout(() => {
+          window.location.href = `/order-confirmation.html?order_number=${order.order_number}`;
+        }, 500);
+        return;
+      }
+
+      // Step B: Razorpay Online Payment Integration
+      placeOrderBtn.innerHTML = `<span class="mc-spinner"></span> Initializing Razorpay Checkout...`;
+
+      const rzpOrderRes = await createRazorpayOrder(order.order_number);
+
+      if (!rzpOrderRes.success || !rzpOrderRes.data) {
+        showToast(rzpOrderRes.message || 'Could not open Razorpay checkout.', 'error');
+        window.location.href = `/order-confirmation.html?order_number=${order.order_number}`;
+        return;
+      }
+
+      const rzpData = rzpOrderRes.data;
+
+      // Check if Razorpay JS SDK loaded
+      if (typeof window.Razorpay !== 'function') {
+        showToast('Razorpay Checkout SDK failed to load. Redirecting to order receipt.', 'error');
+        window.location.href = `/order-confirmation.html?order_number=${order.order_number}`;
+        return;
+      }
+
+      const options = {
+        key: rzpData.key_id,
+        amount: rzpData.amount,
+        currency: rzpData.currency,
+        name: "MEN'S CHOICE",
+        description: `Order #${rzpData.order_number}`,
+        order_id: rzpData.razorpay_order_id,
+        prefill: {
+          name: rzpData.customer_name,
+          email: rzpData.customer_email,
+          contact: rzpData.customer_phone
+        },
+        theme: { color: "#111111" },
+        handler: async function(response) {
+          showToast('Verifying payment signature...', 'info');
+          const verifyRes = await verifyRazorpayPayment({
+            orderNumber: rzpData.order_number,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpaySignature: response.razorpay_signature,
+          });
+
+          if (verifyRes.success) {
+            showToast('Payment verified successfully!', 'success');
+          } else {
+            showToast(verifyRes.message || 'Payment verification failed.', 'error');
+          }
+          window.location.href = `/order-confirmation.html?order_number=${rzpData.order_number}`;
+        },
+        modal: {
+          ondismiss: function() {
+            showToast('Payment window closed. Order created and awaiting payment.', 'info');
+            window.location.href = `/order-confirmation.html?order_number=${rzpData.order_number}`;
+          }
+        }
+      };
+
+      const rzpInstance = new window.Razorpay(options);
+      rzpInstance.on('payment.failed', function(resp) {
+        showToast(`Payment Failed: ${resp.error.description || 'Transaction declined.'}`, 'error');
+        window.location.href = `/order-confirmation.html?order_number=${rzpData.order_number}`;
+      });
+      rzpInstance.open();
+
     } catch (err) {
-      checkoutAlert.textContent = err.message || 'An error occurred while placing order.';
+      checkoutAlert.textContent = err.message || 'An unexpected error occurred during checkout.';
       checkoutAlert.style.display = 'block';
       placeOrderBtn.disabled = false;
       placeOrderBtn.innerHTML = `Place Order`;

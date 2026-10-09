@@ -1,6 +1,6 @@
 /**
  * MEN'S CHOICE — Product Card Component Renderer
- * Supports multi-image switching, wishlist toggling, and interactive states
+ * Supports multi-image switching, wishlist toggling, quickview, and navigation to product page
  */
 
 import { getIcon } from '../icons.js';
@@ -54,6 +54,8 @@ export function createProductCard(product) {
     </button>
   `).join('');
 
+  const productUrl = `/product.html?id=${encodeURIComponent(product.id)}`;
+
   card.innerHTML = `
     <div class="mc-card-media">
       <div class="mc-card-badges">
@@ -65,7 +67,9 @@ export function createProductCard(product) {
         ${product.isWishlisted ? getIcon('heart-filled', { size: 18 }) : getIcon('heart', { size: 18 })}
       </button>
 
-      <img src="${primaryImg}" alt="${product.name} - Front View" class="mc-card-image" loading="lazy" />
+      <a href="${productUrl}" class="mc-card-image-link" aria-label="View ${product.name} details">
+        <img src="${primaryImg}" alt="${product.name} - Front View" class="mc-card-image" loading="lazy" />
+      </a>
 
       <div class="mc-image-switcher-dots" role="tablist" aria-label="Product angles">
         ${dotsHtml}
@@ -81,7 +85,9 @@ export function createProductCard(product) {
 
     <div class="mc-card-body">
       <span class="mc-card-category">${product.category}</span>
-      <h3 class="mc-card-title">${product.name}</h3>
+      <h3 class="mc-card-title">
+        <a href="${productUrl}" class="mc-product-title-link">${product.name}</a>
+      </h3>
 
       <div class="mc-card-rating">
         <div class="mc-stars">${starsHtml}</div>
@@ -125,6 +131,7 @@ export function createProductCard(product) {
     });
 
     dot.addEventListener('click', (e) => {
+      e.preventDefault();
       e.stopPropagation();
       const url = dot.dataset.imgUrl;
       const type = dot.dataset.imgType;
@@ -138,6 +145,7 @@ export function createProductCard(product) {
   // Attach interactive wishlist toggle
   const wishlistBtn = card.querySelector('.mc-card-wishlist-btn');
   wishlistBtn.addEventListener('click', (e) => {
+    e.preventDefault();
     e.stopPropagation();
     product.isWishlisted = !product.isWishlisted;
     wishlistBtn.classList.toggle('is-active', product.isWishlisted);
@@ -150,6 +158,7 @@ export function createProductCard(product) {
   const addCartBtn = card.querySelector('[data-action="add-cart"]');
   if (addCartBtn) {
     addCartBtn.addEventListener('click', (e) => {
+      e.preventDefault();
       e.stopPropagation();
       const originalText = addCartBtn.innerHTML;
       addCartBtn.innerHTML = `${getIcon('check', { size: 16 })} Added!`;

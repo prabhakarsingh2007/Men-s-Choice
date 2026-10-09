@@ -121,3 +121,25 @@ export function queryProducts(params = {}) {
     activeFilterCount
   };
 }
+
+export function getProductById(id) {
+  if (!id) return null;
+  const targetId = String(id).trim().toLowerCase();
+  return SAMPLE_PRODUCTS.find(p => p.id.toLowerCase() === targetId || p.slug.toLowerCase() === targetId) || null;
+}
+
+export function getProductBySlug(slug) {
+  if (!slug) return null;
+  const targetSlug = String(slug).trim().toLowerCase();
+  return SAMPLE_PRODUCTS.find(p => p.slug.toLowerCase() === targetSlug) || null;
+}
+
+export function getRelatedProducts(currentProduct, limit = 4) {
+  if (!currentProduct) return SAMPLE_PRODUCTS.slice(0, limit);
+  const related = SAMPLE_PRODUCTS.filter(p => p.id !== currentProduct.id && p.category === currentProduct.category);
+  if (related.length >= limit) return related.slice(0, limit);
+  
+  // Fill with other top products if not enough in same category
+  const others = SAMPLE_PRODUCTS.filter(p => p.id !== currentProduct.id && p.category !== currentProduct.category);
+  return [...related, ...others].slice(0, limit);
+}

@@ -13,6 +13,7 @@
 @import './navbar.css';
 @import './footer.css';
 @import './shop.css';
+@import './product-details.css';
 
 /* Universal Reset */
 *, *::before, *::after {

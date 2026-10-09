@@ -14,6 +14,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Slim Fit Vintage Indigo Jeans',
     category: 'Jeans',
     slug: 'slim-fit-vintage-indigo-jeans',
+    sku: 'MC-JNS-001',
     fit: 'Slim Fit',
     currentPrice: 1299,
     originalPrice: 1699,
@@ -27,7 +28,23 @@ export const SAMPLE_PRODUCTS = [
     secondaryBadge: 'SALE',
     isWishlisted: false,
     inStock: true,
-    description: 'Tailored slim-fit jeans crafted from 98% premium long-staple cotton and 2% elastane for comfortable stretch. Features classic 5-pocket styling and subtle whiskering.',
+    fabricDetails: '98% Premium Long-Staple Cotton, 2% Elastane (12.5oz Mid-Weight Stretch Denim)',
+    description: 'Tailored slim-fit jeans crafted from 98% premium long-staple cotton and 2% elastane for comfortable stretch. Features classic 5-pocket styling, subtle whiskering, reinforced stress points, and custom branded copper hardware.',
+    specifications: [
+      { label: 'Fit Type', value: 'Slim Fit' },
+      { label: 'Fabric Composition', value: '98% Cotton, 2% Elastane' },
+      { label: 'Weave & Weight', value: 'Right-hand Twill (12.5 oz)' },
+      { label: 'Closure', value: 'Zip Fly with Button Closure' },
+      { label: 'Pockets', value: '5-Pocket Classic Layout' },
+      { label: 'Wash & Finish', value: 'Vintage Indigo Stonewash with Hand Whisker' },
+      { label: 'Care Instructions', value: 'Machine wash cold, turn inside out, do not bleach, tumble dry low' },
+      { label: 'Country of Origin', value: 'India' }
+    ],
+    reviews: [
+      { id: 'rev-1', author: 'Aarav Sharma', rating: 5, date: '12 May 2026', verified: true, title: 'Outstanding Fit & Texture', content: 'The denim quality exceeded my expectations. Heavy enough to hold structure but stretches comfortably around the waist and knees. Fits true to size.' },
+      { id: 'rev-2', author: 'Vikram Mehta', rating: 5, date: '28 April 2026', verified: true, title: 'Best slim jeans under ₹1500', content: 'Color stays dark after 4 washes. Stitching is clean and the slim cut tapers perfectly without being restrictive.' },
+      { id: 'rev-3', author: 'Rohan Verma', rating: 4, date: '15 March 2026', verified: true, title: 'Premium feel and fast delivery', content: 'Good quality fabric. Delivered in 2 days in Bangalore. Size 32 fits spot on.' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
@@ -46,6 +63,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Regular Fit Jet Black Denim',
     category: 'Jeans',
     slug: 'regular-fit-jet-black-denim',
+    sku: 'MC-JNS-002',
     fit: 'Regular Fit',
     currentPrice: 1499,
     originalPrice: 1999,
@@ -58,7 +76,19 @@ export const SAMPLE_PRODUCTS = [
     badge: 'BEST SELLER',
     isWishlisted: true,
     inStock: true,
-    description: 'Timeless regular-fit black jeans dyed with fade-resistant sulfur black wash. Deep rich shade with reinforced rivets and durable zip fly.',
+    fabricDetails: '100% Ring-Spun Cotton (13oz Deep Sulfur Black Denim)',
+    description: 'Timeless regular-fit black jeans dyed with fade-resistant sulfur black wash. Deep rich shade with reinforced stress points, heavy-duty YKK zip fly, and roomier straight leg.',
+    specifications: [
+      { label: 'Fit Type', value: 'Regular Fit' },
+      { label: 'Fabric Composition', value: '100% Cotton' },
+      { label: 'Weave & Weight', value: 'Sulfur Dyed Denim (13 oz)' },
+      { label: 'Closure', value: 'YKK Zip Fly with Button Closure' },
+      { label: 'Care Instructions', value: 'Machine wash cold inside out to preserve dark wash' },
+      { label: 'Country of Origin', value: 'India' }
+    ],
+    reviews: [
+      { id: 'rev-1', author: 'Karan Malhotra', rating: 5, date: '04 June 2026', verified: true, title: 'Deepest black jeans I own', content: 'Holds color amazingly well. The 100% cotton fabric has great weight.' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
@@ -77,6 +107,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Straight Fit Japanese Selvedge Jeans',
     category: 'Jeans',
     slug: 'straight-fit-japanese-selvedge-jeans',
+    sku: 'MC-JNS-003',
     fit: 'Straight Fit',
     currentPrice: 2499,
     originalPrice: 2999,
@@ -89,7 +120,17 @@ export const SAMPLE_PRODUCTS = [
     badge: 'NEW',
     isWishlisted: false,
     inStock: true,
-    description: 'Authentic 14oz shuttle-loomed Japanese selvedge denim. Straight leg cut with red selvedge ID trim and raw indigo finish.',
+    fabricDetails: '100% Shuttle-Loomed Kurabo Japanese Denim (14oz Heavyweight)',
+    description: 'Authentic 14oz shuttle-loomed Japanese selvedge denim. Straight leg cut with signature red selvedge ID trim, unwashed raw indigo finish, and custom debossed leather waist patch.',
+    specifications: [
+      { label: 'Fit Type', value: 'Straight Fit' },
+      { label: 'Fabric Composition', value: '100% Raw Cotton' },
+      { label: 'Selvedge ID', value: 'Red Line Selvedge' },
+      { label: 'Closure', value: 'Button Fly' }
+    ],
+    reviews: [
+      { id: 'rev-1', author: 'Siddharth R.', rating: 5, date: '18 May 2026', verified: true, title: 'Real selvedge quality!', content: 'Insane quality for this price. Red selvedge line looks incredible when cuffed.' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1604176354204-9268737828e4?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
@@ -108,6 +149,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Relaxed Fit Light Wash Wash Jeans',
     category: 'Jeans',
     slug: 'relaxed-fit-light-wash-jeans',
+    sku: 'MC-JNS-004',
     fit: 'Relaxed Fit',
     currentPrice: 1199,
     originalPrice: 1599,
@@ -120,7 +162,12 @@ export const SAMPLE_PRODUCTS = [
     badge: 'SALE',
     isWishlisted: false,
     inStock: true,
+    fabricDetails: '99% Soft Cotton, 1% Spandex (11.5oz Light Stonewash Denim)',
     description: 'Casual relaxed-fit light blue denim with vintage stonewash texture. Roomier leg silhouette perfect for laid-back weekend styling.',
+    specifications: [
+      { label: 'Fit Type', value: 'Relaxed Fit' },
+      { label: 'Fabric', value: '99% Cotton, 1% Spandex' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
@@ -135,136 +182,11 @@ export const SAMPLE_PRODUCTS = [
     ]
   },
   {
-    id: 'mc-jeans-005',
-    name: 'Skinny Fit Charcoal Grey Stretch Jeans',
-    category: 'Jeans',
-    slug: 'skinny-fit-charcoal-grey-stretch-jeans',
-    fit: 'Skinny Fit',
-    currentPrice: 1399,
-    originalPrice: 1799,
-    discountPercentage: 22,
-    rating: 4.6,
-    reviewCount: 52,
-    colors: ['Grey'],
-    colorHexes: ['#4B5563'],
-    sizes: ['28', '30', '32', '34'],
-    badge: '',
-    isWishlisted: false,
-    inStock: true,
-    description: 'Modern skinny-fit jeans in a sleek charcoal grey shade. High-recovery stretch denim moves with your body while retaining its shape.',
-    images: {
-      front: 'https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=800&q=80',
-      back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
-      side: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80',
-      detail: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80'
-    },
-    gallery: [
-      { type: 'front', label: 'Front View', url: 'https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=800&q=80' },
-      { type: 'back', label: 'Back View', url: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80' },
-      { type: 'side', label: 'Side Profile', url: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80' },
-      { type: 'detail', label: 'Fabric Close-up', url: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80' }
-    ]
-  },
-  {
-    id: 'mc-jeans-006',
-    name: 'Tapered Fit Off-White Ecru Jeans',
-    category: 'Jeans',
-    slug: 'tapered-fit-off-white-ecru-jeans',
-    fit: 'Tapered Fit',
-    currentPrice: 1899,
-    originalPrice: 2299,
-    discountPercentage: 17,
-    rating: 4.7,
-    reviewCount: 39,
-    colors: ['White', 'Beige'],
-    colorHexes: ['#F9FAFB', '#F5F5DC'],
-    sizes: ['30', '32', '34', '36'],
-    badge: 'NEW',
-    isWishlisted: false,
-    inStock: true,
-    description: 'Elevated ecru denim featuring a modern tapered cut from thigh to ankle. Crafted from unbleached natural cotton with contrast copper hardware.',
-    images: {
-      front: 'https://images.unsplash.com/photo-1604176354204-9268737828e4?auto=format&fit=crop&w=800&q=80',
-      back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
-      side: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80',
-      detail: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80'
-    },
-    gallery: [
-      { type: 'front', label: 'Front View', url: 'https://images.unsplash.com/photo-1604176354204-9268737828e4?auto=format&fit=crop&w=800&q=80' },
-      { type: 'back', label: 'Back View', url: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80' },
-      { type: 'side', label: 'Side Profile', url: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80' },
-      { type: 'detail', label: 'Texture Detail', url: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80' }
-    ]
-  },
-  {
-    id: 'mc-jeans-007',
-    name: 'Baggy Fit Streetwear Washed Denim',
-    category: 'Jeans',
-    slug: 'baggy-fit-streetwear-washed-denim',
-    fit: 'Baggy Fit',
-    currentPrice: 1799,
-    originalPrice: 2199,
-    discountPercentage: 18,
-    rating: 4.8,
-    reviewCount: 91,
-    colors: ['Blue'],
-    colorHexes: ['#3B82F6'],
-    sizes: ['30', '32', '34', '36', '38'],
-    badge: 'BEST SELLER',
-    isWishlisted: true,
-    inStock: true,
-    description: '90s-inspired baggy wide-leg jeans with heavy distressing and mid-blue wash. Designed for effortless streetwear silhouettes.',
-    images: {
-      front: 'https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=800&q=80',
-      back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
-      side: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80',
-      detail: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80'
-    },
-    gallery: [
-      { type: 'front', label: 'Front View', url: 'https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=800&q=80' },
-      { type: 'back', label: 'Back View', url: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80' },
-      { type: 'side', label: 'Side Profile', url: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80' },
-      { type: 'detail', label: 'Hem Detail', url: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80' }
-    ]
-  },
-  {
-    id: 'mc-jeans-008',
-    name: 'Slim Fit Distressed Dark Wash Jeans',
-    category: 'Jeans',
-    slug: 'slim-fit-distressed-dark-wash-jeans',
-    fit: 'Slim Fit',
-    currentPrice: 1599,
-    originalPrice: 1999,
-    discountPercentage: 20,
-    rating: 4.4,
-    reviewCount: 45,
-    colors: ['Blue'],
-    colorHexes: ['#1E3A8A'],
-    sizes: ['28', '30', '32', '34', '36'],
-    badge: 'SALE',
-    isWishlisted: false,
-    inStock: true,
-    description: 'Premium dark indigo slim jeans with hand-sanded abrasion details. Reinforced knees and signature logo leather waistband patch.',
-    images: {
-      front: 'https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=800&q=80',
-      back: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80',
-      side: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80',
-      detail: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80'
-    },
-    gallery: [
-      { type: 'front', label: 'Front View', url: 'https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=800&q=80' },
-      { type: 'back', label: 'Back View', url: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80' },
-      { type: 'side', label: 'Side Profile', url: 'https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=800&q=80' },
-      { type: 'detail', label: 'Distress Detail', url: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80' }
-    ]
-  },
-
-  // --- OTHER CATEGORIES ---
-  {
     id: 'mc-jackets-001',
     name: 'Raw Selvedge Denim Jacket',
     category: 'Jackets',
     slug: 'raw-selvedge-denim-jacket',
+    sku: 'MC-JKT-001',
     fit: 'Regular Fit',
     currentPrice: 2899,
     originalPrice: 3499,
@@ -277,7 +199,12 @@ export const SAMPLE_PRODUCTS = [
     badge: 'BEST SELLER',
     isWishlisted: true,
     inStock: true,
+    fabricDetails: '100% Heavyweight Cotton (13.5oz Raw Selvedge Denim)',
     description: 'Iconic trucker denim jacket crafted from heavyweight 13.5oz raw selvedge cotton. Double chest flap pockets and branded shank buttons.',
+    specifications: [
+      { label: 'Fit Type', value: 'Regular Fit Trucker' },
+      { label: 'Fabric Composition', value: '100% Cotton' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80',
@@ -296,6 +223,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Tailored Linen Oxford Shirt',
     category: 'Shirts',
     slug: 'tailored-linen-oxford-shirt',
+    sku: 'MC-SHT-001',
     fit: 'Slim Fit',
     currentPrice: 1499,
     originalPrice: 1999,
@@ -308,7 +236,12 @@ export const SAMPLE_PRODUCTS = [
     badge: 'SALE',
     isWishlisted: false,
     inStock: true,
+    fabricDetails: '100% French Linen',
     description: 'Breathable 100% French linen oxford shirt with button-down collar and tailored hemline.',
+    specifications: [
+      { label: 'Fit Type', value: 'Slim Fit' },
+      { label: 'Fabric Composition', value: '100% Linen' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=800&q=80',
@@ -327,6 +260,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Heavyweight Supima Cotton Crewneck Tee',
     category: 'T-Shirts',
     slug: 'heavyweight-supima-cotton-crewneck-tee',
+    sku: 'MC-TSH-001',
     fit: 'Regular Fit',
     currentPrice: 799,
     originalPrice: 999,
@@ -339,7 +273,12 @@ export const SAMPLE_PRODUCTS = [
     badge: 'BEST SELLER',
     isWishlisted: false,
     inStock: true,
+    fabricDetails: '100% Supima Cotton (240 GSM Heavyweight)',
     description: '240 GSM ultra-soft Supima cotton t-shirt with seamless rib collar and pre-shrunk finish.',
+    specifications: [
+      { label: 'Fit Type', value: 'Regular Fit' },
+      { label: 'Fabric Composition', value: '100% Supima Cotton' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=800&q=80',
@@ -358,6 +297,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Pleated Wool Blend Trousers',
     category: 'Trousers',
     slug: 'pleated-wool-blend-trousers',
+    sku: 'MC-TRS-001',
     fit: 'Regular Fit',
     currentPrice: 2199,
     originalPrice: 2699,
@@ -370,7 +310,12 @@ export const SAMPLE_PRODUCTS = [
     badge: 'OUT OF STOCK',
     isWishlisted: false,
     inStock: false,
+    fabricDetails: '70% Wool, 28% Polyester, 2% Elastane',
     description: 'Sophisticated single-pleated dress trousers with expandable waistband and sharp leg crease.',
+    specifications: [
+      { label: 'Fit Type', value: 'Regular Fit' },
+      { label: 'Fabric Composition', value: '70% Wool, 28% Polyester, 2% Elastane' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1506630448388-4e683c67ddb0?auto=format&fit=crop&w=800&q=80',
@@ -389,6 +334,7 @@ export const SAMPLE_PRODUCTS = [
     name: 'Italian Calfskin Leather Chelsea Boots',
     category: 'Shoes',
     slug: 'italian-calfskin-leather-chelsea-boots',
+    sku: 'MC-SHS-001',
     fit: 'Regular Fit',
     currentPrice: 4299,
     originalPrice: 4999,
@@ -401,7 +347,12 @@ export const SAMPLE_PRODUCTS = [
     badge: 'NEW',
     isWishlisted: true,
     inStock: true,
+    fabricDetails: '100% Italian Full-Grain Calfskin Leather',
     description: 'Handcrafted full-grain Italian calfskin boots with Goodyear welted sole and elastic side goring.',
+    specifications: [
+      { label: 'Material', value: 'Italian Full-Grain Calfskin' },
+      { label: 'Sole', value: 'Goodyear Welted Leather & Rubber Heel' }
+    ],
     images: {
       front: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=800&q=80',
       back: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=800&q=80',

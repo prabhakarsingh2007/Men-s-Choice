@@ -23,7 +23,8 @@ from .serializers import (
     CategorySerializer, ProductSerializer, AddressSerializer,
     CartSerializer, CartItemSerializer, WishlistSerializer, OrderSerializer,
     StockHistorySerializer, OrderStatusHistorySerializer, AdminOrderSerializer,
-    AdminProductWriteSerializer, ProductImageSerializer, ProductVariantSerializer
+    AdminProductWriteSerializer, ProductImageSerializer, ProductVariantSerializer,
+    ReviewSerializer
 )
 
 
@@ -1327,5 +1328,237 @@ class AdminCategoryListCreateView(APIView):
             cat = serializer.save()
             return Response({'success': True, 'category': CategorySerializer(cat).data}, status=status.HTTP_201_CREATED)
         return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# -------------------------------------------------------------------
+# PRODUCT REVIEWS & RATINGS ENDPOINTS (PHASE 11)
+# -------------------------------------------------------------------
+
+def update_product_rating_summary(product):
+    approved_reviews = product.reviews.filter(is_approved=True)
+    count = approved_reviews.count()
+    if count > 0:
+        total_stars = approved_reviews.aggregate(Sum('rating'))['rating__sum'] or 0
+        avg = total_stars / count
+        product.rating = Decimal(str(round(avg, 1)))
+        product.review_count = count
+    else:
+        product.rating = Decimal('4.5')
+        product.review_count = 0
+    product.save(update_fields=['rating', 'review_count'])
+
+
+class ProductReviewListCreateView(APIView):
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [permissions.IsAuthenticated()]
+        return [permissions.AllowAny()]
+
+    def get_product(self, pk_or_slug):
+        if str(pk_or_slug).isdigit():
+            return Product.objects.filter(pk=pk_or_slug).first()
+        return Product.objects.filter(slug=pk_or_slug).first()
+
+    def get(self, request, pk_or_slug):
+        product = self.get_product(pk_or_slug)
+        if not product:
+            return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        approved_reviews = Review.objects.filter(product=product, is_approved=True).select_related('user').order_by('-created_at')
+        
+        total_count = approved_reviews.count()
+        breakdown = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0}
+        for r in approved_reviews:
+            if 1 <= r.rating <= 5:
+                breakdown[r.rating] += 1
+
+        avg_rating = float(product.rating) if total_count > 0 else 4.5
+
+        user_review_data = None
+        user_has_purchased = False
+        if request.user.is_authenticated:
+            user_rev = Review.objects.filter(product=product, user=request.user).first()
+            if user_rev:
+                user_review_data = ReviewSerializer(user_rev, context={'request': request}).data
+            
+            user_has_purchased = OrderItem.objects.filter(order__user=request.user, product=product).exists()
+
+        serializer = ReviewSerializer(approved_reviews, many=True, context={'request': request})
+
+        return Response({
+            'success': True,
+            'summary': {
+                'average_rating': avg_rating,
+                'total_reviews': total_count,
+                'breakdown': breakdown,
+            },
+            'reviews': serializer.data,
+            'user_review': user_review_data,
+            'user_has_purchased': user_has_purchased,
+            'can_review': request.user.is_authenticated and user_review_data is None,
+        })
+
+    def post(self, request, pk_or_slug):
+        product = self.get_product(pk_or_slug)
+        if not product:
+            return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        existing_review = Review.objects.filter(product=product, user=request.user).first()
+        if existing_review:
+            return Response({'success': False, 'message': 'You have already submitted a review for this product. You may edit your existing review.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        rating = request.data.get('rating')
+        title = str(request.data.get('title', '')).strip()
+        comment = str(request.data.get('comment', '')).strip()
+
+        if not rating:
+            return Response({'success': False, 'message': 'Rating is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            rating_val = int(rating)
+            if rating_val < 1 or rating_val > 5:
+                return Response({'success': False, 'message': 'Rating must be an integer between 1 and 5 stars.'}, status=status.HTTP_400_BAD_REQUEST)
+        except (ValueError, TypeError):
+            return Response({'success': False, 'message': 'Invalid rating integer value.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not comment:
+            return Response({'success': False, 'message': 'Review comment text is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        is_verified = OrderItem.objects.filter(order__user=request.user, product=product).exists()
+
+        review = Review.objects.create(
+            product=product,
+            user=request.user,
+            rating=rating_val,
+            title=title,
+            comment=comment,
+            is_verified_purchase=is_verified,
+            is_approved=True
+        )
+
+        update_product_rating_summary(product)
+
+        return Response({
+            'success': True,
+            'message': 'Thank you! Your review has been submitted.',
+            'review': ReviewSerializer(review, context={'request': request}).data,
+            'product_rating': float(product.rating),
+            'review_count': product.review_count
+        }, status=status.HTTP_201_CREATED)
+
+
+class ReviewDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_review(self, review_id):
+        try:
+            return Review.objects.select_related('product', 'user').get(pk=review_id)
+        except Review.DoesNotExist:
+            return None
+
+    def patch(self, request, review_id):
+        review = self.get_review(review_id)
+        if not review:
+            return Response({'success': False, 'message': 'Review not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if review.user != request.user and not request.user.is_staff:
+            return Response({'success': False, 'message': 'You are not authorized to edit this review.'}, status=status.HTTP_403_FORBIDDEN)
+
+        rating = request.data.get('rating')
+        if rating is not None:
+            try:
+                rating_val = int(rating)
+                if rating_val < 1 or rating_val > 5:
+                    return Response({'success': False, 'message': 'Rating must be between 1 and 5.'}, status=status.HTTP_400_BAD_REQUEST)
+                review.rating = rating_val
+            except (ValueError, TypeError):
+                return Response({'success': False, 'message': 'Invalid rating integer.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if 'title' in request.data:
+            review.title = str(request.data.get('title', '')).strip()
+
+        if 'comment' in request.data:
+            comment = str(request.data.get('comment', '')).strip()
+            if not comment:
+                return Response({'success': False, 'message': 'Review comment cannot be blank.'}, status=status.HTTP_400_BAD_REQUEST)
+            review.comment = comment
+
+        review.save()
+        update_product_rating_summary(review.product)
+
+        return Response({
+            'success': True,
+            'message': 'Review updated successfully.',
+            'review': ReviewSerializer(review, context={'request': request}).data,
+            'product_rating': float(review.product.rating)
+        })
+
+    def delete(self, request, review_id):
+        review = self.get_review(review_id)
+        if not review:
+            return Response({'success': False, 'message': 'Review not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if review.user != request.user and not request.user.is_staff:
+            return Response({'success': False, 'message': 'You are not authorized to delete this review.'}, status=status.HTTP_403_FORBIDDEN)
+
+        product = review.product
+        review.delete()
+        update_product_rating_summary(product)
+
+        return Response({
+            'success': True,
+            'message': 'Review deleted successfully.',
+            'product_rating': float(product.rating),
+            'review_count': product.review_count
+        })
+
+
+class AdminReviewListView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        status_filter = request.query_params.get('status', 'all')
+        rating_filter = request.query_params.get('rating')
+        search = request.query_params.get('search', '').strip()
+
+        reviews = Review.objects.select_related('product', 'user').order_by('-created_at')
+
+        if status_filter == 'approved':
+            reviews = reviews.filter(is_approved=True)
+        elif status_filter == 'pending':
+            reviews = reviews.filter(is_approved=False)
+
+        if rating_filter and rating_filter.isdigit():
+            reviews = reviews.filter(rating=int(rating_filter))
+
+        if search:
+            reviews = reviews.filter(
+                Q(title__icontains=search) |
+                Q(comment__icontains=search) |
+                Q(product__name__icontains=search) |
+                Q(user__username__icontains=search)
+            )
+
+        serializer = ReviewSerializer(reviews, many=True, context={'request': request})
+        return Response({'success': True, 'reviews': serializer.data})
+
+    def patch(self, request, review_id):
+        try:
+            review = Review.objects.get(pk=review_id)
+        except Review.DoesNotExist:
+            return Response({'success': False, 'message': 'Review not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if 'is_approved' in request.data:
+            review.is_approved = str(request.data.get('is_approved')).lower() == 'true'
+
+        review.save()
+        update_product_rating_summary(review.product)
+
+        return Response({
+            'success': True,
+            'message': f"Review status updated (Approved: {review.is_approved}).",
+            'review': ReviewSerializer(review, context={'request': request}).data
+        })
+
 
 

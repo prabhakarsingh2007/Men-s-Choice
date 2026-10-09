@@ -11,7 +11,8 @@ from .views import (
     AdminProductImageUploadView, AdminInventoryListView, AdminStockAdjustView,
     AdminStockHistoryListView, AdminOrderListView, AdminOrderDetailView,
     AdminOrderStatusUpdateView, AdminReportView, AdminExportOrdersCSVView,
-    AdminCategoryListCreateView
+    AdminCategoryListCreateView, ProductReviewListCreateView, ReviewDetailView,
+    AdminReviewListView
 )
 
 urlpatterns = [
@@ -27,6 +28,10 @@ urlpatterns = [
     path('categories/', CategoryListView.as_view(), name='category_list'),
     path('products/', ProductListView.as_view(), name='product_list'),
     path('products/<str:pk_or_slug>/', ProductDetailView.as_view(), name='product_detail'),
+
+    # Product Reviews & Ratings (Phase 11)
+    path('products/<str:pk_or_slug>/reviews/', ProductReviewListCreateView.as_view(), name='product_review_list_create'),
+    path('reviews/<int:review_id>/', ReviewDetailView.as_view(), name='review_detail'),
 
     # Cart
     path('cart/', CartView.as_view(), name='cart_detail'),
@@ -65,5 +70,8 @@ urlpatterns = [
     path('admin/reports/', AdminReportView.as_view(), name='admin_report'),
     path('admin/export-orders-csv/', AdminExportOrdersCSVView.as_view(), name='admin_export_orders_csv'),
     path('admin/categories/', AdminCategoryListCreateView.as_view(), name='admin_category_list_create'),
+    path('admin/reviews/', AdminReviewListView.as_view(), name='admin_review_list'),
+    path('admin/reviews/<int:review_id>/', AdminReviewListView.as_view(), name='admin_review_detail'),
 ]
+
 

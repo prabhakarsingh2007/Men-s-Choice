@@ -200,6 +200,38 @@ class WishlistSerializer(serializers.ModelSerializer):
         fields = ['id', 'product', 'created_at']
 
 
+class ReviewSerializer(serializers.ModelSerializer):
+    user_name = serializers.SerializerMethodField()
+    is_mine = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Review
+        fields = [
+            'id', 'product', 'user', 'user_name', 'rating', 'title',
+            'comment', 'is_verified_purchase', 'is_approved',
+            'created_at', 'updated_at', 'is_mine'
+        ]
+        read_only_fields = ['id', 'user', 'product', 'is_verified_purchase', 'is_approved', 'created_at', 'updated_at', 'is_mine']
+
+    def get_user_name(self, obj):
+        if obj.user:
+            name = f"{obj.user.first_name} {obj.user.last_name}".strip()
+            return name if name else obj.user.username.split('@')[0]
+        return "Verified Customer"
+
+    def get_is_mine(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return obj.user_id == request.user.id
+        return False
+
+    def validate_rating(self, value):
+        if not isinstance(value, int) or value < 1 or value > 5:
+            raise serializers.ValidationError("Rating must be an integer between 1 and 5.")
+        return value
+
+
+
 class OrderItemSerializer(serializers.ModelSerializer):
     subtotal = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
 

@@ -10,7 +10,9 @@ import { createProductCard } from './components/product-card.js';
 import { getProductById, getRelatedProducts } from './services/product-service.js';
 import { addToCart } from './services/cart-service.js';
 import { toggleWishlist, isWishlisted } from './services/wishlist-service.js';
+import { fetchWithAuth } from './services/api.js';
 import { showToast } from './components/toast.js';
+
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Top Announcement Bar, Navbar & Footer
@@ -487,37 +489,10 @@ document.addEventListener('DOMContentLoaded', () => {
     `).join('');
   }
 
-  // Reviews Tab Content
-  const reviewsScore = document.getElementById('pdp-reviews-score');
-  const reviewsStars = document.getElementById('pdp-reviews-stars');
-  const reviewsCountLabel = document.getElementById('pdp-reviews-count-label');
-  const reviewsList = document.getElementById('pdp-reviews-list');
+  // Live Reviews Tab Content (Phase 11)
+  const productIdentifier = product.slug || product.id;
+  loadProductReviews(productIdentifier);
 
-  if (reviewsScore) reviewsScore.textContent = product.rating.toFixed(1);
-  if (reviewsStars) reviewsStars.innerHTML = starsHtml;
-  if (reviewsCountLabel) reviewsCountLabel.textContent = `Based on ${product.reviewCount} customer reviews`;
-
-  if (reviewsList) {
-    const sampleReviews = product.reviews || [
-      { id: 'rev-1', author: 'Aarav Sharma', rating: 5, date: '12 May 2026', verified: true, title: 'Outstanding Fit & Texture', content: 'The denim quality exceeded my expectations. Heavy enough to hold structure but stretches comfortably around the waist and knees.' },
-      { id: 'rev-2', author: 'Vikram Mehta', rating: 5, date: '28 April 2026', verified: true, title: 'Best jeans under ₹1500', content: 'Color stays dark after 4 washes. Stitching is clean and the fit tapers perfectly.' }
-    ];
-
-    reviewsList.innerHTML = sampleReviews.map(r => `
-      <div class="mc-review-card">
-        <div class="mc-review-header">
-          <div class="mc-review-author">
-            ${r.author}
-            ${r.verified ? `<span class="mc-verified-badge">✓ Verified Buyer</span>` : ''}
-          </div>
-          <span class="mc-review-date">${r.date}</span>
-        </div>
-        <div class="mc-pdp-rating-stars">${getIcon('star', { size: 14, className: 'mc-star-filled' }).repeat(r.rating)}</div>
-        <div class="mc-review-title">${r.title}</div>
-        <p class="mc-review-content">${r.content}</p>
-      </div>
-    `).join('');
-  }
 
   // Tab Switching Handler
   const tabBtns = document.querySelectorAll('.mc-pdp-tab-btn');
@@ -563,3 +538,255 @@ document.addEventListener('DOMContentLoaded', () => {
   // 10. Initialize Icons
   initIcons(document);
 });
+
+/* ==========================================================================
+   LIVE PRODUCT REVIEWS & MODAL CONTROLLER (PHASE 11)
+   ========================================================================== */
+async function loadProductReviews(productIdentifier) {
+  const reviewsScore = document.getElementById('pdp-reviews-score');
+  const reviewsStars = document.getElementById('pdp-reviews-stars');
+  const reviewsCountLabel = document.getElementById('pdp-reviews-count-label');
+  const reviewsList = document.getElementById('pdp-reviews-list');
+  const writeReviewBtn = document.getElementById('pdp-write-review-btn');
+
+  if (!reviewsList) return;
+
+  reviewsList.innerHTML = `<div style="padding: 2rem; text-align: center; color: var(--color-text-secondary);">Loading customer reviews...</div>`;
+
+  try {
+    const res = await fetchWithAuth(`/api/products/${productIdentifier}/reviews/`);
+    if (!res.ok) {
+      reviewsList.innerHTML = `<div style="padding: 1.5rem; text-align: center; color: var(--color-text-secondary);">Customer reviews unavailable.</div>`;
+      return;
+    }
+
+    const data = await res.json();
+    const summary = data.summary || { average_rating: 4.5, total_reviews: 0, breakdown: {5:0,4:0,3:0,2:0,1:0} };
+    const reviews = data.reviews || [];
+    const userReview = data.user_review;
+
+    // Update Header Scores
+    if (reviewsScore) reviewsScore.textContent = summary.average_rating.toFixed(1);
+    if (reviewsStars) {
+      const fullStars = Math.floor(summary.average_rating);
+      let starsHtml = '';
+      for (let i = 0; i < 5; i++) {
+        starsHtml += getIcon('star', { size: 16, className: i < fullStars ? 'mc-star-filled' : 'mc-star-empty' });
+      }
+      reviewsStars.innerHTML = starsHtml;
+    }
+    if (reviewsCountLabel) reviewsCountLabel.textContent = `Based on ${summary.total_reviews} customer reviews`;
+
+    // Render Write / Edit Review Button State
+    if (writeReviewBtn) {
+      if (userReview) {
+        writeReviewBtn.textContent = 'Edit Your Review';
+        writeReviewBtn.onclick = () => openReviewModal(productIdentifier, userReview);
+      } else {
+        writeReviewBtn.textContent = 'Write a Review';
+        writeReviewBtn.onclick = () => openReviewModal(productIdentifier, null);
+      }
+    }
+
+    // Render Rating Breakdown Progress Bars
+    const total = summary.total_reviews || 1;
+    let breakdownHtml = `
+      <div class="mc-rating-breakdown-wrapper" style="margin-top: 1rem; margin-bottom: 1.5rem; border-top: 1px solid var(--color-border); padding-top: 1rem;">
+        ${[5, 4, 3, 2, 1].map(stars => {
+          const count = summary.breakdown ? (summary.breakdown[stars] || 0) : 0;
+          const pct = Math.round((count / total) * 100);
+          return `
+            <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; margin-bottom: 0.35rem; color: var(--color-text-secondary);">
+              <span style="width: 28px; text-align: right; font-weight: 600;">${stars}★</span>
+              <div style="flex: 1; background: var(--color-bg-soft); height: 8px; border-radius: 4px; overflow: hidden;">
+                <div style="background: var(--color-primary); width: ${pct}%; height: 100%;"></div>
+              </div>
+              <span style="width: 32px; font-weight: 500;">${count}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    // Render Reviews List
+    if (reviews.length === 0) {
+      reviewsList.innerHTML = breakdownHtml + `
+        <div class="mc-empty-state" style="padding: 2rem; background: var(--color-bg-soft); border-radius: var(--radius-sm); text-align: center;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">🌟</div>
+          <h4 class="text-h4" style="margin-bottom: 0.25rem;">No customer reviews yet</h4>
+          <p class="text-body" style="color: var(--color-text-secondary); font-size: 0.9rem;">Be the first customer to share your experience with this item!</p>
+        </div>
+      `;
+      return;
+    }
+
+    reviewsList.innerHTML = breakdownHtml + reviews.map(r => {
+      const dateStr = new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      let starIcons = '';
+      for (let i = 0; i < 5; i++) {
+        starIcons += getIcon('star', { size: 14, className: i < r.rating ? 'mc-star-filled' : 'mc-star-empty' });
+      }
+
+      return `
+        <div class="mc-review-card" data-id="${r.id}" style="padding: 1.25rem; background: var(--color-bg-soft); border-radius: var(--radius-sm); margin-bottom: 1rem; border: 1px solid var(--color-border);">
+          <div class="mc-review-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <div class="mc-review-author" style="font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+              <span>${r.user_name}</span>
+              ${r.is_verified_purchase ? `<span class="mc-verified-badge" style="background: rgba(22, 163, 74, 0.1); color: var(--color-success); font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 4px;">✓ Verified Buyer</span>` : ''}
+            </div>
+            <span class="mc-review-date" style="font-size: 0.775rem; color: var(--color-text-secondary);">${dateStr}</span>
+          </div>
+          <div class="mc-pdp-rating-stars" style="margin-bottom: 0.5rem;">${starIcons}</div>
+          ${r.title ? `<div class="mc-review-title" style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.35rem; color: var(--color-text-primary);">${r.title}</div>` : ''}
+          <p class="mc-review-content" style="color: var(--color-text-secondary); font-size: 0.9rem; line-height: 1.6;">${r.comment}</p>
+
+          ${r.is_mine ? `
+            <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; border-top: 1px dashed var(--color-border); padding-top: 0.5rem;">
+              <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm btn-edit-my-review" data-id="${r.id}">Edit Review</button>
+              <button type="button" class="mc-btn mc-btn-outline mc-btn-sm btn-delete-my-review" data-id="${r.id}" style="color: var(--color-error); border-color: var(--color-error);">Delete</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+    // Bind Edit/Delete buttons
+    document.querySelectorAll('.btn-edit-my-review').forEach(btn => {
+      btn.onclick = () => openReviewModal(productIdentifier, userReview);
+    });
+
+    document.querySelectorAll('.btn-delete-my-review').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('Are you sure you want to delete your review?')) return;
+        const deleteRes = await fetchWithAuth(`/api/reviews/${btn.dataset.id}/`, { method: 'DELETE' });
+        if (deleteRes.ok) {
+          showToast('Review deleted successfully.', 'info');
+          await loadProductReviews(productIdentifier);
+        }
+      };
+    });
+
+    initIcons(reviewsList);
+
+  } catch (err) {
+    console.error('Error loading product reviews:', err);
+  }
+}
+
+async function openReviewModal(productIdentifier, existingReview = null) {
+  // Check user session
+  const authRes = await fetchWithAuth('/api/auth/profile/');
+  if (!authRes.ok) {
+    showToast('Please sign in to write a review.', 'info');
+    setTimeout(() => {
+      window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.href)}`;
+    }, 1000);
+    return;
+  }
+
+  let selectedRating = existingReview ? existingReview.rating : 5;
+
+  let modalMount = document.getElementById('review-modal-mount');
+  if (!modalMount) {
+    modalMount = document.createElement('div');
+    modalMount.id = 'review-modal-mount';
+    document.body.appendChild(modalMount);
+  }
+
+  modalMount.innerHTML = `
+    <div class="mc-modal-overlay is-active" style="position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1rem;">
+      <div class="mc-modal-content" style="background: var(--color-bg); max-width: 500px; width: 100%; border-radius: var(--radius-sm); padding: 1.5rem; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 1px solid var(--color-border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--color-border); padding-bottom: 0.75rem;">
+          <h3 class="text-h3" style="font-size: 1.25rem;">${existingReview ? 'Edit Your Review' : 'Write a Product Review'}</h3>
+          <button type="button" id="close-rev-modal" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--color-text-secondary);">&times;</button>
+        </div>
+
+        <form id="pdp-review-form">
+          <!-- Star Rating Selector -->
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; font-weight: 600; font-size: 0.875rem; margin-bottom: 0.35rem;">Overall Rating *</label>
+            <div id="star-selector" style="display: flex; gap: 0.35rem; cursor: pointer;">
+              ${[1, 2, 3, 4, 5].map(s => `
+                <span class="star-pick" data-val="${s}" style="font-size: 1.5rem; color: ${s <= selectedRating ? '#EAB308' : '#D1D5DB'}; user-select: none;">★</span>
+              `).join('')}
+            </div>
+          </div>
+
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; font-weight: 600; font-size: 0.875rem; margin-bottom: 0.35rem;">Review Title</label>
+            <input type="text" id="rev-title" class="mc-input" placeholder="e.g. Excellent fit and premium fabric!" value="${existingReview ? (existingReview.title || '') : ''}" style="width: 100%;" />
+          </div>
+
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; font-weight: 600; font-size: 0.875rem; margin-bottom: 0.35rem;">Review Details *</label>
+            <textarea id="rev-comment" class="mc-textarea" rows="4" placeholder="Share your experience with fit, comfort, size, and material quality..." required style="width: 100%;">${existingReview ? existingReview.comment : ''}</textarea>
+          </div>
+
+          <div id="rev-form-error" style="color: var(--color-error); font-size: 0.85rem; margin-bottom: 0.75rem; display: none;"></div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+            <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" id="cancel-rev-modal">Cancel</button>
+            <button type="submit" class="mc-btn mc-btn-primary mc-btn-sm">${existingReview ? 'Update Review' : 'Submit Review'}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+
+  // Close handlers
+  const closeBtn = document.getElementById('close-rev-modal');
+  const cancelBtn = document.getElementById('cancel-rev-modal');
+  const closeModal = () => { modalMount.innerHTML = ''; };
+
+  if (closeBtn) closeBtn.onclick = closeModal;
+  if (cancelBtn) cancelBtn.onclick = closeModal;
+
+  // Star Picker Interactions
+  const starPicks = modalMount.querySelectorAll('.star-pick');
+  starPicks.forEach(starEl => {
+    starEl.addEventListener('click', (e) => {
+      selectedRating = parseInt(e.currentTarget.dataset.val, 10);
+      starPicks.forEach(s => {
+        const val = parseInt(s.dataset.val, 10);
+        s.style.color = val <= selectedRating ? '#EAB308' : '#D1D5DB';
+      });
+    });
+  });
+
+  // Form Submission
+  const form = document.getElementById('pdp-review-form');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const errDiv = document.getElementById('rev-form-error');
+    errDiv.style.display = 'none';
+
+    const title = document.getElementById('rev-title').value.trim();
+    const comment = document.getElementById('rev-comment').value.trim();
+
+    if (!comment) {
+      errDiv.textContent = 'Please write a review comment.';
+      errDiv.style.display = 'block';
+      return;
+    }
+
+    const payload = { rating: selectedRating, title, comment };
+    const url = existingReview ? `/api/reviews/${existingReview.id}/` : `/api/products/${productIdentifier}/reviews/`;
+    const method = existingReview ? 'PATCH' : 'POST';
+
+    const res = await fetchWithAuth(url, {
+      method,
+      body: JSON.stringify(payload)
+    });
+
+    const resData = await res.json();
+    if (res.ok) {
+      showToast(existingReview ? 'Review updated successfully.' : 'Review submitted successfully!', 'success');
+      closeModal();
+      await loadProductReviews(productIdentifier);
+    } else {
+      errDiv.textContent = resData.message || 'Failed to submit review.';
+      errDiv.style.display = 'block';
+    }
+  };
+}
+

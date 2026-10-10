@@ -1102,3 +1102,73 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   Standalone Executive Staff Authentication Screen
+   ========================================================================== */
+.admin-auth-view {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--admin-bg-canvas);
+  padding: 1.5rem;
+}
+
+.admin-auth-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--admin-bg-surface);
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--admin-radius-lg);
+  box-shadow: var(--admin-shadow-md);
+  padding: 2.5rem 2rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-auth-header {
+  text-align: center;
+  margin-bottom: 1.75rem;
+}
+
+.admin-auth-monogram {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 1rem;
+  background-color: var(--admin-brand-black);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.05em;
+  border-radius: var(--admin-radius-md);
+}
+
+.admin-auth-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--admin-text-primary);
+  margin-bottom: 0.35rem;
+}
+
+.admin-auth-subtitle {
+  font-size: 0.825rem;
+  color: var(--admin-text-secondary);
+  line-height: 1.4;
+}
+
+.admin-auth-error {
+  background-color: var(--status-rose-bg);
+  border: 1px solid var(--status-rose-border);
+  color: var(--status-rose-text);
+  padding: 0.75rem 1rem;
+  border-radius: var(--admin-radius-md);
+  font-size: 0.825rem;
+  margin-bottom: 1.25rem;
+  line-height: 1.4;
+  display: none;
+}

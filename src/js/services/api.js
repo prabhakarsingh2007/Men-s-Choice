@@ -2,14 +2,16 @@
  * MEN'S CHOICE — Base API Service Helper
  */
 
-export const API_BASE = 'http://127.0.0.1:8000/api';
+// Use relative /api endpoint so requests route through Vite proxy on same-origin,
+// guaranteeing session cookies are preserved and sent across browsers.
+export const API_BASE = '/api';
 
 export async function fetchWithAuth(endpoint, options = {}) {
   let url;
-  if (endpoint.startsWith('http')) {
+  if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
     url = endpoint;
   } else if (endpoint.startsWith('/api/')) {
-    url = `${API_BASE}${endpoint.slice(4)}`;
+    url = endpoint;
   } else if (endpoint.startsWith('/')) {
     url = `${API_BASE}${endpoint}`;
   } else {

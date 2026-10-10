@@ -18,29 +18,41 @@ document.addEventListener('DOMContentLoaded', async () => {
    Initialization & Staff Authentication Verification
    ========================================================================== */
 async function initAdminDashboard() {
-  const container = document.getElementById('tab-pane-container');
+  const authView = document.getElementById('admin-auth-view');
+  const dashboardLayout = document.getElementById('admin-layout');
 
   try {
     const userRes = await fetchWithAuth('/api/auth/profile/');
     if (!userRes.ok) {
-      renderAccessDenied(container, "Staff authentication required. Please sign in with an executive staff account.");
+      // 401 Unauthorized: prompt staff login
+      showAuthScreen();
       return;
     }
 
     const userData = await userRes.json();
     currentUser = userData.user;
 
-    // Verify staff permissions through backend check
+    // Strict staff check
+    if (!currentUser.is_staff && !currentUser.is_superuser) {
+      showAuthScreen("Access Denied: Customer accounts do not have staff administrator privileges.");
+      return;
+    }
+
+    // Verify staff permissions through backend admin endpoint
     const statsCheck = await fetchWithAuth('/api/admin/dashboard-stats/');
     if (statsCheck.status === 403) {
-      renderAccessDenied(container, "Access Denied: Customer accounts are not authorized to view the executive management panel.");
+      showAuthScreen("Access Denied: Customer accounts are not authorized to view the executive management panel.");
       return;
     }
 
     if (!statsCheck.ok) {
-      renderAccessDenied(container, "Unable to verify administrative authorization. Please try again.");
+      showAuthScreen("Unable to verify administrative authorization. Please try again.");
       return;
     }
+
+    // Staff access verified: switch to dashboard layout
+    if (authView) authView.style.display = 'none';
+    if (dashboardLayout) dashboardLayout.style.display = 'flex';
 
     // Update Topbar Staff Profile
     const userNameEl = document.getElementById('admin-user-name');
@@ -61,57 +73,45 @@ async function initAdminDashboard() {
     await switchTab('overview');
 
   } catch (err) {
-    renderAccessDenied(container, `Portal initialization error: ${err.message}`);
+    showAuthScreen(`Connection error: ${err.message}`);
   }
 }
 
-function renderAccessDenied(container, message) {
-  container.innerHTML = `
-    <div style="max-width: 440px; margin: 4rem auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 2.25rem; box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06);">
-      <div style="text-align: center; margin-bottom: 1.5rem;">
-        <div style="width: 44px; height: 44px; margin: 0 auto 0.75rem; background: #000000; color: #ffffff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem;">
-          MC
-        </div>
-        <h2 style="color: #0f172a; font-size: 1.25rem; font-weight: 700; margin-bottom: 0.35rem;">Staff Access Required</h2>
-        <p style="color: #64748b; font-size: 0.85rem; line-height: 1.4;">${escapeHtml(message)}</p>
-      </div>
+function showAuthScreen(errorMessage = '') {
+  const authView = document.getElementById('admin-auth-view');
+  const dashboardLayout = document.getElementById('admin-layout');
+  const authError = document.getElementById('admin-auth-error');
 
-      <form id="inline-staff-login-form" style="display: flex; flex-direction: column; gap: 0.85rem;">
-        <div class="admin-form-group">
-          <label class="admin-form-label">Staff Email</label>
-          <input type="email" id="isl-email" class="admin-form-input" placeholder="admin@menschoice.com" value="admin@menschoice.com" required />
-        </div>
+  if (dashboardLayout) dashboardLayout.style.display = 'none';
+  if (authView) authView.style.display = 'flex';
 
-        <div class="admin-form-group">
-          <label class="admin-form-label">Password</label>
-          <input type="password" id="isl-password" class="admin-form-input" placeholder="••••••••" value="adminpassword123" required />
-        </div>
+  if (authError) {
+    if (errorMessage) {
+      authError.textContent = errorMessage;
+      authError.style.display = 'block';
+    } else {
+      authError.style.display = 'none';
+    }
+  }
 
-        <div id="isl-error" style="color: #dc2626; font-size: 0.825rem; display: none;"></div>
+  setupLoginForm();
+}
 
-        <button type="submit" id="isl-submit-btn" class="admin-btn admin-btn-primary" style="width: 100%; margin-top: 0.5rem; padding: 0.65rem;">
-          Sign In to Admin Console
-        </button>
-      </form>
+function setupLoginForm() {
+  const loginForm = document.getElementById('admin-login-form');
+  if (!loginForm || loginForm.dataset.bound === 'true') return;
+  loginForm.dataset.bound = 'true';
 
-      <div style="text-align: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;">
-        <a href="/home.html" style="color: #64748b; text-decoration: none; font-size: 0.825rem; font-weight: 500;">
-          ← Return to Store Front
-        </a>
-      </div>
-    </div>
-  `;
-
-  document.getElementById('inline-staff-login-form').onsubmit = async (e) => {
+  loginForm.onsubmit = async (e) => {
     e.preventDefault();
-    const email = document.getElementById('isl-email').value.trim();
-    const password = document.getElementById('isl-password').value;
-    const errDiv = document.getElementById('isl-error');
-    const submitBtn = document.getElementById('isl-submit-btn');
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    const authError = document.getElementById('admin-auth-error');
+    const submitBtn = document.getElementById('login-submit-btn');
 
-    errDiv.style.display = 'none';
+    if (authError) authError.style.display = 'none';
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Authenticating...';
+    submitBtn.innerHTML = '<span>Authenticating...</span>';
 
     try {
       const res = await fetchWithAuth('/api/auth/login/', {
@@ -120,23 +120,34 @@ function renderAccessDenied(container, message) {
       });
 
       const data = await res.json();
-      if (res.ok && data.success) {
-        showToast('Authenticated successfully as staff.');
-        await initAdminDashboard();
-      } else {
-        errDiv.textContent = data.message || 'Authentication failed. Please verify staff credentials.';
-        errDiv.style.display = 'block';
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Sign In to Admin Console';
+      if (!res.ok || !data.success) {
+        const errMsg = data.message || (data.errors ? (data.errors.non_field_errors?.[0] || 'Invalid email or password.') : 'Authentication failed.');
+        throw new Error(errMsg);
       }
-    } catch (err) {
-      errDiv.textContent = err.message || 'Login error occurred.';
-      errDiv.style.display = 'block';
+
+      // Check staff privileges from returned user
+      const user = data.user;
+      if (!user.is_staff && !user.is_superuser) {
+        throw new Error(`Access Denied: Account '${user.email || user.username}' does not possess staff privileges.`);
+      }
+
+      showToast('Authenticated successfully as staff.');
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Sign In to Admin Console';
+      submitBtn.innerHTML = '<span>Sign In to Executive Console</span>';
+
+      await initAdminDashboard();
+
+    } catch (err) {
+      if (authError) {
+        authError.textContent = err.message;
+        authError.style.display = 'block';
+      }
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<span>Sign In to Executive Console</span>';
     }
   };
 }
+
 
 /* ==========================================================================
    Global Layout & Navigation Listeners
@@ -175,10 +186,14 @@ function setupGlobalLayoutEvents() {
   const logoutBtn = document.getElementById('admin-logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
-      if (confirm('Are you sure you want to sign out of the admin panel?')) {
+      logoutBtn.disabled = true;
+      try {
         await fetchWithAuth('/api/auth/logout/', { method: 'POST' });
-        window.location.href = '/login.html';
-      }
+      } catch (_) {}
+      currentUser = null;
+      logoutBtn.disabled = false;
+      showToast('Signed out of executive console.');
+      showAuthScreen('You have been signed out successfully.');
     });
   }
 

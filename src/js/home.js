@@ -71,16 +71,16 @@ function initHeroVideo() {
   if (playPromise !== undefined) {
     playPromise
       .then(() => {
-        video.style.opacity = '0.55';
+        video.style.opacity = '0.88';
       })
       .catch((err) => {
         console.warn('Hero video autoplay prevented or delayed:', err);
-        video.style.opacity = '0.55';
+        video.style.opacity = '0.88';
       });
   }
 
   video.addEventListener('playing', () => {
-    video.style.opacity = '0.55';
+    video.style.opacity = '0.88';
   });
 
   video.addEventListener('error', () => {

@@ -51,7 +51,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // 7. Initialize VIP Newsletter Form
   initNewsletterForm();
 
-  // 8. Initialize Lucide Icons
+  // 8. Initialize Scroll Reveal Animations
+  initScrollAnimations();
+
+  // 9. Initialize Lucide Icons
   initIcons(document);
 });
 
@@ -62,15 +65,23 @@ function initHeroVideo() {
   const video = document.getElementById('mc-hero-video-element');
   if (!video) return;
 
-  // Attempt video playback
+  video.muted = true; // Ensure muted state for autoplay policy
+  
   const playPromise = video.play();
   if (playPromise !== undefined) {
-    playPromise.catch(() => {
-      // Autoplay prevented or local video asset missing.
-      // Photographic fallback is already preloaded via poster and img tag.
-      video.style.opacity = '0.55';
-    });
+    playPromise
+      .then(() => {
+        video.style.opacity = '0.55';
+      })
+      .catch((err) => {
+        console.warn('Hero video autoplay prevented or delayed:', err);
+        video.style.opacity = '0.55';
+      });
   }
+
+  video.addEventListener('playing', () => {
+    video.style.opacity = '0.55';
+  });
 
   video.addEventListener('error', () => {
     // Graceful error handle: hide broken video element to let photographic fallback shine
@@ -360,3 +371,33 @@ function initNewsletterForm() {
     }
   });
 }
+
+/**
+ * Initialize scroll reveal animations across sections using IntersectionObserver
+ */
+function initScrollAnimations() {
+  const revealElements = document.querySelectorAll('.mc-reveal-on-scroll');
+  if (!revealElements.length) return;
+
+  if (!('IntersectionObserver' in window)) {
+    // Graceful fallback for older environments
+    revealElements.forEach(el => el.classList.add('is-revealed'));
+    return;
+  }
+
+  const observer = new IntersectionObserver((entries, obs) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-revealed');
+        obs.unobserve(entry.target);
+      }
+    });
+  }, {
+    root: null,
+    rootMargin: '0px 0px -40px 0px',
+    threshold: 0.05
+  });
+
+  revealElements.forEach(el => observer.observe(el));
+}
+

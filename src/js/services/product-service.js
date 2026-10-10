@@ -1,11 +1,230 @@
 /**
  * MEN'S CHOICE — Decoupled Product Service Layer
- * Simulates API behavior (e.g., /api/products/?category=jeans&fit=slim-fit&search=blue)
- * Can be easily swapped with real Django backend API endpoints later.
+ * Supports Django REST Framework API integration (/api/products/) with local fallback,
+ * in-memory query caching, search autocompletion, and normalized product models.
  */
 
 import { SAMPLE_PRODUCTS } from '../data/products.js';
 
+// Cache to prevent duplicate API requests and optimize performance
+const apiCache = new Map();
+const CACHE_TTL_MS = 60000; // 60 seconds TTL
+
+/**
+ * Normalizes a product object whether it originates from Django DRF or local SAMPLE_PRODUCTS.
+ */
+export function normalizeProduct(apiProduct) {
+  if (!apiProduct) return null;
+  // If already normalized or local format with existing images.front object
+  if (apiProduct.currentPrice !== undefined && apiProduct.images && typeof apiProduct.images.front === 'string') {
+    return apiProduct;
+  }
+
+  const imagesList = apiProduct.images || [];
+  const primaryUrl = apiProduct.primary_image || (imagesList[0]?.image_url) || 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80';
+  const imgFront = imagesList[0]?.image_url || primaryUrl;
+  const imgBack = imagesList[1]?.image_url || imgFront;
+  const imgSide = imagesList[2]?.image_url || imgFront;
+  const imgDetail = imagesList[3]?.image_url || imgFront;
+
+  const variants = apiProduct.variants || [];
+  const sizes = [...new Set(variants.map(v => v.size).filter(Boolean))];
+  const colors = [...new Set(variants.map(v => v.color_name).filter(Boolean))];
+  const colorHexes = [...new Set(variants.map(v => v.color_hex).filter(Boolean))];
+  const sku = variants[0]?.sku || `MC-PRD-${apiProduct.id}`;
+  const inStock = variants.length > 0 ? variants.some(v => (v.stock_quantity || 0) > 0) : true;
+
+  const price = parseFloat(apiProduct.price) || 0;
+  const origPrice = apiProduct.original_price ? parseFloat(apiProduct.original_price) : price;
+  const discount = apiProduct.discount_percent || (origPrice > price ? Math.round(((origPrice - price) / origPrice) * 100) : 0);
+
+  return {
+    id: String(apiProduct.id || apiProduct.slug),
+    slug: apiProduct.slug || '',
+    name: apiProduct.name,
+    category: apiProduct.category_name || (typeof apiProduct.category === 'string' ? apiProduct.category : 'Jeans'),
+    sku: sku,
+    fit: apiProduct.fit || 'Regular Fit',
+    currentPrice: price,
+    originalPrice: origPrice,
+    discountPercentage: discount,
+    rating: parseFloat(apiProduct.rating) || 4.5,
+    reviewCount: apiProduct.review_count || 12,
+    badge: apiProduct.badge || '',
+    secondaryBadge: discount > 0 ? 'SALE' : '',
+    inStock: inStock,
+    colors: colors.length > 0 ? colors : ['Standard'],
+    colorHexes: colorHexes.length > 0 ? colorHexes : ['#1E3A8A'],
+    sizes: sizes.length > 0 ? sizes : ['30', '32', '34'],
+    description: apiProduct.description || apiProduct.subtitle || '',
+    fabricDetails: apiProduct.fabric || '100% Premium Cotton / Denim',
+    images: {
+      front: imgFront,
+      back: imgBack,
+      side: imgSide,
+      detail: imgDetail
+    },
+    gallery: imagesList.length > 0 ? imagesList.map((img, idx) => ({
+      type: idx === 0 ? 'front' : idx === 1 ? 'back' : idx === 2 ? 'side' : 'detail',
+      label: img.alt_text || `Angle ${idx + 1}`,
+      url: img.image_url
+    })) : [
+      { type: 'front', label: 'Front View', url: imgFront },
+      { type: 'back', label: 'Back View', url: imgBack }
+    ]
+  };
+}
+
+/**
+ * Fetch products from Django DRF backend (/api/products/) with filters, search, and pagination.
+ */
+export async function fetchProducts(params = {}) {
+  const {
+    category = 'All',
+    fits = [],
+    sizes = [],
+    colors = [],
+    minPrice = 500,
+    maxPrice = 5000,
+    minRating = 0,
+    availability = '',
+    badge = '',
+    search = '',
+    sort = 'recommended',
+    page = 1,
+    pageSize = 12
+  } = params;
+
+  // Build query string
+  const query = new URLSearchParams();
+  if (category && category !== 'All') query.set('category', category);
+  if (fits.length > 0) query.set('fit', fits.join(','));
+  if (sizes.length > 0) query.set('size', sizes.join(','));
+  if (colors.length > 0) query.set('color', colors.join(','));
+  if (availability) query.set('availability', availability);
+  if (minPrice && minPrice > 500) query.set('min_price', minPrice);
+  if (maxPrice && maxPrice < 5000) query.set('max_price', maxPrice);
+  if (minRating > 0) query.set('min_rating', minRating);
+  if (badge) query.set('badge', badge);
+  if (search && search.trim() !== '') query.set('search', search.trim());
+  if (sort) query.set('sort', sort);
+  query.set('page', page);
+  query.set('page_size', pageSize);
+
+  const cacheKey = `/api/products/?${query.toString()}`;
+  const now = Date.now();
+
+  // Return cached result if available and fresh
+  if (apiCache.has(cacheKey)) {
+    const cached = apiCache.get(cacheKey);
+    if (now - cached.timestamp < CACHE_TTL_MS) {
+      return cached.data;
+    }
+  }
+
+  try {
+    const response = await fetch(`/api/products/?${query.toString()}`, {
+      headers: { 'Accept': 'application/json' }
+    });
+
+    if (!response.ok) {
+      throw new Error(`API responded with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    if (data.success && Array.isArray(data.products)) {
+      const normalizedList = data.products.map(normalizeProduct);
+      const result = {
+        products: normalizedList,
+        total: data.count,
+        page: data.page,
+        pageSize: data.page_size,
+        totalPages: data.total_pages,
+        hasNext: data.has_next,
+        hasPrev: data.has_prev,
+        filters: data.filters || {},
+        activeFilterCount: calculateActiveFilterCount(params)
+      };
+
+      // Store in memory cache
+      apiCache.set(cacheKey, { timestamp: now, data: result });
+      return result;
+    }
+  } catch (error) {
+    console.warn('Backend API request failed or offline; using local data fallback:', error);
+  }
+
+  // Graceful fallback to local query
+  return queryProducts(params);
+}
+
+/**
+ * Fast search autocompletion helper for the navbar search overlay.
+ */
+export async function searchProducts(searchTerm, limit = 6) {
+  if (!searchTerm || searchTerm.trim().length === 0) return [];
+  const q = searchTerm.trim();
+  const cacheKey = `search:${q.toLowerCase()}:${limit}`;
+
+  if (apiCache.has(cacheKey)) {
+    const cached = apiCache.get(cacheKey);
+    if (Date.now() - cached.timestamp < CACHE_TTL_MS) {
+      return cached.data;
+    }
+  }
+
+  try {
+    const response = await fetch(`/api/products/?search=${encodeURIComponent(q)}&page_size=${limit}`, {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && Array.isArray(data.products)) {
+        const results = data.products.map(normalizeProduct);
+        apiCache.set(cacheKey, { timestamp: Date.now(), data: results });
+        return results;
+      }
+    }
+  } catch (err) {
+    console.warn('Navbar search API fetch failed; falling back to local search:', err);
+  }
+
+  // Local fallback search
+  const local = queryProducts({ search: q, pageSize: limit });
+  return local.products;
+}
+
+/**
+ * Helper to calculate count of active non-default filters.
+ */
+function calculateActiveFilterCount(params) {
+  const {
+    category = 'All',
+    fits = [],
+    sizes = [],
+    colors = [],
+    availability = '',
+    minPrice = 500,
+    maxPrice = 5000,
+    minRating = 0,
+    search = ''
+  } = params;
+
+  let count = 0;
+  if (category && category !== 'All') count++;
+  if (fits.length > 0) count += fits.length;
+  if (sizes.length > 0) count += sizes.length;
+  if (colors.length > 0) count += colors.length;
+  if (availability) count++;
+  if (minPrice > 500 || maxPrice < 5000) count++;
+  if (minRating > 0) count++;
+  if (search && search.trim() !== '') count++;
+  return count;
+}
+
+/**
+ * Synchronous in-memory fallback query (backwards-compatible).
+ */
 export function queryProducts(params = {}) {
   const {
     category = 'All',
@@ -15,6 +234,7 @@ export function queryProducts(params = {}) {
     minPrice = 500,
     maxPrice = 5000,
     minRating = 0,
+    availability = '',
     badge = '',
     search = '',
     sort = 'recommended',
@@ -45,20 +265,27 @@ export function queryProducts(params = {}) {
     results = results.filter(p => p.colors && p.colors.some(c => colors.includes(c)));
   }
 
-  // 5. Price Range Filter
+  // 5. Availability Filter
+  if (availability === 'in_stock') {
+    results = results.filter(p => p.inStock);
+  } else if (availability === 'out_of_stock') {
+    results = results.filter(p => !p.inStock);
+  }
+
+  // 6. Price Range Filter
   results = results.filter(p => p.currentPrice >= minPrice && p.currentPrice <= maxPrice);
 
-  // 6. Rating Filter
+  // 7. Rating Filter
   if (minRating > 0) {
     results = results.filter(p => p.rating >= minRating);
   }
 
-  // 7. Badge / Promotion Filter (e.g. SALE)
+  // 8. Badge Filter
   if (badge) {
     results = results.filter(p => p.badge === badge || p.secondaryBadge === badge);
   }
 
-  // 8. Search Query Filter
+  // 9. Search Query Filter (name, category, fit, description, colors, and SKU)
   if (search && search.trim() !== '') {
     const query = search.trim().toLowerCase();
     results = results.filter(p => {
@@ -67,19 +294,22 @@ export function queryProducts(params = {}) {
       const fitMatch = p.fit ? p.fit.toLowerCase().includes(query) : false;
       const descMatch = p.description ? p.description.toLowerCase().includes(query) : false;
       const colorMatch = p.colors ? p.colors.some(c => c.toLowerCase().includes(query)) : false;
-      return nameMatch || catMatch || fitMatch || descMatch || colorMatch;
+      const skuMatch = p.sku ? p.sku.toLowerCase().includes(query) : false;
+      return nameMatch || catMatch || fitMatch || descMatch || colorMatch || skuMatch;
     });
   }
 
-  // 9. Sorting
+  // 10. Sorting
   switch (sort) {
     case 'newest':
       results.sort((a, b) => (a.badge === 'NEW' ? -1 : 1));
       break;
     case 'price-low':
+    case 'price-asc':
       results.sort((a, b) => a.currentPrice - b.currentPrice);
       break;
     case 'price-high':
+    case 'price-desc':
       results.sort((a, b) => b.currentPrice - a.currentPrice);
       break;
     case 'rating':
@@ -90,21 +320,11 @@ export function queryProducts(params = {}) {
       break;
     case 'recommended':
     default:
-      // Default score based on rating + review count
       results.sort((a, b) => (b.rating * b.reviewCount) - (a.rating * a.reviewCount));
       break;
   }
 
-  // Calculate active filter count
-  let activeFilterCount = 0;
-  if (category && category !== 'All') activeFilterCount++;
-  if (fits.length > 0) activeFilterCount += fits.length;
-  if (sizes.length > 0) activeFilterCount += sizes.length;
-  if (colors.length > 0) activeFilterCount += colors.length;
-  if (minPrice > 500 || maxPrice < 5000) activeFilterCount++;
-  if (minRating > 0) activeFilterCount++;
-  if (search.trim() !== '') activeFilterCount++;
-
+  const activeFilterCount = calculateActiveFilterCount(params);
   const total = results.length;
   const totalPages = Math.ceil(total / pageSize) || 1;
   const currentPage = Math.max(1, Math.min(page, totalPages));
@@ -118,6 +338,8 @@ export function queryProducts(params = {}) {
     page: currentPage,
     pageSize,
     totalPages,
+    hasNext: currentPage < totalPages,
+    hasPrev: currentPage > 1,
     activeFilterCount
   };
 }
@@ -128,7 +350,6 @@ export function getProductById(id) {
   const directMatch = SAMPLE_PRODUCTS.find(p => p.id.toLowerCase() === targetId || p.slug.toLowerCase() === targetId);
   if (directMatch) return directMatch;
 
-  // Handle numeric index mapping (e.g. database ID 1 -> SAMPLE_PRODUCTS[0])
   const numericId = parseInt(targetId, 10);
   if (!isNaN(numericId) && numericId >= 1) {
     const idx = (numericId - 1) % SAMPLE_PRODUCTS.length;
@@ -148,7 +369,17 @@ export function getRelatedProducts(currentProduct, limit = 4) {
   const related = SAMPLE_PRODUCTS.filter(p => p.id !== currentProduct.id && p.category === currentProduct.category);
   if (related.length >= limit) return related.slice(0, limit);
   
-  // Fill with other top products if not enough in same category
   const others = SAMPLE_PRODUCTS.filter(p => p.id !== currentProduct.id && p.category !== currentProduct.category);
   return [...related, ...others].slice(0, limit);
+}
+
+/**
+ * Standard utility to debounce callback execution.
+ */
+export function debounce(fn, delay = 300) {
+  let timer = null;
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), delay);
+  };
 }

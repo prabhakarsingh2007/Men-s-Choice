@@ -164,61 +164,144 @@ class ProductListView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        products = Product.objects.all().prefetch_related('images', 'variants', 'category')
+        products = Product.objects.filter(is_archived=False).select_related('category').prefetch_related('images', 'variants')
 
         category_name = request.query_params.get('category')
+        fit_param = request.query_params.get('fit')
+        size_param = request.query_params.get('size')
+        color_param = request.query_params.get('color')
+        availability = request.query_params.get('availability')
         badge = request.query_params.get('badge')
         search_query = request.query_params.get('search')
         min_price = request.query_params.get('min_price')
         max_price = request.query_params.get('max_price')
-        size = request.query_params.get('size')
-        sort_by = request.query_params.get('sort', 'featured')
+        rating_param = request.query_params.get('rating') or request.query_params.get('min_rating')
+        sort_by = request.query_params.get('sort', 'recommended')
 
+        # 1. Category Filter (supports single or comma-separated)
         if category_name and category_name.lower() != 'all':
-            products = products.filter(category__name__iexact=category_name)
+            cats = [c.strip() for c in category_name.split(',') if c.strip()]
+            if len(cats) == 1:
+                products = products.filter(Q(category__name__iexact=cats[0]) | Q(category__slug__iexact=cats[0]))
+            else:
+                products = products.filter(Q(category__name__in=cats) | Q(category__slug__in=cats))
 
+        # 2. Fit Filter (supports single or comma-separated)
+        if fit_param:
+            fits = [f.strip() for f in fit_param.split(',') if f.strip()]
+            if len(fits) == 1:
+                products = products.filter(fit__iexact=fits[0])
+            else:
+                products = products.filter(fit__in=fits)
+
+        # 3. Size Filter (supports single or comma-separated)
+        if size_param:
+            sizes = [s.strip() for s in size_param.split(',') if s.strip()]
+            products = products.filter(variants__size__in=sizes).distinct()
+
+        # 4. Color Filter (supports single or comma-separated)
+        if color_param:
+            colors = [c.strip() for c in color_param.split(',') if c.strip()]
+            products = products.filter(variants__color_name__in=colors).distinct()
+
+        # 5. Availability Filter
+        if availability == 'in_stock':
+            products = products.filter(variants__stock_quantity__gt=0).distinct()
+        elif availability == 'out_of_stock':
+            products = products.filter(variants__stock_quantity=0).distinct()
+
+        # 6. Badge Filter (e.g. SALE, NEW, BESTSELLER)
         if badge:
             products = products.filter(badge__iexact=badge)
 
+        # 7. Search Query Filter (name, description, subtitle, category, fit, fabric, and variant SKU)
         if search_query:
+            q = search_query.strip()
             products = products.filter(
-                Q(name__icontains=search_query) |
-                Q(description__icontains=search_query) |
-                Q(subtitle__icontains=search_query) |
-                Q(category__name__icontains=search_query)
-            )
+                Q(name__icontains=q) |
+                Q(description__icontains=q) |
+                Q(subtitle__icontains=q) |
+                Q(category__name__icontains=q) |
+                Q(fit__icontains=q) |
+                Q(fabric__icontains=q) |
+                Q(variants__sku__icontains=q)
+            ).distinct()
 
+        # 8. Price Range Filters
         if min_price:
             try:
-                products = products.filter(price__gte=float(min_price))
-            except ValueError:
+                products = products.filter(price__gte=Decimal(min_price))
+            except (ValueError, TypeError):
                 pass
 
         if max_price:
             try:
-                products = products.filter(price__lte=float(max_price))
-            except ValueError:
+                products = products.filter(price__lte=Decimal(max_price))
+            except (ValueError, TypeError):
                 pass
 
-        if size:
-            products = products.filter(variants__size=size).distinct()
+        # 9. Rating Filter
+        if rating_param:
+            try:
+                products = products.filter(rating__gte=Decimal(rating_param))
+            except (ValueError, TypeError):
+                pass
 
-        if sort_by == 'price-asc':
+        # 10. Sorting
+        if sort_by in ('price-asc', 'price-low'):
             products = products.order_by('price')
-        elif sort_by == 'price-desc':
+        elif sort_by in ('price-desc', 'price-high'):
             products = products.order_by('-price')
-        elif sort_by == 'rating':
-            products = products.order_by('-rating')
+        elif sort_by in ('rating', 'highest-rated'):
+            products = products.order_by('-rating', '-review_count')
+        elif sort_by in ('popular', 'popularity'):
+            products = products.order_by('-review_count', '-rating')
         elif sort_by == 'newest':
             products = products.order_by('-created_at')
         else:
-            products = products.order_by('-is_featured', '-id')
+            products = products.order_by('-is_featured', '-is_best_seller', '-id')
 
-        serializer = ProductSerializer(products, many=True)
+        # 11. Pagination
+        total_count = products.count()
+        try:
+            page = max(1, int(request.query_params.get('page', 1)))
+        except (ValueError, TypeError):
+            page = 1
+
+        try:
+            page_size = min(100, max(1, int(request.query_params.get('page_size', 12))))
+        except (ValueError, TypeError):
+            page_size = 12
+
+        total_pages = max(1, (total_count + page_size - 1) // page_size) if total_count > 0 else 1
+        start = (page - 1) * page_size
+        end = start + page_size
+        paginated_products = products[start:end]
+
+        serializer = ProductSerializer(paginated_products, many=True)
+
+        # Retrieve available filters for dynamic frontend faceted search
+        all_active = Product.objects.filter(is_archived=False)
+        categories_list = list(Category.objects.values_list('name', flat=True).distinct())
+        fits_list = list(all_active.exclude(fit='').values_list('fit', flat=True).distinct())
+        sizes_list = list(ProductVariant.objects.values_list('size', flat=True).distinct())
+        colors_list = list(ProductVariant.objects.exclude(color_name='').values_list('color_name', flat=True).distinct())
+
         return Response({
             'success': True,
-            'count': len(serializer.data),
-            'products': serializer.data
+            'count': total_count,
+            'page': page,
+            'page_size': page_size,
+            'total_pages': total_pages,
+            'has_next': page < total_pages,
+            'has_prev': page > 1,
+            'products': serializer.data,
+            'filters': {
+                'categories': sorted(categories_list),
+                'fits': sorted(fits_list),
+                'sizes': sorted(sizes_list),
+                'colors': sorted(colors_list)
+            }
         })
 
 

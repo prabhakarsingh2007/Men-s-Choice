@@ -1,12 +1,14 @@
 /**
  * MEN'S CHOICE — Navbar Component
- * Reusable main header with responsive drawer navigation, route awareness, and reactive cart/wishlist badges
+ * Reusable main header with responsive drawer navigation, route awareness,
+ * reactive cart/wishlist badges, and an interactive debounced search modal with live autocomplete.
  */
 
 import { getIcon } from '../icons.js';
 import { onCartChange } from '../services/cart-service.js';
 import { onWishlistChange } from '../services/wishlist-service.js';
 import { getCurrentUser } from '../services/auth-service.js';
+import { searchProducts, debounce } from '../services/product-service.js';
 
 export function createNavbar() {
   const header = document.createElement('header');
@@ -54,9 +56,9 @@ export function createNavbar() {
 
       <!-- Right Action Icons -->
       <div class="mc-nav-actions">
-        <a href="/shop.html" class="mc-nav-icon-btn" id="mc-nav-search-btn" aria-label="Search products">
+        <button type="button" class="mc-nav-icon-btn" id="mc-nav-search-btn" aria-label="Search products" title="Search (SKU, brand, style)">
           ${getIcon('search', { size: 20 })}
-        </a>
+        </button>
 
         <a href="/wishlist.html" class="mc-nav-icon-btn ${isWishlist ? 'is-active' : ''}" aria-label="Wishlist">
           ${getIcon('heart', { size: 20 })}
@@ -74,6 +76,55 @@ export function createNavbar() {
       </div>
     </div>
 
+    <!-- Interactive Live Search Modal Overlay -->
+    <div class="mc-search-modal-overlay" id="mc-search-modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Product Search">
+      <div class="mc-search-modal">
+        <div class="mc-search-modal-header">
+          <div class="mc-search-modal-input-wrap">
+            ${getIcon('search', { size: 20, className: 'mc-search-modal-icon' })}
+            <input 
+              type="search" 
+              id="mc-nav-search-input" 
+              class="mc-search-modal-input" 
+              placeholder="Search jeans, shirts, jackets, SKUs (e.g. MC-JNS-001)..." 
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="mc-nav-search-clear" class="mc-search-modal-clear-btn" aria-label="Clear search input">
+              ${getIcon('close', { size: 16 })}
+            </button>
+          </div>
+          <button type="button" id="mc-nav-search-close" class="mc-search-modal-close-btn" aria-label="Close search">
+            ${getIcon('close', { size: 20 })}
+          </button>
+        </div>
+
+        <div class="mc-search-modal-body" id="mc-search-modal-body">
+          <!-- Quick Tags (Initial State) -->
+          <div class="mc-search-quick-tags" id="mc-search-quick-tags">
+            <span class="mc-search-quick-title">Popular Searches & Categories</span>
+            <div class="mc-search-tag-chips">
+              <a href="/shop.html?category=Jeans" class="mc-search-tag-chip">Slim Fit Jeans</a>
+              <a href="/shop.html?category=Jackets" class="mc-search-tag-chip">Denim Jackets</a>
+              <a href="/shop.html?category=Shirts" class="mc-search-tag-chip">Oxford Shirts</a>
+              <a href="/shop.html?category=T-Shirts" class="mc-search-tag-chip">Crewneck T-Shirts</a>
+              <a href="/shop.html?category=Trousers" class="mc-search-tag-chip">Chino Trousers</a>
+              <a href="/shop.html?sort=newest" class="mc-search-tag-chip">New Arrivals</a>
+              <a href="/shop.html?badge=SALE" class="mc-search-tag-chip">Sale & Offers</a>
+            </div>
+          </div>
+
+          <!-- Live Search Results (Populated dynamically) -->
+          <div class="mc-search-results-list" id="mc-search-results-list" style="display: none;"></div>
+        </div>
+
+        <div class="mc-search-modal-footer">
+          <span>Tip: Search by product name, category, or SKU</span>
+          <span>ESC to close • ENTER to view all</span>
+        </div>
+      </div>
+    </div>
+
     <!-- Mobile Slide-In Navigation Drawer -->
     <div class="mc-mobile-drawer-overlay" id="mc-mobile-drawer-overlay" aria-hidden="true">
       <div class="mc-mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
@@ -85,6 +136,13 @@ export function createNavbar() {
         </div>
 
         <div class="mc-drawer-body">
+          <div style="padding: 0 0.5rem 0.75rem 0.5rem;">
+            <button type="button" id="mc-drawer-search-trigger" class="mc-btn mc-btn-outline" style="width: 100%; justify-content: flex-start; gap: 0.6rem; font-size: 0.875rem; color: var(--color-text-secondary);">
+              ${getIcon('search', { size: 16 })}
+              <span>Search products & SKUs...</span>
+            </button>
+          </div>
+
           <a href="/home.html" class="mc-drawer-link">
             <span>Home</span>
             ${getIcon('arrow-right', { size: 16 })}
@@ -151,30 +209,188 @@ export function createNavbar() {
     </div>
   `;
 
-  // Attach drawer toggle interactivity
+  // 1. Mobile Drawer Logic
   const toggleBtn = header.querySelector('#mc-nav-toggle-btn');
   const closeBtn = header.querySelector('#mc-drawer-close-btn');
-  const overlay = header.querySelector('#mc-mobile-drawer-overlay');
+  const drawerOverlay = header.querySelector('#mc-mobile-drawer-overlay');
 
   const openDrawer = () => {
-    overlay.classList.add('is-open');
-    overlay.setAttribute('aria-hidden', 'false');
+    drawerOverlay.classList.add('is-open');
+    drawerOverlay.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
   };
 
   const closeDrawer = () => {
-    overlay.classList.remove('is-open');
-    overlay.setAttribute('aria-hidden', 'true');
+    drawerOverlay.classList.remove('is-open');
+    drawerOverlay.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
   };
 
   toggleBtn.addEventListener('click', openDrawer);
   closeBtn.addEventListener('click', closeDrawer);
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeDrawer();
+  drawerOverlay.addEventListener('click', (e) => {
+    if (e.target === drawerOverlay) closeDrawer();
   });
 
-  // Subscribe to Cart and Wishlist count updates
+  // 2. Search Modal Logic
+  const searchBtn = header.querySelector('#mc-nav-search-btn');
+  const searchModalOverlay = header.querySelector('#mc-search-modal-overlay');
+  const searchCloseBtn = header.querySelector('#mc-nav-search-close');
+  const searchInput = header.querySelector('#mc-nav-search-input');
+  const searchClearBtn = header.querySelector('#mc-nav-search-clear');
+  const quickTags = header.querySelector('#mc-search-quick-tags');
+  const resultsList = header.querySelector('#mc-search-results-list');
+  const drawerSearchTrigger = header.querySelector('#mc-drawer-search-trigger');
+
+  const openSearch = () => {
+    closeDrawer();
+    searchModalOverlay.classList.add('is-open');
+    searchModalOverlay.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => searchInput.focus(), 80);
+  };
+
+  const closeSearch = () => {
+    searchModalOverlay.classList.remove('is-open');
+    searchModalOverlay.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  };
+
+  searchBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    openSearch();
+  });
+
+  if (drawerSearchTrigger) {
+    drawerSearchTrigger.addEventListener('click', (e) => {
+      e.preventDefault();
+      openSearch();
+    });
+  }
+
+  searchCloseBtn.addEventListener('click', closeSearch);
+  searchModalOverlay.addEventListener('click', (e) => {
+    if (e.target === searchModalOverlay) closeSearch();
+  });
+
+  searchClearBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    searchClearBtn.classList.remove('is-visible');
+    quickTags.style.display = 'flex';
+    resultsList.style.display = 'none';
+    resultsList.innerHTML = '';
+    searchInput.focus();
+  });
+
+  // Debounced live search autocomplete
+  const handleSearchInput = debounce(async (term) => {
+    const q = term.trim();
+    if (!q) {
+      quickTags.style.display = 'flex';
+      resultsList.style.display = 'none';
+      resultsList.innerHTML = '';
+      return;
+    }
+
+    quickTags.style.display = 'none';
+    resultsList.style.display = 'flex';
+    resultsList.innerHTML = `
+      <div style="padding: 1.5rem; text-align: center; color: var(--color-text-secondary); font-size: 0.875rem;">
+        Searching collection...
+      </div>
+    `;
+
+    try {
+      const matches = await searchProducts(q, 6);
+      if (matches.length === 0) {
+        resultsList.innerHTML = `
+          <div class="mc-search-empty-state">
+            <div class="mc-search-empty-icon">${getIcon('search', { size: 36 })}</div>
+            <div class="mc-search-empty-title">No products found for "${q}"</div>
+            <div class="mc-search-empty-desc">
+              We couldn't find any items matching your search. Try checking your spelling, searching by category, or using a SKU code.
+            </div>
+            <a href="/shop.html" class="mc-btn mc-btn-outline" style="margin-top: 0.5rem;">
+              Browse Full Catalog
+            </a>
+          </div>
+        `;
+        return;
+      }
+
+      // Render product items
+      let html = matches.map(p => {
+        const thumb = p.images?.front || (p.gallery && p.gallery[0]?.url) || '/src/assets/products/jeans-1.jpg';
+        const origPriceHtml = p.originalPrice && p.originalPrice > p.currentPrice 
+          ? `<span class="mc-search-result-orig-price">₹${Math.round(p.originalPrice).toLocaleString('en-IN')}</span>` 
+          : '';
+
+        return `
+          <a href="/product.html?id=${encodeURIComponent(p.id)}" class="mc-search-result-item">
+            <img src="${thumb}" alt="${p.name}" class="mc-search-result-thumb" loading="lazy" />
+            <div class="mc-search-result-info">
+              <span class="mc-search-result-name">${p.name}</span>
+              <div class="mc-search-result-meta">
+                <span>${p.category}</span>
+                ${p.sku ? `<span class="mc-search-result-sku">${p.sku}</span>` : ''}
+                ${p.fit ? `<span>• ${p.fit}</span>` : ''}
+              </div>
+            </div>
+            <div class="mc-search-result-price">
+              <span>₹${Math.round(p.currentPrice).toLocaleString('en-IN')}</span>
+              ${origPriceHtml}
+            </div>
+          </a>
+        `;
+      }).join('');
+
+      // Add "View all results" link
+      html += `
+        <a href="/shop.html?search=${encodeURIComponent(q)}" class="mc-search-view-all-btn">
+          <span>View all results for "${q}"</span>
+          ${getIcon('arrow-right', { size: 16 })}
+        </a>
+      `;
+
+      resultsList.innerHTML = html;
+    } catch (err) {
+      console.error('Navbar search error:', err);
+      resultsList.innerHTML = `
+        <div style="padding: 1.5rem; text-align: center; color: var(--color-error); font-size: 0.875rem;">
+          An error occurred while searching. Please try again.
+        </div>
+      `;
+    }
+  }, 220);
+
+  searchInput.addEventListener('input', (e) => {
+    const val = e.target.value;
+    if (val.trim()) {
+      searchClearBtn.classList.add('is-visible');
+    } else {
+      searchClearBtn.classList.remove('is-visible');
+    }
+    handleSearchInput(val);
+  });
+
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const q = searchInput.value.trim();
+      if (q) {
+        window.location.href = `/shop.html?search=${encodeURIComponent(q)}`;
+      }
+    } else if (e.key === 'Escape') {
+      closeSearch();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && searchModalOverlay.classList.contains('is-open')) {
+      closeSearch();
+    }
+  });
+
+  // 3. Subscribe to Cart and Wishlist count updates
   const cartBadge = header.querySelector('#mc-cart-count');
   const wishlistBadge = header.querySelector('#mc-wishlist-count');
 

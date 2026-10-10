@@ -181,8 +181,10 @@
             <button type="button" class="mc-size-filter-btn" data-size="32">32</button>
             <button type="button" class="mc-size-filter-btn" data-size="34">34</button>
             <button type="button" class="mc-size-filter-btn" data-size="36">36</button>
-            <button type="button" class="mc-size-filter-btn" data-size="38">38</button>
-            <button type="button" class="mc-size-filter-btn" data-size="40">40</button>
+            <button type="button" class="mc-size-filter-btn" data-size="S">S</button>
+            <button type="button" class="mc-size-filter-btn" data-size="M">M</button>
+            <button type="button" class="mc-size-filter-btn" data-size="L">L</button>
+            <button type="button" class="mc-size-filter-btn" data-size="XL">XL</button>
           </div>
         </div>
 
@@ -190,21 +192,39 @@
         <div class="mc-filter-group">
           <h3 class="mc-filter-group-title">Color</h3>
           <div class="mc-color-filter-list" id="sidebar-color-list">
+            <button type="button" class="mc-color-filter-pill" data-color="Indigo">
+              <span class="mc-color-dot" style="background-color: #1E3A8A;"></span> Indigo
+            </button>
             <button type="button" class="mc-color-filter-pill" data-color="Blue">
-              <span class="mc-color-dot" style="background-color: #1E3A8A;"></span> Blue
+              <span class="mc-color-dot" style="background-color: #2563EB;"></span> Blue
+            </button>
+            <button type="button" class="mc-color-filter-pill" data-color="Light Blue">
+              <span class="mc-color-dot" style="background-color: #60A5FA;"></span> Light Blue
             </button>
             <button type="button" class="mc-color-filter-pill" data-color="Black">
-              <span class="mc-color-dot" style="background-color: #1F2937;"></span> Black
-            </button>
-            <button type="button" class="mc-color-filter-pill" data-color="Grey">
-              <span class="mc-color-dot" style="background-color: #4B5563;"></span> Grey
+              <span class="mc-color-dot" style="background-color: #111827;"></span> Black
             </button>
             <button type="button" class="mc-color-filter-pill" data-color="White">
-              <span class="mc-color-dot" style="background-color: #FFFFFF;"></span> White
+              <span class="mc-color-dot" style="background-color: #FFFFFF; border: 1px solid #D1D5DB;"></span> White
             </button>
             <button type="button" class="mc-color-filter-pill" data-color="Beige">
-              <span class="mc-color-dot" style="background-color: #F5F5DC;"></span> Beige
+              <span class="mc-color-dot" style="background-color: #D4B996;"></span> Beige
             </button>
+          </div>
+        </div>
+
+        <!-- Availability Filter -->
+        <div class="mc-filter-group">
+          <h3 class="mc-filter-group-title">Availability</h3>
+          <div class="mc-filter-list" id="sidebar-availability-list">
+            <label class="mc-filter-checkbox-item">
+              <input type="radio" name="availability-filter" class="mc-radio sidebar-avail-radio" value="" checked />
+              <span>All Items</span>
+            </label>
+            <label class="mc-filter-checkbox-item">
+              <input type="radio" name="availability-filter" class="mc-radio sidebar-avail-radio" value="in_stock" />
+              <span>In Stock Only</span>
+            </label>
           </div>
         </div>
 

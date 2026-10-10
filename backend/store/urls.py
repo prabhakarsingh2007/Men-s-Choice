@@ -12,7 +12,8 @@ from .views import (
     AdminStockHistoryListView, AdminOrderListView, AdminOrderDetailView,
     AdminOrderStatusUpdateView, AdminReportView, AdminExportOrdersCSVView,
     AdminCategoryListCreateView, ProductReviewListCreateView, ReviewDetailView,
-    AdminReviewListView, PublicFeaturedReviewsView, NewsletterSubscribeView
+    AdminReviewListView, PublicFeaturedReviewsView, NewsletterSubscribeView,
+    AdminCustomerListView
 )
 
 urlpatterns = [
@@ -74,6 +75,7 @@ urlpatterns = [
     path('admin/reports/', AdminReportView.as_view(), name='admin_report'),
     path('admin/export-orders-csv/', AdminExportOrdersCSVView.as_view(), name='admin_export_orders_csv'),
     path('admin/categories/', AdminCategoryListCreateView.as_view(), name='admin_category_list_create'),
+    path('admin/customers/', AdminCustomerListView.as_view(), name='admin_customer_list'),
     path('admin/reviews/', AdminReviewListView.as_view(), name='admin_review_list'),
     path('admin/reviews/<int:review_id>/', AdminReviewListView.as_view(), name='admin_review_detail'),
 ]

@@ -899,6 +899,7 @@ class AdminDashboardStatsView(APIView):
         total_orders = Order.objects.count()
         pending_orders = Order.objects.filter(status__in=['AWAITING_PAYMENT', 'PENDING_PAYMENT', 'PROCESSING']).count()
         confirmed_payments = Order.objects.filter(payment_status='PAID').count()
+        total_customers = User.objects.filter(is_staff=False).count()
         
         # Sales revenue calculated ONLY from verified successful payments
         sales_revenue = float(Order.objects.filter(payment_status='PAID').aggregate(Sum('total_amount'))['total_amount__sum'] or 0.0)
@@ -926,6 +927,7 @@ class AdminDashboardStatsView(APIView):
                 'total_orders': total_orders,
                 'pending_orders': pending_orders,
                 'confirmed_payments': confirmed_payments,
+                'total_customers': total_customers,
                 'sales_revenue': round(sales_revenue, 2),
             },
             'sales_trend': sales_trend,
@@ -1643,6 +1645,16 @@ class AdminReviewListView(APIView):
             'review': ReviewSerializer(review, context={'request': request}).data
         })
 
+    def delete(self, request, review_id):
+        try:
+            review = Review.objects.get(pk=review_id)
+        except Review.DoesNotExist:
+            return Response({'success': False, 'message': 'Review not found.'}, status=status.HTTP_404_NOT_FOUND)
+        prod = review.product
+        review.delete()
+        update_product_rating_summary(prod)
+        return Response({'success': True, 'message': 'Review removed successfully.'})
+
 
 class PublicFeaturedReviewsView(APIView):
     permission_classes = [permissions.AllowAny]
@@ -1669,6 +1681,42 @@ class NewsletterSubscribeView(APIView):
             'message': 'Welcome to MEN\'S CHOICE Circle! Use code MENSCHOICE10 for 10% off your first order.',
             'code': 'MENSCHOICE10'
         }, status=status.HTTP_200_OK)
+
+
+class AdminCustomerListView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        search = request.query_params.get('search', '').strip()
+        customers = User.objects.filter(is_staff=False).select_related('profile').order_by('-date_joined')
+        if search:
+            customers = customers.filter(
+                Q(username__icontains=search) |
+                Q(email__icontains=search) |
+                Q(first_name__icontains=search) |
+                Q(last_name__icontains=search) |
+                Q(profile__phone__icontains=search)
+            )
+
+        data = []
+        for u in customers:
+            order_count = Order.objects.filter(user=u).count()
+            total_spent = Order.objects.filter(user=u, payment_status='PAID').aggregate(Sum('total_amount'))['total_amount__sum'] or 0.0
+            phone = ''
+            if hasattr(u, 'profile') and u.profile:
+                phone = u.profile.phone
+            data.append({
+                'id': u.id,
+                'name': u.get_full_name() or u.username,
+                'email': u.email or u.username,
+                'phone': phone,
+                'orders_count': order_count,
+                'total_spent': round(float(total_spent), 2),
+                'date_joined': u.date_joined.strftime('%Y-%m-%d'),
+                'is_active': u.is_active
+            })
+        return Response({'success': True, 'count': len(data), 'customers': data})
+
 
 
 

@@ -321,9 +321,11 @@ async function switchTab(tabName, extraParams = {}) {
 /* ==========================================================================
    1. DASHBOARD OVERVIEW TAB
    ========================================================================== */
+let currentTrendDays = 14;
+
 async function renderOverviewTab(container) {
   const [statsRes, ordersRes] = await Promise.all([
-    fetchWithAuth('/api/admin/dashboard-stats/'),
+    fetchWithAuth(`/api/admin/dashboard-stats/?days=${currentTrendDays}`),
     fetchWithAuth('/api/admin/orders/?limit=6')
   ]);
 
@@ -411,6 +413,11 @@ async function renderOverviewTab(container) {
             <h3 class="admin-card-title">Verified Sales Revenue Trend</h3>
             <p class="admin-card-subtitle">Real dated payment confirmation timeline</p>
           </div>
+          <div style="display: flex; gap: 0.25rem;">
+            <button type="button" class="admin-btn ${currentTrendDays === 7 ? 'admin-btn-primary' : 'admin-btn-secondary'} admin-btn-sm btn-trend-range" data-days="7" style="padding: 0.2rem 0.55rem; font-size: 0.75rem;">7D</button>
+            <button type="button" class="admin-btn ${currentTrendDays === 14 ? 'admin-btn-primary' : 'admin-btn-secondary'} admin-btn-sm btn-trend-range" data-days="14" style="padding: 0.2rem 0.55rem; font-size: 0.75rem;">14D</button>
+            <button type="button" class="admin-btn ${currentTrendDays === 30 ? 'admin-btn-primary' : 'admin-btn-secondary'} admin-btn-sm btn-trend-range" data-days="30" style="padding: 0.2rem 0.55rem; font-size: 0.75rem;">30D</button>
+          </div>
         </div>
         <div class="admin-chart-content">
           ${renderSalesTrendSvg(salesTrend)}
@@ -493,6 +500,13 @@ async function renderOverviewTab(container) {
   // Attach Overview Handlers
   document.getElementById('btn-view-all-orders')?.addEventListener('click', () => switchTab('orders'));
 
+  document.querySelectorAll('.btn-trend-range').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      currentTrendDays = parseInt(btn.dataset.days, 10);
+      await renderOverviewTab(container);
+    });
+  });
+
   document.querySelectorAll('.btn-quick-order-view').forEach(btn => {
     btn.addEventListener('click', () => openOrderDetailModal(btn.dataset.ord));
   });
@@ -514,18 +528,27 @@ function renderSalesTrendSvg(trendData) {
   const paddingX = 40;
   const paddingY = 30;
 
-  const amounts = trendData.map(d => d.amount);
+  const amounts = trendData.map(d => Number(d.amount) || 0);
   const maxVal = Math.max(...amounts, 100);
   const minVal = 0;
 
   const points = trendData.map((d, i) => {
     const x = paddingX + (i / Math.max(trendData.length - 1, 1)) * (width - 2 * paddingX);
-    const y = height - paddingY - ((d.amount - minVal) / (maxVal - minVal)) * (height - 2 * paddingY);
-    return { x, y, amount: d.amount, date: d.date };
+    const y = height - paddingY - (((Number(d.amount) || 0) - minVal) / (maxVal - minVal)) * (height - 2 * paddingY);
+    return {
+      x,
+      y,
+      amount: Number(d.amount) || 0,
+      date: d.date,
+      label: d.label || (d.date ? d.date.slice(5) : '')
+    };
   });
 
-  const polylinePoints = points.map(p => `${p.x},${p.y}`).join(' ');
-  const areaPoints = `${points[0].x},${height - paddingY} ${polylinePoints} ${points[points.length - 1].x},${height - paddingY}`;
+  const polylinePoints = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const areaPoints = `${points[0].x.toFixed(1)},${height - paddingY} ${polylinePoints} ${points[points.length - 1].x.toFixed(1)},${height - paddingY}`;
+
+  // Smart labeling frequency based on number of points
+  const step = points.length > 20 ? 4 : (points.length > 10 ? 2 : 1);
 
   return `
     <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; max-height: 220px; overflow: visible;">
@@ -541,11 +564,23 @@ function renderSalesTrendSvg(trendData) {
       <polyline points="${polylinePoints}" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
 
       <!-- Dots & Labels -->
-      ${points.map(p => `
-        <circle cx="${p.x}" cy="${p.y}" r="4" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
-        <text x="${p.x}" y="${height - 10}" font-size="10" font-family="'Plus Jakarta Sans', sans-serif" text-anchor="middle" fill="#94a3b8">${p.date.slice(5)}</text>
-        <text x="${p.x}" y="${p.y - 10}" font-size="11" font-weight="600" font-family="'Plus Jakarta Sans', sans-serif" text-anchor="middle" fill="#0f172a">₹${p.amount}</text>
-      `).join('')}
+      ${points.map((p, idx) => {
+        const isPeak = p.amount > 0;
+        const showDate = (idx % step === 0) || (idx === points.length - 1);
+        return `
+          <g class="chart-point-group">
+            <title>${p.label || p.date}: ₹${p.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</title>
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isPeak ? 5 : 3}" fill="${isPeak ? '#0f172a' : '#ffffff'}" stroke="#0f172a" stroke-width="${isPeak ? 2 : 1.5}"/>
+            ${showDate ? `
+              <text x="${p.x.toFixed(1)}" y="${height - 10}" font-size="10" font-family="'Plus Jakarta Sans', sans-serif" text-anchor="middle" fill="#94a3b8">${escapeHtml(p.label)}</text>
+            ` : ''}
+            ${isPeak ? `
+              <rect x="${(p.x - 42).toFixed(1)}" y="${(p.y - 25).toFixed(1)}" width="84" height="18" rx="4" fill="#0f172a" />
+              <text x="${p.x.toFixed(1)}" y="${(p.y - 13).toFixed(1)}" font-size="10" font-weight="600" font-family="'JetBrains Mono', monospace" text-anchor="middle" fill="#ffffff">₹${p.amount.toLocaleString('en-IN')}</text>
+            ` : ''}
+          </g>
+        `;
+      }).join('')}
     </svg>
   `;
 }
@@ -818,13 +853,13 @@ async function openProductModal(productId = null) {
 
             <div class="admin-form-group">
               <label class="admin-form-label">Compare At Price (₹)</label>
-              <input type="number" step="0.01" id="p-compare-price" class="admin-form-input" value="${prodData?.compare_at_price || ''}" placeholder="3499.00" />
+              <input type="number" step="0.01" id="p-compare-price" class="admin-form-input" value="${prodData?.original_price || prodData?.compare_at_price || ''}" placeholder="3499.00" />
             </div>
           </div>
 
           <div class="admin-form-group">
-            <label class="admin-form-label">Short Description</label>
-            <input type="text" id="p-short-desc" class="admin-form-input" value="${escapeHtml(prodData?.short_description || '')}" placeholder="Handcrafted premium tailored cotton" />
+            <label class="admin-form-label">Short Description / Subtitle</label>
+            <input type="text" id="p-short-desc" class="admin-form-input" value="${escapeHtml(prodData?.subtitle || prodData?.short_description || '')}" placeholder="Handcrafted premium tailored cotton" />
           </div>
 
           <div class="admin-form-group">
@@ -835,12 +870,12 @@ async function openProductModal(productId = null) {
           <div class="admin-form-grid">
             <div class="admin-form-group">
               <label class="admin-form-label">Fabric / Materials</label>
-              <input type="text" id="p-materials" class="admin-form-input" value="${escapeHtml(prodData?.materials || '')}" placeholder="100% Ring-Spun Cotton" />
+              <input type="text" id="p-materials" class="admin-form-input" value="${escapeHtml(prodData?.fabric || prodData?.materials || '')}" placeholder="100% Ring-Spun Cotton" />
             </div>
 
             <div class="admin-form-group">
               <label class="admin-form-label">Care Instructions</label>
-              <input type="text" id="p-care" class="admin-form-input" value="${escapeHtml(prodData?.care_instructions || '')}" placeholder="Cold wash inside out" />
+              <input type="text" id="p-care" class="admin-form-input" value="${escapeHtml(prodData?.care || prodData?.care_instructions || '')}" placeholder="Cold wash inside out" />
             </div>
           </div>
 
@@ -889,14 +924,19 @@ async function openProductModal(productId = null) {
     saveBtn.disabled = true;
     saveBtn.textContent = 'Saving...';
 
+    const origPriceVal = document.getElementById('p-compare-price').value;
     const payload = {
       name: document.getElementById('p-name').value.trim(),
       category: document.getElementById('p-category').value,
       price: document.getElementById('p-price').value,
-      compare_at_price: document.getElementById('p-compare-price').value || null,
+      original_price: origPriceVal ? parseFloat(origPriceVal) : null,
+      compare_at_price: origPriceVal ? parseFloat(origPriceVal) : null,
+      subtitle: document.getElementById('p-short-desc').value.trim(),
       short_description: document.getElementById('p-short-desc').value.trim(),
       description: document.getElementById('p-desc').value.trim(),
+      fabric: document.getElementById('p-materials').value.trim(),
       materials: document.getElementById('p-materials').value.trim(),
+      care: document.getElementById('p-care').value.trim(),
       care_instructions: document.getElementById('p-care').value.trim(),
     };
 
@@ -1942,9 +1982,9 @@ async function renderReportsTab(container) {
                 <tr><td colspan="3" style="text-align: center; color: #94a3b8; padding: 1.5rem;">No verified sales logged yet.</td></tr>
               ` : (rep.best_selling_products || []).map(p => `
                 <tr>
-                  <td><strong>${escapeHtml(p.product__name)}</strong></td>
-                  <td>${p.units_sold} units</td>
-                  <td><strong>₹${Number(p.gross_sales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
+                  <td><strong>${escapeHtml(p.product_name || p.product__name || 'Product')}</strong></td>
+                  <td>${p.units_sold || p.total_qty || 0} units</td>
+                  <td><strong>₹${Number(p.gross_sales || p.total_revenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
                 </tr>
               `).join('')}
             </tbody>

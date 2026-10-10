@@ -8,11 +8,13 @@ import razorpay
 from django.db import transaction
 from django.http import HttpResponse
 from rest_framework import status, permissions
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
 from django.db.models import Q, Sum, Count, F
+from django.utils import timezone
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
     Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
@@ -904,14 +906,32 @@ class AdminDashboardStatsView(APIView):
         # Sales revenue calculated ONLY from verified successful payments
         sales_revenue = float(Order.objects.filter(payment_status='PAID').aggregate(Sum('total_amount'))['total_amount__sum'] or 0.0)
 
-        # Sales trend by date for paid orders
-        paid_orders = Order.objects.filter(payment_status='PAID').order_by('created_at')
+        # Sales trend by date for paid orders over an appropriate time window (default 14 days)
+        try:
+            days_count = int(request.query_params.get('days', 14))
+            days_count = max(7, min(days_count, 60))
+        except (ValueError, TypeError):
+            days_count = 14
+
+        today = timezone.localdate()
+        start_date = today - datetime.timedelta(days=days_count - 1)
+
+        paid_orders = Order.objects.filter(payment_status='PAID')
         daily_sales = {}
         for o in paid_orders:
-            date_key = o.created_at.strftime('%Y-%m-%d')
-            daily_sales[date_key] = daily_sales.get(date_key, 0.0) + float(o.total_amount)
+            local_d = timezone.localtime(o.created_at).date()
+            d_key = local_d.strftime('%Y-%m-%d')
+            daily_sales[d_key] = daily_sales.get(d_key, 0.0) + float(o.total_amount)
 
-        sales_trend = [{'date': k, 'amount': round(v, 2)} for k, v in daily_sales.items()]
+        sales_trend = []
+        for i in range(days_count):
+            cur_d = start_date + datetime.timedelta(days=i)
+            cur_key = cur_d.strftime('%Y-%m-%d')
+            sales_trend.append({
+                'date': cur_key,
+                'label': cur_d.strftime('%b %d'),
+                'amount': round(daily_sales.get(cur_key, 0.0), 2)
+            })
 
         # Order status breakdown
         status_counts = Order.objects.values('status').annotate(count=Count('id'))
@@ -965,8 +985,18 @@ class AdminProductListCreateView(APIView):
         return Response({'success': True, 'products': serializer.data})
 
     def post(self, request):
-        data = request.data.copy()
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
         
+        # Attribute aliasing for full frontend/model interoperability
+        if 'compare_at_price' in data and not data.get('original_price'):
+            data['original_price'] = data['compare_at_price']
+        if 'short_description' in data and not data.get('subtitle'):
+            data['subtitle'] = data['short_description']
+        if 'materials' in data and not data.get('fabric'):
+            data['fabric'] = data['materials']
+        if 'care_instructions' in data and not data.get('care'):
+            data['care'] = data['care_instructions']
+
         name = data.get('name', '').strip()
         price = data.get('price')
         category_id = data.get('category')
@@ -1036,7 +1066,17 @@ class AdminProductDetailView(APIView):
         except Product.DoesNotExist:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        serializer = AdminProductWriteSerializer(product, data=request.data, partial=True)
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+        if 'compare_at_price' in data and not data.get('original_price'):
+            data['original_price'] = data['compare_at_price']
+        if 'short_description' in data and not data.get('subtitle'):
+            data['subtitle'] = data['short_description']
+        if 'materials' in data and not data.get('fabric'):
+            data['fabric'] = data['materials']
+        if 'care_instructions' in data and not data.get('care'):
+            data['care'] = data['care_instructions']
+
+        serializer = AdminProductWriteSerializer(product, data=data, partial=True)
         if serializer.is_valid():
             updated_prod = serializer.save()
             return Response({
@@ -1058,6 +1098,7 @@ class AdminProductDetailView(APIView):
 
 class AdminProductImageUploadView(APIView):
     permission_classes = [permissions.IsAdminUser]
+    parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, product_id):
         try:
@@ -1229,6 +1270,9 @@ class AdminOrderListView(APIView):
             )
 
         orders = orders.order_by('-created_at')
+        limit = request.query_params.get('limit')
+        if limit and limit.isdigit():
+            orders = orders[:int(limit)]
         serializer = AdminOrderSerializer(orders, many=True)
         return Response({'success': True, 'orders': serializer.data})
 
@@ -1326,8 +1370,13 @@ class AdminReportView(APIView):
 
         best_sellers = OrderItem.objects.filter(order__payment_status='PAID')\
             .values('product_name')\
-            .annotate(total_qty=Sum('quantity'), total_revenue=Sum(F('unit_price') * F('quantity')))\
-            .order_by('-total_qty')[:10]
+            .annotate(
+                units_sold=Sum('quantity'),
+                gross_sales=Sum(F('unit_price') * F('quantity')),
+                total_qty=Sum('quantity'),
+                total_revenue=Sum(F('unit_price') * F('quantity'))
+            )\
+            .order_by('-units_sold')[:10]
 
         low_stock_variants = ProductVariant.objects.filter(stock_quantity__lte=F('low_stock_threshold')).select_related('product')
         low_stock_data = [{

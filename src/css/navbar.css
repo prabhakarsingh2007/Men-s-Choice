@@ -183,6 +183,130 @@
   color: var(--color-primary);
 }
 
+/* Account Dropdown Menu */
+.mc-nav-account-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.mc-account-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 250px;
+  background-color: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.05);
+  padding: 0.5rem 0;
+  z-index: 1000;
+  display: none;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.mc-account-dropdown.is-open {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.mc-account-dropdown-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.mc-account-dropdown-name {
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  line-height: 1.2;
+}
+
+.mc-account-dropdown-email {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  line-height: 1.2;
+  word-break: break-all;
+}
+
+.mc-account-dropdown-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  align-self: flex-start;
+  font-size: 0.65rem;
+  font-weight: 700;
+  background-color: #000000;
+  color: #ffffff;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mc-account-dropdown-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem 0;
+}
+
+.mc-account-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.825rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.mc-account-dropdown-item:hover {
+  background-color: var(--color-bg-soft);
+  color: var(--color-primary);
+}
+
+.mc-account-dropdown-item.is-admin-highlight {
+  background-color: #f8fafc;
+  font-weight: 600;
+  color: #0f172a;
+  border-left: 3px solid #000000;
+}
+
+.mc-account-dropdown-item.is-admin-highlight:hover {
+  background-color: #f1f5f9;
+}
+
+.mc-account-dropdown-divider {
+  height: 1px;
+  background-color: var(--color-border);
+  margin: 0.35rem 0;
+}
+
+.mc-admin-dot-indicator {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  background-color: #000000;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+}
+
 /* Badge Counters for Bag and Wishlist */
 .mc-icon-badge {
   position: absolute;

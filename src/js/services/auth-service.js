@@ -3,7 +3,7 @@
  * Connected to live Django REST Framework backend API.
  */
 
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_BASE = '/api';
 
 const authListeners = [];
 let currentSessionUser = null;
@@ -37,6 +37,8 @@ export async function checkAuthStatus() {
           email: data.user.email,
           phone: data.user.profile?.phone || '',
           category: data.user.profile?.preferred_category || 'Jeans',
+          is_staff: Boolean(data.user.is_staff),
+          is_superuser: Boolean(data.user.is_superuser),
           isLoggedIn: true,
         };
       } else {
@@ -71,6 +73,10 @@ export function isAuthenticated() {
   return currentSessionUser !== null && currentSessionUser.isLoggedIn === true;
 }
 
+export function isStaffUser() {
+  return currentSessionUser !== null && (currentSessionUser.is_staff === true || currentSessionUser.is_superuser === true);
+}
+
 /**
  * Login user via Django session API: POST /api/auth/login/
  */
@@ -90,6 +96,8 @@ export async function loginUser({ email, password }) {
       email: data.user.email,
       phone: data.user.profile?.phone || '',
       category: data.user.profile?.preferred_category || 'Jeans',
+      is_staff: Boolean(data.user.is_staff),
+      is_superuser: Boolean(data.user.is_superuser),
       isLoggedIn: true,
     };
     notifyAuthListeners();

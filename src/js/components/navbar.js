@@ -7,7 +7,7 @@
 import { getIcon } from '../icons.js';
 import { onCartChange } from '../services/cart-service.js';
 import { onWishlistChange } from '../services/wishlist-service.js';
-import { getCurrentUser } from '../services/auth-service.js';
+import { getCurrentUser, onAuthChange, logoutUser } from '../services/auth-service.js';
 import { searchProducts, debounce } from '../services/product-service.js';
 
 export function createNavbar() {
@@ -70,9 +70,13 @@ export function createNavbar() {
           <span class="mc-icon-badge mc-icon-badge-sale" id="mc-cart-count">0</span>
         </a>
 
-        <a href="${accountHref}" class="mc-nav-icon-btn ${isAccount ? 'is-active' : ''}" aria-label="My Account" title="${currentUser ? currentUser.name : 'Account'}">
-          ${getIcon('user', { size: 20 })}
-        </a>
+        <div class="mc-nav-account-wrapper" id="mc-nav-account-wrapper">
+          <button type="button" class="mc-nav-icon-btn ${isAccount ? 'is-active' : ''}" id="mc-nav-account-trigger" aria-label="Account Menu" aria-haspopup="true" aria-expanded="false" title="Account">
+            ${getIcon('user', { size: 20 })}
+            <span class="mc-admin-dot-indicator" id="mc-nav-admin-dot" style="display: none;" title="Staff Administrator"></span>
+          </button>
+          <div class="mc-account-dropdown" id="mc-account-dropdown" role="menu"></div>
+        </div>
       </div>
     </div>
 
@@ -187,6 +191,8 @@ export function createNavbar() {
             <span>Sale & Offers</span>
             <span class="mc-badge mc-badge-sale">HOT</span>
           </a>
+
+          <div id="mc-drawer-auth-container" style="border-top: 1px solid var(--color-border); margin-top: 0.75rem; padding-top: 0.75rem;"></div>
         </div>
 
         <div class="mc-drawer-footer">
@@ -408,5 +414,178 @@ export function createNavbar() {
     }
   });
 
+  // 4. Reactive Account Dropdown & Mobile Drawer Logic
+  const accountWrapper = header.querySelector('#mc-nav-account-wrapper');
+  const accountTrigger = header.querySelector('#mc-nav-account-trigger');
+  const accountDropdown = header.querySelector('#mc-account-dropdown');
+  const adminDot = header.querySelector('#mc-nav-admin-dot');
+  const drawerAuthContainer = header.querySelector('#mc-drawer-auth-container');
+
+  const toggleDropdown = (open) => {
+    if (!accountDropdown || !accountTrigger) return;
+    const shouldOpen = open !== undefined ? open : !accountDropdown.classList.contains('is-open');
+    accountDropdown.classList.toggle('is-open', shouldOpen);
+    accountTrigger.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+  };
+
+  if (accountTrigger) {
+    accountTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleDropdown();
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (accountWrapper && !accountWrapper.contains(e.target)) {
+      toggleDropdown(false);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && accountDropdown && accountDropdown.classList.contains('is-open')) {
+      toggleDropdown(false);
+    }
+  });
+
+  const updateAccountUI = (user) => {
+    const isStaff = Boolean(user && (user.is_staff || user.is_superuser));
+
+    if (adminDot) {
+      adminDot.style.display = isStaff ? 'block' : 'none';
+    }
+
+    if (accountDropdown) {
+      if (user) {
+        accountDropdown.innerHTML = `
+          <div class="mc-account-dropdown-header">
+            <span class="mc-account-dropdown-name">${escapeHtml(user.name || user.email)}</span>
+            <span class="mc-account-dropdown-email">${escapeHtml(user.email)}</span>
+            ${isStaff ? `<span class="mc-account-dropdown-role">Staff Administrator</span>` : ''}
+          </div>
+          <ul class="mc-account-dropdown-menu">
+            ${isStaff ? `
+              <li>
+                <a href="/admin-dashboard.html" class="mc-account-dropdown-item is-admin-highlight" id="dropdown-admin-link">
+                  ${getIcon('dashboard', { size: 18 })}
+                  <span>Admin Dashboard</span>
+                </a>
+              </li>
+            ` : ''}
+            <li>
+              <a href="/account.html" class="mc-account-dropdown-item">
+                ${getIcon('user', { size: 18 })}
+                <span>My Account</span>
+              </a>
+            </li>
+            <li>
+              <a href="/account.html?tab=orders" class="mc-account-dropdown-item">
+                ${getIcon('shopping-bag', { size: 18 })}
+                <span>My Orders</span>
+              </a>
+            </li>
+            <li>
+              <a href="/wishlist.html" class="mc-account-dropdown-item">
+                ${getIcon('heart', { size: 18 })}
+                <span>Wishlist</span>
+              </a>
+            </li>
+            <li class="mc-account-dropdown-divider"></li>
+            <li>
+              <button type="button" class="mc-account-dropdown-item" id="dropdown-logout-btn" style="color: #ef4444;">
+                ${getIcon('log-out', { size: 18 })}
+                <span>Logout</span>
+              </button>
+            </li>
+          </ul>
+        `;
+
+        accountDropdown.querySelector('#dropdown-logout-btn')?.addEventListener('click', async () => {
+          await logoutUser();
+          window.location.reload();
+        });
+      } else {
+        accountDropdown.innerHTML = `
+          <div class="mc-account-dropdown-header">
+            <span class="mc-account-dropdown-name">Welcome</span>
+            <span class="mc-account-dropdown-email">Sign in to manage orders & profile</span>
+          </div>
+          <ul class="mc-account-dropdown-menu">
+            <li>
+              <a href="/login.html" class="mc-account-dropdown-item" style="font-weight: 600;">
+                ${getIcon('user', { size: 18 })}
+                <span>Sign In</span>
+              </a>
+            </li>
+            <li>
+              <a href="/register.html" class="mc-account-dropdown-item">
+                ${getIcon('plus', { size: 18 })}
+                <span>Create Account</span>
+              </a>
+            </li>
+          </ul>
+        `;
+      }
+    }
+
+    if (drawerAuthContainer) {
+      if (user) {
+        drawerAuthContainer.innerHTML = `
+          <div style="padding: 0 0.5rem 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--color-text-primary); display: flex; align-items: center; justify-content: space-between;">
+            <span>Hi, ${escapeHtml(user.name || user.email)}</span>
+            ${isStaff ? `<span class="mc-badge mc-badge-new" style="font-size: 0.65rem;">STAFF</span>` : ''}
+          </div>
+          ${isStaff ? `
+            <a href="/admin-dashboard.html" class="mc-drawer-link" style="font-weight: 600; background: rgba(0,0,0,0.04); border-left: 3px solid #000000;">
+              <span style="display: flex; align-items: center; gap: 0.5rem;">
+                ${getIcon('dashboard', { size: 16 })} Admin Dashboard
+              </span>
+              ${getIcon('arrow-right', { size: 16 })}
+            </a>
+          ` : ''}
+          <a href="/account.html" class="mc-drawer-link">
+            <span>My Account</span>
+            ${getIcon('user', { size: 16 })}
+          </a>
+          <a href="/account.html?tab=orders" class="mc-drawer-link">
+            <span>My Orders</span>
+            ${getIcon('shopping-bag', { size: 16 })}
+          </a>
+          <button type="button" class="mc-drawer-link" id="drawer-logout-btn" style="width: 100%; border: none; background: transparent; color: #ef4444; cursor: pointer; text-align: left;">
+            <span>Logout</span>
+            ${getIcon('log-out', { size: 16 })}
+          </button>
+        `;
+
+        drawerAuthContainer.querySelector('#drawer-logout-btn')?.addEventListener('click', async () => {
+          await logoutUser();
+          window.location.reload();
+        });
+      } else {
+        drawerAuthContainer.innerHTML = `
+          <a href="/login.html" class="mc-drawer-link">
+            <span>Sign In / Register</span>
+            ${getIcon('user', { size: 16 })}
+          </a>
+        `;
+      }
+    }
+  };
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  // Subscribe to reactive auth state
+  onAuthChange((user) => {
+    updateAccountUI(user);
+  });
+
   return header;
 }
+

@@ -53,6 +53,42 @@ document.addEventListener('DOMContentLoaded', () => {
     if (profEmailInput) profEmailInput.value = user.email || '';
     if (profPhoneInput) profPhoneInput.value = user.phone || '';
     if (profCategoryInput && user.category) profCategoryInput.value = user.category;
+
+    // Staff admin shortcuts in Account page
+    if (user.is_staff || user.is_superuser) {
+      const headerLogoutBtn = document.getElementById('header-logout-btn');
+      if (headerLogoutBtn && !document.getElementById('account-header-admin-btn')) {
+        const adminBtn = document.createElement('a');
+        adminBtn.href = '/admin-dashboard.html';
+        adminBtn.id = 'account-header-admin-btn';
+        adminBtn.className = 'mc-btn mc-btn-primary';
+        adminBtn.style.backgroundColor = '#000000';
+        adminBtn.style.color = '#FFFFFF';
+        adminBtn.style.gap = '0.5rem';
+        adminBtn.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
+          <span>Admin Dashboard</span>
+        `;
+        headerLogoutBtn.parentElement.insertBefore(adminBtn, headerLogoutBtn);
+      }
+
+      const sidebarLogoutBtn = document.getElementById('sidebar-logout-btn');
+      if (sidebarLogoutBtn && !document.getElementById('account-sidebar-admin-link')) {
+        const adminTab = document.createElement('a');
+        adminTab.href = '/admin-dashboard.html';
+        adminTab.id = 'account-sidebar-admin-link';
+        adminTab.className = 'mc-account-tab-btn';
+        adminTab.style.fontWeight = '600';
+        adminTab.style.color = '#000000';
+        adminTab.style.textDecoration = 'none';
+        adminTab.innerHTML = `
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
+          <span>Admin Dashboard</span>
+          <span class="mc-badge mc-badge-new" style="margin-left: auto; font-size: 0.65rem;">STAFF</span>
+        `;
+        sidebarLogoutBtn.parentElement.insertBefore(adminTab, sidebarLogoutBtn);
+      }
+    }
   }
 
   renderUserData(currentUser);

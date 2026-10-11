@@ -72,7 +72,7 @@ export function createProductCard(product) {
       </button>
 
       <a href="${productUrl}" class="mc-card-image-link" aria-label="View ${product.name} details">
-        <img src="${primaryImg}" alt="${product.name} - Front View" class="mc-card-image" loading="lazy" />
+        <img src="${primaryImg}" alt="${product.name} - Front View" class="mc-card-image" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=800&q=80';" />
       </a>
 
       <div class="mc-image-switcher-dots" role="tablist" aria-label="Product angles">

@@ -9,6 +9,11 @@
   
   <!-- Design System Master Stylesheet -->
   <link rel="stylesheet" href="/src/css/main.css" />
+  <script>
+    if (!window.location.search.includes('design-system')) {
+      window.location.replace('/home.html');
+    }
+  </script>
 </head>
 <body>
 

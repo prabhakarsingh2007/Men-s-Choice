@@ -15,6 +15,7 @@ import { CATEGORIES } from './data/categories.js';
 import { openQuickViewModal } from './components/quickview-modal.js';
 import { showToast } from './components/toast.js';
 import { fetchWithAuth } from './services/api.js';
+import { fetchProducts } from './services/product-service.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Announcement Bar, Navbar & Footer
@@ -92,12 +93,37 @@ function initHeroVideo() {
 }
 
 /**
- * Render Shop By Category Grid
+ * Render Shop By Category Grid from Django API or fallback
  */
-function renderCategories() {
+async function renderCategories() {
   const grid = document.getElementById('category-cards-grid');
   if (!grid) return;
 
+  try {
+    const res = await fetch('/api/categories/', { headers: { 'Accept': 'application/json' } });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.categories) && data.categories.length > 0) {
+        grid.innerHTML = '';
+        data.categories.forEach(cat => {
+          const fallbackCat = CATEGORIES.find(c => c.name.toLowerCase() === cat.name.toLowerCase());
+          const card = createCategoryCard({
+            id: cat.id,
+            name: cat.name,
+            slug: cat.slug,
+            image: cat.image_url || fallbackCat?.image || '/src/assets/products/jeans-1.jpg',
+            itemCount: fallbackCat?.itemCount || 'Curated Collection'
+          });
+          grid.appendChild(card);
+        });
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn('Backend categories API unavailable, using curated category fallback:', err);
+  }
+
+  // Graceful Fallback
   grid.innerHTML = '';
   CATEGORIES.forEach(cat => {
     const card = createCategoryCard(cat);
@@ -106,30 +132,57 @@ function renderCategories() {
 }
 
 /**
- * Render Curated Product Grids
+ * Render Curated Product Grids from live Django API (/api/products/) with local fallbacks
  */
-function renderProductSections() {
-  // A. Trending Jeans (Jeans category)
+async function renderProductSections() {
   const trendingGrid = document.getElementById('trending-jeans-grid');
-  if (trendingGrid) {
-    const trendingJeans = SAMPLE_PRODUCTS.filter(p => p.category === 'Jeans').slice(0, 4);
-    renderCardsToGrid(trendingJeans, trendingGrid);
-  }
-
-  // B. New Arrivals (NEW badge or first items)
   const newArrivalsGrid = document.getElementById('new-arrivals-grid');
-  if (newArrivalsGrid) {
-    const newItems = SAMPLE_PRODUCTS.filter(p => p.badge === 'NEW' || p.badge === 'Fresh').slice(0, 4);
-    const displayNew = newItems.length >= 4 ? newItems : SAMPLE_PRODUCTS.slice(0, 4);
-    renderCardsToGrid(displayNew, newArrivalsGrid);
-  }
-
-  // C. Best Sellers (BEST SELLER badge or top rated)
   const bestSellersGrid = document.getElementById('best-sellers-grid');
-  if (bestSellersGrid) {
-    const bestItems = SAMPLE_PRODUCTS.filter(p => p.badge === 'BEST SELLER' || p.rating >= 4.8).slice(0, 4);
-    const displayBest = bestItems.length >= 4 ? bestItems : SAMPLE_PRODUCTS.slice(2, 6);
-    renderCardsToGrid(displayBest, bestSellersGrid);
+
+  try {
+    // 1. Fetch real API data from Django backend
+    const [jeansRes, newRes, bestRes] = await Promise.all([
+      fetchProducts({ category: 'Jeans', sort: 'popularity', pageSize: 4 }),
+      fetchProducts({ sort: 'newest', pageSize: 4 }),
+      fetchProducts({ sort: 'rating', pageSize: 4 })
+    ]);
+
+    // A. Trending Jeans
+    if (trendingGrid) {
+      const jeansList = (jeansRes && jeansRes.products && jeansRes.products.length >= 2)
+        ? jeansRes.products.slice(0, 4)
+        : SAMPLE_PRODUCTS.filter(p => p.category === 'Jeans').slice(0, 4);
+      renderCardsToGrid(jeansList, trendingGrid);
+    }
+
+    // B. New Arrivals
+    if (newArrivalsGrid) {
+      const newList = (newRes && newRes.products && newRes.products.length >= 2)
+        ? newRes.products.slice(0, 4)
+        : SAMPLE_PRODUCTS.slice(0, 4);
+      renderCardsToGrid(newList, newArrivalsGrid);
+    }
+
+    // C. Best Sellers
+    if (bestSellersGrid) {
+      const bestList = (bestRes && bestRes.products && bestRes.products.length >= 2)
+        ? bestRes.products.slice(0, 4)
+        : SAMPLE_PRODUCTS.filter(p => p.badge === 'BEST SELLER' || p.rating >= 4.7).slice(0, 4);
+      renderCardsToGrid(bestList, bestSellersGrid);
+    }
+  } catch (err) {
+    console.warn('Failed to load live products from API, rendering fallback products:', err);
+    if (trendingGrid) {
+      const trendingJeans = SAMPLE_PRODUCTS.filter(p => p.category === 'Jeans').slice(0, 4);
+      renderCardsToGrid(trendingJeans, trendingGrid);
+    }
+    if (newArrivalsGrid) {
+      renderCardsToGrid(SAMPLE_PRODUCTS.slice(0, 4), newArrivalsGrid);
+    }
+    if (bestSellersGrid) {
+      const bestItems = SAMPLE_PRODUCTS.filter(p => p.badge === 'BEST SELLER' || p.rating >= 4.8).slice(0, 4);
+      renderCardsToGrid(bestItems, bestSellersGrid);
+    }
   }
 }
 

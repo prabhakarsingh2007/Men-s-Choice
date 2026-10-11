@@ -12,7 +12,7 @@ export function createCategoryCard(category) {
   card.setAttribute('aria-label', `Shop ${category.name}`);
 
   card.innerHTML = `
-    <img src="${category.image}" alt="${category.name} collection" class="mc-category-img" loading="lazy" />
+    <img src="${category.image}" alt="${category.name} collection" class="mc-category-img" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=700&q=80';" />
     <div class="mc-category-overlay"></div>
     <div class="mc-category-content">
       <div class="mc-category-info">

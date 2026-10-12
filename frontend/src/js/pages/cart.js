@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   </div>
 
                   <!-- Quantity Selector -->
-                  <div>
+                  <div class="mc-cart-qty-col">
                     <div class="mc-pdp-qty-wrap">
                       <button type="button" class="mc-pdp-qty-btn cart-qty-minus" data-cart-id="${item.id}" aria-label="Decrease quantity">-</button>
                       <input type="text" class="mc-pdp-qty-input cart-qty-val" value="${item.quantity}" readonly />
@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   </div>
 
                   <!-- Remove Button -->
-                  <div style="text-align: right;">
+                  <div class="mc-cart-remove-col">
                     <button type="button" class="mc-cart-remove-btn cart-remove-item" data-cart-id="${item.id}" title="Remove item" aria-label="Remove ${item.product.name}">
                       ${getIcon('close', { size: 18 })}
                     </button>

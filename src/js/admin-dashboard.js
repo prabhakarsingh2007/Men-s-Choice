@@ -1361,31 +1361,61 @@ async function openOrderDetailModal(orderNumber) {
           </div>
 
           <!-- Status Update Action -->
-          <div style="border-top: 1px solid #e2e8f0; padding-top: 1rem; margin-top: 0.5rem;">
-            <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.5rem;">Update Order Fulfillment Status</h4>
-            <div class="admin-form-grid">
-              <div class="admin-form-group">
-                <label class="admin-form-label">New Status</label>
-                <select id="order-update-status" class="admin-form-select">
-                  <option value="AWAITING_PAYMENT" ${o.status === 'AWAITING_PAYMENT' ? 'selected' : ''}>Awaiting Payment</option>
-                  <option value="PROCESSING" ${o.status === 'PROCESSING' ? 'selected' : ''}>Processing</option>
-                  <option value="SHIPPED" ${o.status === 'SHIPPED' ? 'selected' : ''}>Shipped</option>
-                  <option value="DELIVERED" ${o.status === 'DELIVERED' ? 'selected' : ''}>Delivered</option>
-                  <option value="CANCELLED" ${o.status === 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
-                </select>
-              </div>
-
-              <div class="admin-form-group">
-                <label class="admin-form-label">Staff Log Notes</label>
-                <input type="text" id="order-update-notes" class="admin-form-input" placeholder="e.g. Courier tracking #AWB1298492" />
+          ${o.status === 'CANCELLED' ? `
+            <div style="border-top: 1px solid #e2e8f0; padding-top: 1rem; margin-top: 0.5rem;">
+              <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 0.85rem; color: #991b1b;">
+                <div style="font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;">
+                  <span>🚫 Order Cancelled</span>
+                </div>
+                <div style="font-size: 0.8125rem; margin-top: 0.25rem; line-height: 1.45;">
+                  This order has been cancelled and reserved inventory was restored. Fulfillment status cannot be updated to shipped or delivered.
+                  ${o.cancellation_details ? `
+                    <div style="margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed #fca5a5; font-size: 0.775rem;">
+                      <div><strong>Cancelled At:</strong> ${escapeHtml(o.cancellation_details.cancelled_at || '')}</div>
+                      <div><strong>Cancelled By:</strong> ${escapeHtml(o.cancellation_details.cancelled_by || 'Customer')}</div>
+                      <div><strong>Reason / Notes:</strong> ${escapeHtml(o.cancellation_details.reason || 'None provided')}</div>
+                    </div>
+                  ` : ''}
+                </div>
               </div>
             </div>
-          </div>
+          ` : (o.status === 'DELIVERED' ? `
+            <div style="border-top: 1px solid #e2e8f0; padding-top: 1rem; margin-top: 0.5rem;">
+              <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 0.85rem; color: #166534;">
+                <div style="font-weight: 700; font-size: 0.9rem;">✅ Order Delivered & Fulfilled</div>
+                <div style="font-size: 0.8125rem; margin-top: 0.25rem;">This order has completed its delivery cycle and is permanently marked as Delivered.</div>
+              </div>
+            </div>
+          ` : `
+            <div style="border-top: 1px solid #e2e8f0; padding-top: 1rem; margin-top: 0.5rem;">
+              <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.5rem;">Update Order Fulfillment Status</h4>
+              <div class="admin-form-grid">
+                <div class="admin-form-group">
+                  <label class="admin-form-label">New Status</label>
+                  <select id="order-update-status" class="admin-form-select">
+                    <option value="AWAITING_PAYMENT" ${o.status === 'AWAITING_PAYMENT' ? 'selected' : ''}>Awaiting Payment</option>
+                    <option value="PROCESSING" ${o.status === 'PROCESSING' ? 'selected' : ''}>Processing</option>
+                    <option value="SHIPPED" ${o.status === 'SHIPPED' ? 'selected' : ''}>In Transit / Shipped</option>
+                    <option value="OUT_FOR_DELIVERY" ${o.status === 'OUT_FOR_DELIVERY' ? 'selected' : ''}>Out for Delivery</option>
+                    <option value="DELIVERED" ${o.status === 'DELIVERED' ? 'selected' : ''}>Delivered</option>
+                    <option value="CANCELLED" ${o.status === 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
+                  </select>
+                </div>
+
+                <div class="admin-form-group">
+                  <label class="admin-form-label">Staff Log Notes</label>
+                  <input type="text" id="order-update-notes" class="admin-form-input" placeholder="e.g. Courier tracking #AWB1298492" />
+                </div>
+              </div>
+            </div>
+          `)}
         </div>
 
         <div class="admin-modal-footer">
           <button type="button" class="admin-btn admin-btn-secondary" id="modal-order-done">Close</button>
-          <button type="button" class="admin-btn admin-btn-primary" id="btn-save-order-status">Save Status Update</button>
+          ${o.status !== 'CANCELLED' && o.status !== 'DELIVERED' ? `
+            <button type="button" class="admin-btn admin-btn-primary" id="btn-save-order-status">Save Status Update</button>
+          ` : ''}
         </div>
       </div>
     </div>

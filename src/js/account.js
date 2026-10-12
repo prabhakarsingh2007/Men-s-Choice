@@ -10,6 +10,7 @@ import { getWishlist, removeFromWishlist } from './services/wishlist-service.js'
 import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder } from './services/order-service.js';
 import { addToCart } from './services/cart-service.js';
 import { renderOrderTrackingTimeline } from './components/order-timeline.js';
+import { openCancelOrderModal } from './components/cancel-order-modal.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -372,28 +373,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Attach Cancel Order listeners
     container.querySelectorAll('.cancel-order-btn').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
+      btn.addEventListener('click', (e) => {
         const num = e.currentTarget.getAttribute('data-ordernumber');
-        if (!confirm(`Are you sure you want to cancel Order #${num}?`)) return;
+        const order = orders.find(o => o.order_number === num);
+        if (!order) return;
 
-        btn.disabled = true;
-        btn.textContent = 'Cancelling...';
-
-        try {
-          const res = await cancelOrder(num);
-          if (res.success) {
-            showToast(`Order #${num} has been cancelled.`, 'info');
-            renderOrderHistory();
-          } else {
-            showToast(res.message || 'Failed to cancel order.', 'error');
-            btn.disabled = false;
-            btn.textContent = 'Cancel Order';
-          }
-        } catch (err) {
-          showToast('Error cancelling order: ' + err.message, 'error');
-          btn.disabled = false;
-          btn.textContent = 'Cancel Order';
-        }
+        openCancelOrderModal(order, () => {
+          renderOrderHistory();
+        });
       });
     });
   }

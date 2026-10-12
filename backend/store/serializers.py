@@ -284,6 +284,7 @@ class OrderSerializer(serializers.ModelSerializer):
     is_cancellable = serializers.BooleanField(read_only=True)
     customer_email = serializers.SerializerMethodField()
     created_at_formatted = serializers.SerializerMethodField()
+    cancellation_details = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -296,7 +297,7 @@ class OrderSerializer(serializers.ModelSerializer):
             'expected_delivery_date', 'expected_delivery_range',
             'delivery_estimate_text', 'delivery_time_window',
             'customer_email', 'created_at', 'created_at_formatted',
-            'items', 'status_history', 'is_cancellable'
+            'items', 'status_history', 'is_cancellable', 'cancellation_details'
         ]
 
     def get_customer_email(self, obj):
@@ -307,6 +308,21 @@ class OrderSerializer(serializers.ModelSerializer):
             dt = obj.created_at.astimezone(IST_TZ)
             return dt.strftime('%d %b %Y, %I:%M %p IST')
         return ''
+
+    def get_cancellation_details(self, obj):
+        if obj.status == 'CANCELLED':
+            hist = getattr(obj, '_prefetched_objects_cache', {}).get('status_history')
+            if hist is not None:
+                cancel_log = next((h for h in hist if h.to_status == 'CANCELLED'), None)
+            else:
+                cancel_log = obj.status_history.filter(to_status='CANCELLED').first()
+            if cancel_log:
+                return {
+                    'cancelled_at': cancel_log.created_at_formatted if hasattr(cancel_log, 'created_at_formatted') else cancel_log.created_at.astimezone(IST_TZ).strftime('%d %b %Y, %I:%M %p IST'),
+                    'cancelled_by': (cancel_log.changed_by.get_full_name() or cancel_log.changed_by.username) if cancel_log.changed_by else 'Customer',
+                    'reason': cancel_log.notes
+                }
+        return None
 
 
 class StockHistorySerializer(serializers.ModelSerializer):
@@ -334,9 +350,11 @@ class StockHistorySerializer(serializers.ModelSerializer):
 class AdminOrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     status_history = OrderStatusHistorySerializer(many=True, read_only=True)
+    is_cancellable = serializers.BooleanField(read_only=True)
     customer_email = serializers.EmailField(source='user.email', read_only=True)
     customer_name = serializers.SerializerMethodField()
     created_at_formatted = serializers.SerializerMethodField()
+    cancellation_details = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -349,7 +367,8 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             'shipping_city', 'shipping_state', 'shipping_address',
             'expected_delivery_date', 'expected_delivery_range',
             'delivery_estimate_text', 'delivery_time_window',
-            'created_at', 'created_at_formatted', 'updated_at', 'items', 'status_history'
+            'created_at', 'created_at_formatted', 'updated_at', 'items', 'status_history',
+            'is_cancellable', 'cancellation_details'
         ]
 
     def get_customer_name(self, obj):
@@ -363,6 +382,21 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             dt = obj.created_at.astimezone(IST_TZ)
             return dt.strftime('%d %b %Y, %I:%M %p IST')
         return ''
+
+    def get_cancellation_details(self, obj):
+        if obj.status == 'CANCELLED':
+            hist = getattr(obj, '_prefetched_objects_cache', {}).get('status_history')
+            if hist is not None:
+                cancel_log = next((h for h in hist if h.to_status == 'CANCELLED'), None)
+            else:
+                cancel_log = obj.status_history.filter(to_status='CANCELLED').first()
+            if cancel_log:
+                return {
+                    'cancelled_at': cancel_log.created_at_formatted if hasattr(cancel_log, 'created_at_formatted') else cancel_log.created_at.astimezone(IST_TZ).strftime('%d %b %Y, %I:%M %p IST'),
+                    'cancelled_by': (cancel_log.changed_by.get_full_name() or cancel_log.changed_by.username) if cancel_log.changed_by else 'Customer',
+                    'reason': cancel_log.notes
+                }
+        return None
 
 
 class AdminProductWriteSerializer(serializers.ModelSerializer):

@@ -814,42 +814,135 @@ class CancelOrderView(APIView):
 
     def post(self, request, order_number):
         try:
-            order = Order.objects.get(order_number=order_number, user=request.user)
+            order = Order.objects.get(order_number=order_number)
         except Order.DoesNotExist:
-            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({
+                'success': False,
+                'message': f"Order #{order_number} not found."
+            }, status=status.HTTP_404_NOT_FOUND)
 
-        if not order.is_cancellable:
-            return Response({'success': False, 'message': f"Order #{order_number} cannot be cancelled in its current status ('{order.status}')."}, status=status.HTTP_400_BAD_REQUEST)
+        # Enforce order ownership (customers can only cancel their own orders; staff can also cancel)
+        if order.user_id != request.user.id and not request.user.is_staff:
+            return Response({
+                'success': False,
+                'message': 'Access denied: You do not have permission to cancel this order.'
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        user_reason = str(request.data.get('reason', '')).strip() or 'Cancelled by customer'
 
         try:
             with transaction.atomic():
+                # Acquire exclusive row lock on order to prevent concurrent duplicate cancellations
+                order = Order.objects.select_for_update().get(id=order.id)
+
+                if not order.is_cancellable:
+                    if order.status == 'CANCELLED':
+                        return Response({
+                            'success': False,
+                            'message': f"Order #{order_number} has already been cancelled."
+                        }, status=status.HTTP_400_BAD_REQUEST)
+                    elif order.status in ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED']:
+                        return Response({
+                            'success': False,
+                            'message': f"Order #{order_number} has already been {order.get_status_display().lower()} and is no longer eligible for cancellation."
+                        }, status=status.HTTP_400_BAD_REQUEST)
+                    else:
+                        return Response({
+                            'success': False,
+                            'message': f"Order #{order_number} cannot be cancelled in status '{order.status}'."
+                        }, status=status.HTTP_400_BAD_REQUEST)
+
                 prev_status = order.status
+                prev_payment_status = order.payment_status
+
+                # Handle online payments and refunds
+                refund_note = ""
+                if prev_payment_status == 'PAID':
+                    # Check payment method and attempt refund if supported
+                    if order.payment_method == 'RAZORPAY' and order.razorpay_payment_id:
+                        # Attempt Razorpay refund only for live non-mock IDs
+                        if not order.razorpay_payment_id.startswith('pay_test_'):
+                            try:
+                                key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
+                                key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+                                client = razorpay.Client(auth=(key_id, key_secret))
+                                amount_in_paise = int(round(float(order.total_amount) * 100))
+                                rf = client.payment.refund(order.razorpay_payment_id, {'amount': amount_in_paise})
+                                if rf.get('status') in ['processed', 'captured']:
+                                    order.payment_status = 'REFUNDED'
+                                    refund_note = f"Razorpay refund processed (ID: {rf.get('id')})"
+                                else:
+                                    refund_note = f"Razorpay refund initiated (Status: {rf.get('status')})"
+                            except Exception as rzp_err:
+                                refund_note = f"Payment was captured online (₹{order.total_amount}). Automatic gateway refund unavailable ({str(rzp_err)}). Flagged for staff refund processing."
+                        else:
+                            refund_note = f"Payment was captured in Test Mode (₹{order.total_amount}). Refund recorded for processing."
+                    else:
+                        refund_note = f"Paid order (₹{order.total_amount}). Refund queued for staff processing."
+
                 order.status = 'CANCELLED'
                 order.save()
+
+                # Audit status transition
+                full_notes = f"{user_reason}"
+                if refund_note:
+                    full_notes += f" | {refund_note}"
 
                 OrderStatusHistory.objects.create(
                     order=order,
                     changed_by=request.user,
                     from_status=prev_status,
                     to_status='CANCELLED',
-                    notes="Order cancelled by customer"
+                    notes=full_notes
                 )
 
-                # Restore stock for ordered variants
-                for item in order.items.all():
-                    if item.product:
-                        variant = ProductVariant.objects.filter(product=item.product, size=item.size).first()
-                        if variant:
-                            variant.stock_quantity += item.quantity
-                            variant.save()
+                # Restore stock for ordered variants (guarded against duplicate restoration)
+                stock_restored_count = 0
+                already_restored = StockHistory.objects.filter(
+                    reason__contains=f"Order #{order.order_number} cancelled"
+                ).exists()
+
+                if not already_restored:
+                    for item in order.items.select_related('product'):
+                        if item.product:
+                            variant = ProductVariant.objects.select_for_update().filter(
+                                product=item.product,
+                                size=item.size
+                            ).first()
+                            if variant:
+                                prev_stock = variant.stock_quantity
+                                variant.stock_quantity += item.quantity
+                                variant.save()
+
+                                StockHistory.objects.create(
+                                    variant=variant,
+                                    product=variant.product,
+                                    staff_user=None if not request.user.is_staff else request.user,
+                                    previous_quantity=prev_stock,
+                                    new_quantity=variant.stock_quantity,
+                                    change_amount=item.quantity,
+                                    reason=f"Order #{order.order_number} cancelled by {'staff' if request.user.is_staff else 'customer'}"
+                                )
+                                stock_restored_count += 1
+
+                # Formulate comprehensive feedback message
+                if order.payment_status == 'REFUNDED':
+                    msg = f"Order #{order_number} has been cancelled. Your refund of ₹{order.total_amount} has been processed to your original payment method."
+                elif prev_payment_status == 'PAID':
+                    msg = f"Order #{order_number} has been cancelled. As payment was received online, a refund of ₹{order.total_amount} has been queued for your original payment method."
+                else:
+                    msg = f"Order #{order_number} has been cancelled successfully and reserved inventory was restored."
 
                 return Response({
                     'success': True,
-                    'message': f"Order #{order_number} has been cancelled and stock restored.",
+                    'message': msg,
                     'order': OrderSerializer(order).data
                 })
         except Exception as e:
-            return Response({'success': False, 'message': f"Failed to cancel order: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({
+                'success': False,
+                'message': f"Failed to cancel order: {str(e)}"
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 # -------------------------------------------------------------------

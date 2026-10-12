@@ -151,17 +151,22 @@ export async function getOrderDetails(orderNumber) {
 /**
  * Cancel Order: POST /api/orders/<order_number>/cancel/
  */
-export async function cancelOrder(orderNumber) {
-  const res = await fetch(`${API_BASE}/orders/${orderNumber}/cancel/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-  });
-  const data = await res.json();
-  if (res.ok && data.success) {
-    return { success: true, order: data.order, message: data.message };
-  } else {
-    return { success: false, message: data.message || 'Failed to cancel order.' };
+export async function cancelOrder(orderNumber, reason = '') {
+  try {
+    const res = await fetch(`${API_BASE}/orders/${orderNumber}/cancel/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ reason }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      return { success: true, order: data.order, message: data.message };
+    } else {
+      return { success: false, message: data.message || 'Failed to cancel order.' };
+    }
+  } catch (err) {
+    return { success: false, message: err.message || 'Network error while cancelling order.' };
   }
 }
 

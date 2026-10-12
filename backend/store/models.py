@@ -227,6 +227,12 @@ class Order(models.Model):
     shipping_state = models.CharField(max_length=100, blank=True, default='')
     shipping_address = models.TextField()
 
+    # Delivery Estimation Snapshot (Phase 15 / Delivery Estimates)
+    expected_delivery_date = models.DateField(null=True, blank=True)
+    expected_delivery_range = models.CharField(max_length=100, blank=True, default='')
+    delivery_estimate_text = models.CharField(max_length=200, blank=True, default='')
+    delivery_time_window = models.CharField(max_length=100, blank=True, default='10:00 AM – 7:00 PM')
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -309,4 +315,26 @@ class OrderStatusHistory(models.Model):
 
     def __str__(self):
         return f"Order #{self.order.order_number}: {self.from_status} -> {self.to_status}"
+
+
+class DeliveryRule(models.Model):
+    name = models.CharField(max_length=100)
+    pincode_prefix = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text="Comma-separated PIN code prefixes (e.g. '560' or '56,57,58')"
+    )
+    min_days = models.PositiveIntegerField(default=3)
+    max_days = models.PositiveIntegerField(default=5)
+    time_window = models.CharField(max_length=100, default='10:00 AM – 7:00 PM')
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-is_default', 'name']
+
+    def __str__(self):
+        return f"{self.name} ({self.min_days}–{self.max_days} days, {self.time_window})"
 

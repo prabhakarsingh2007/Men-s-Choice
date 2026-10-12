@@ -56,10 +56,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   detailsContainer.innerHTML = `
     <!-- Summary Header Card -->
     <div class="mc-card" style="padding: var(--space-6); margin-bottom: var(--space-6);">
+      
+      <!-- Order Meta Info -->
       <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-4); border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-4); margin-bottom: var(--space-4);">
         <div>
-          <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed on ${new Date(order.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-          <div style="font-size: 1.1rem; font-weight: 700; margin-top: 0.2rem;">Status: <span class="mc-badge ${order.status === 'CANCELLED' ? 'mc-badge-sale' : 'mc-badge-new'}">${order.status}</span></div>
+          <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">
+            Order Placed: <strong>${order.created_at_formatted || new Date(order.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</strong>
+          </div>
+          <div style="font-size: 1.1rem; font-weight: 700; margin-top: 0.25rem;">
+            Order Status: <span class="mc-badge ${order.status === 'CANCELLED' ? 'mc-badge-sale' : 'mc-badge-new'}">${order.status}</span>
+          </div>
         </div>
         <div>
           <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Payment Status</div>
@@ -67,6 +73,28 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${order.payment_status} (${order.payment_method})
           </div>
           ${order.razorpay_payment_id ? `<div style="font-size: 0.75rem; color: var(--color-text-secondary); font-family: monospace;">Ref: ${order.razorpay_payment_id}</div>` : ''}
+        </div>
+      </div>
+
+      <!-- Expected Delivery Highlight Card -->
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-6); display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <div style="width: 48px; height: 48px; background: #000000; color: #FFFFFF; border-radius: var(--radius-xs); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">
+          🚚
+        </div>
+        <div style="flex: 1; min-width: 220px;">
+          <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary); font-weight: 700;">
+            Expected Delivery Date
+          </div>
+          <div style="font-size: 1.15rem; font-weight: 800; color: var(--color-primary); margin: 0.15rem 0;">
+            ${order.expected_delivery_range || '3–5 Business Days'}
+          </div>
+          <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">
+            <span>${order.delivery_estimate_text ? order.delivery_estimate_text + ' • ' : ''}</span>
+            <span>Delivery Window: <strong>${order.delivery_time_window || '10:00 AM – 7:00 PM IST'}</strong></span>
+          </div>
+        </div>
+        <div style="font-size: 0.75rem; background: #FFFFFF; border: 1px solid #CBD5E1; padding: 0.35rem 0.75rem; border-radius: var(--radius-xs); color: #334155;">
+          Delivery PIN: <strong>${order.shipping_pincode || 'Standard'}</strong>
         </div>
       </div>
 
@@ -93,7 +121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
             <div style="flex: 1; min-width: 0;">
               <div style="font-size: 0.875rem; font-weight: 600;">${item.product_name}</div>
-              <div style="font-size: 0.75rem; color: var(--color-text-secondary);">Size: ${item.size} | Color: ${item.color} | Qty: ${item.quantity}</div>
+              <div style="font-size: 0.75rem; color: var(--color-text-secondary);">Size: ${item.size} | Color: ${item.color || 'Standard'} | Qty: ${item.quantity}</div>
             </div>
             <div style="font-size: 0.9375rem; font-weight: 700; color: var(--color-primary);">₹${parseFloat(item.subtotal).toLocaleString('en-IN')}</div>
           </div>

@@ -2,7 +2,7 @@ from django.contrib import admin
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
     Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
-    StockHistory, OrderStatusHistory
+    StockHistory, OrderStatusHistory, DeliveryRule
 )
 
 
@@ -45,7 +45,7 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ['order_number', 'user', 'subtotal', 'delivery_charge', 'total_amount', 'status', 'payment_status', 'payment_method', 'created_at']
+    list_display = ['order_number', 'user', 'subtotal', 'delivery_charge', 'total_amount', 'status', 'payment_status', 'expected_delivery_range', 'created_at']
     list_filter = ['status', 'payment_status', 'payment_method', 'created_at']
     search_fields = ['order_number', 'user__email', 'shipping_name', 'shipping_phone', 'shipping_pincode', 'shipping_city']
     readonly_fields = ['order_number', 'created_at', 'updated_at', 'subtotal', 'total_amount', 'delivery_charge']
@@ -63,7 +63,18 @@ class OrderAdmin(admin.ModelAdmin):
         ('Immutable Shipping Snapshot', {
             'fields': ('shipping_name', 'shipping_phone', 'shipping_pincode', 'shipping_city', 'shipping_state', 'shipping_address')
         }),
+        ('Delivery Estimates', {
+            'fields': ('expected_delivery_date', 'expected_delivery_range', 'delivery_estimate_text', 'delivery_time_window')
+        }),
     )
+
+
+@admin.register(DeliveryRule)
+class DeliveryRuleAdmin(admin.ModelAdmin):
+    list_display = ['name', 'pincode_prefix', 'min_days', 'max_days', 'time_window', 'is_active', 'is_default']
+    list_filter = ['is_active', 'is_default']
+    search_fields = ['name', 'pincode_prefix']
+
 
 
 @admin.register(Address)

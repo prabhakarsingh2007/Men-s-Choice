@@ -7,6 +7,17 @@ const API_BASE = '/api';
 
 const authListeners = [];
 let currentSessionUser = null;
+let currentAuthPromise = null;
+
+// Immediately restore cached user to avoid flash of unauthenticated state
+try {
+  const cached = sessionStorage.getItem('mc_session_user');
+  if (cached) {
+    currentSessionUser = JSON.parse(cached);
+  }
+} catch (e) {
+  currentSessionUser = null;
+}
 
 function notifyAuthListeners() {
   authListeners.forEach(cb => {
@@ -19,40 +30,55 @@ function notifyAuthListeners() {
 }
 
 /**
- * Initialize auth status from Django session on startup
+ * Initialize and verify auth status from Django session
+ * Deduplicates in-flight requests and updates sessionStorage
  */
-export async function checkAuthStatus() {
-  try {
-    const res = await fetch(`${API_BASE}/auth/profile/`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success && data.user) {
-        currentSessionUser = {
-          id: data.user.id,
-          name: data.user.full_name || data.user.username,
-          email: data.user.email,
-          phone: data.user.profile?.phone || '',
-          category: data.user.profile?.preferred_category || 'Jeans',
-          is_staff: Boolean(data.user.is_staff),
-          is_superuser: Boolean(data.user.is_superuser),
-          isLoggedIn: true,
-        };
+export async function checkAuthStatus(force = false) {
+  if (currentAuthPromise && !force) {
+    return currentAuthPromise;
+  }
+
+  currentAuthPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/profile/`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          currentSessionUser = {
+            id: data.user.id,
+            name: data.user.full_name || data.user.username,
+            email: data.user.email,
+            phone: data.user.profile?.phone || '',
+            category: data.user.profile?.preferred_category || 'Jeans',
+            is_staff: Boolean(data.user.is_staff),
+            is_superuser: Boolean(data.user.is_superuser),
+            isLoggedIn: true,
+          };
+          try {
+            sessionStorage.setItem('mc_session_user', JSON.stringify(currentSessionUser));
+          } catch (e) {}
+        } else {
+          currentSessionUser = null;
+          try { sessionStorage.removeItem('mc_session_user'); } catch (e) {}
+        }
       } else {
         currentSessionUser = null;
+        try { sessionStorage.removeItem('mc_session_user'); } catch (e) {}
       }
-    } else {
-      currentSessionUser = null;
+    } catch (err) {
+      console.warn('Backend connection unavailable, maintaining current state:', err);
+    } finally {
+      currentAuthPromise = null;
     }
-  } catch (err) {
-    console.warn('Backend connection unavailable, using guest state:', err);
-    currentSessionUser = null;
-  }
-  notifyAuthListeners();
-  return currentSessionUser;
+    notifyAuthListeners();
+    return currentSessionUser;
+  })();
+
+  return currentAuthPromise;
 }
 
 // Auto-check auth on module load
@@ -100,6 +126,7 @@ export async function loginUser({ email, password }) {
       is_superuser: Boolean(data.user.is_superuser),
       isLoggedIn: true,
     };
+    try { sessionStorage.setItem('mc_session_user', JSON.stringify(currentSessionUser)); } catch (e) {}
     notifyAuthListeners();
     return { success: true, user: currentSessionUser };
   } else {
@@ -131,6 +158,7 @@ export async function registerUser({ name, email, phone, password }) {
       category: 'Jeans',
       isLoggedIn: true,
     };
+    try { sessionStorage.setItem('mc_session_user', JSON.stringify(currentSessionUser)); } catch (e) {}
     notifyAuthListeners();
     return { success: true, user: currentSessionUser };
   } else {
@@ -235,6 +263,7 @@ export async function logoutUser() {
     console.error('Logout request error:', e);
   }
   currentSessionUser = null;
+  try { sessionStorage.removeItem('mc_session_user'); } catch (e) {}
   notifyAuthListeners();
   return { success: true };
 }

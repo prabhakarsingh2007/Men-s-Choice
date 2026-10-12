@@ -4,12 +4,12 @@
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
-import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutUser } from './services/auth-service.js';
+import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutUser, checkAuthStatus } from './services/auth-service.js';
 import { getWishlist } from './services/wishlist-service.js';
 import { getCustomerOrders, getSavedAddresses, cancelOrder, deleteAddress } from './services/order-service.js';
 import { showToast } from './components/toast.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   // Mount Header and Footer
   const navbarRoot = document.getElementById('navbar-root');
   if (navbarRoot) navbarRoot.replaceWith(createNavbar());
@@ -17,10 +17,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const footerRoot = document.getElementById('footer-root');
   if (footerRoot) footerRoot.replaceWith(createFooter());
 
+  // Await verified session status before checking auth
+  await checkAuthStatus();
+
   // Protect Account Route
   if (!isAuthenticated()) {
     showToast('Please sign in to access your account.', 'error');
-    window.location.href = '/login.html';
+    const returnUrl = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+    window.location.href = `/login.html?redirect=${returnUrl}`;
     return;
   }
 
@@ -129,10 +133,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Check URL hash for initial tab selection
-  const initialHash = window.location.hash.replace('#', '');
-  if (initialHash && ['profile', 'orders', 'addresses', 'wishlist', 'security'].includes(initialHash)) {
-    switchTab(initialHash);
+  // Check URL query parameter (?tab=orders) and hash (#orders) for initial tab selection
+  const searchParams = new URLSearchParams(window.location.search);
+  const tabParam = searchParams.get('tab');
+  const hashParam = window.location.hash.replace('#', '');
+  const targetTab = tabParam || hashParam || 'profile';
+
+  if (['profile', 'orders', 'addresses', 'wishlist', 'security'].includes(targetTab)) {
+    switchTab(targetTab);
   }
 
   // Profile Form Submit
@@ -179,7 +187,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     container.innerHTML = `<div style="text-align: center; color: var(--color-text-secondary); padding: 1.5rem;">Loading orders...</div>`;
 
-    const orders = await getCustomerOrders();
+    const result = await getCustomerOrders();
+    if (result.unauthorized) {
+      showToast('Your session has expired. Please sign in to view your orders.', 'error');
+      const returnUrl = encodeURIComponent('/account.html?tab=orders');
+      window.location.href = `/login.html?redirect=${returnUrl}`;
+      return;
+    }
+
+    const orders = result.orders || [];
     if (badgeCount) badgeCount.textContent = orders.length;
 
     if (orders.length === 0) {
@@ -199,10 +215,21 @@ document.addEventListener('DOMContentLoaded', () => {
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--color-bg-soft); padding-bottom: 0.5rem;">
           <div>
             <div style="font-weight: 700; font-family: monospace; font-size: 0.95rem;">Order #${order.order_number}</div>
-            <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed on ${new Date(order.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+            <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed: ${order.created_at_formatted || new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
           </div>
           <div style="display: flex; gap: 0.4rem; align-items: center;">
             <span class="mc-badge ${order.status === 'CANCELLED' ? 'mc-badge-sale' : 'mc-badge-new'}">${order.status}</span>
+          </div>
+        </div>
+
+        <!-- Expected Delivery Highlight -->
+        <div style="margin-bottom: 0.75rem; padding: 0.6rem 0.75rem; background: var(--color-bg-soft); border-radius: var(--radius-xs); border-left: 3px solid var(--color-primary); font-size: 0.8125rem;">
+          <div style="font-weight: 600; color: var(--color-text-primary); display: flex; align-items: center; gap: 0.4rem;">
+            <span>🚚</span>
+            <span>Estimated Delivery: <strong>${order.expected_delivery_range || '3–5 Business Days'}</strong></span>
+          </div>
+          <div style="color: var(--color-text-secondary); font-size: 0.75rem; margin-top: 0.2rem;">
+            ${order.delivery_estimate_text ? order.delivery_estimate_text + ' • ' : ''}Time Window: ${order.delivery_time_window || '10:00 AM – 7:00 PM'}
           </div>
         </div>
 
@@ -214,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
               <div style="flex: 1;">
                 <div style="font-size: 0.8125rem; font-weight: 600;">${item.product_name}</div>
-                <div style="font-size: 0.75rem; color: var(--color-text-secondary);">Size: ${item.size} | Qty: ${item.quantity} | ₹${parseFloat(item.unit_price).toLocaleString('en-IN')} each</div>
+                <div style="font-size: 0.75rem; color: var(--color-text-secondary);">Size: ${item.size} | Color: ${item.color || 'Standard'} | Qty: ${item.quantity} | ₹${parseFloat(item.unit_price).toLocaleString('en-IN')} each</div>
               </div>
             </div>
           `).join('')}

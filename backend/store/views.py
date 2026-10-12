@@ -19,8 +19,9 @@ from django.utils import timezone
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
     Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
-    StockHistory, OrderStatusHistory
+    StockHistory, OrderStatusHistory, DeliveryRule
 )
+from .delivery_service import get_delivery_estimate
 from .serializers import (
     UserSerializer, RegisterSerializer, LoginSerializer, ChangePasswordSerializer,
     CategorySerializer, ProductSerializer, AddressSerializer,
@@ -697,6 +698,9 @@ class CreateOrderView(APIView):
                 rand_str = ''.join(random.choices(string.digits, k=4))
                 order_number = f"MC-ORD-{date_str}-{rand_str}"
 
+                # Calculate Expected Delivery Estimates
+                estimate = get_delivery_estimate(shipping_pincode, timezone.now())
+
                 order = Order.objects.create(
                     user=user,
                     order_number=order_number,
@@ -713,6 +717,10 @@ class CreateOrderView(APIView):
                     shipping_city=shipping_city,
                     shipping_state=shipping_state,
                     shipping_address=shipping_address,
+                    expected_delivery_date=estimate['expected_delivery_date'],
+                    expected_delivery_range=estimate['expected_delivery_range'],
+                    delivery_estimate_text=estimate['delivery_estimate_text'],
+                    delivery_time_window=estimate['delivery_time_window'],
                 )
 
                 for item_kwargs in order_items_to_create:
@@ -737,6 +745,13 @@ class CreateOrderView(APIView):
                     to_status='AWAITING_PAYMENT',
                     notes=f"Order created with payment method {payment_method}"
                 )
+
+                # Track order in session for guest confirmation access
+                guest_orders = request.session.get('guest_orders', [])
+                if order_number not in guest_orders:
+                    guest_orders.append(order_number)
+                request.session['guest_orders'] = guest_orders
+                request.session.modified = True
 
                 # Clear DB Cart items if present
                 if cart.items.exists():
@@ -768,12 +783,27 @@ class OrderDetailView(APIView):
 
     def get(self, request, order_number):
         try:
-            if request.user.is_authenticated:
-                order = Order.objects.prefetch_related('items').get(order_number=order_number, user=request.user)
-            else:
-                order = Order.objects.prefetch_related('items').get(order_number=order_number)
+            order = Order.objects.prefetch_related('items').get(order_number=order_number)
         except Order.DoesNotExist:
-            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'success': False, 'message': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Customer Order Isolation Security:
+        # 1. Staff or superuser can view any order
+        if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
+            pass
+        # 2. Authenticated user who owns the order can view it
+        elif request.user.is_authenticated and order.user_id == request.user.id:
+            pass
+        # 3. Authenticated user who does NOT own the order is strictly forbidden
+        elif request.user.is_authenticated and order.user_id != request.user.id:
+            return Response({'success': False, 'message': 'Access denied: You do not have permission to view this order.'}, status=status.HTTP_403_FORBIDDEN)
+        # 4. Unauthenticated requester:
+        else:
+            session_orders = request.session.get('guest_orders', [])
+            is_recent_guest = order_number in session_orders
+            is_guest_account = not order.user.has_usable_password() if order.user else True
+            if not is_recent_guest and not is_guest_account:
+                return Response({'success': False, 'message': 'Authentication required to view this order.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         serializer = OrderSerializer(order)
         return Response({'success': True, 'order': serializer.data})

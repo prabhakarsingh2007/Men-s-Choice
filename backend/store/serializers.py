@@ -1,12 +1,19 @@
 import re
+import zoneinfo
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
     Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
-    StockHistory, OrderStatusHistory
+    StockHistory, OrderStatusHistory, DeliveryRule
 )
+
+try:
+    IST_TZ = zoneinfo.ZoneInfo("Asia/Kolkata")
+except Exception:
+    import pytz
+    IST_TZ = pytz.timezone("Asia/Kolkata")
 
 
 class CustomerProfileSerializer(serializers.ModelSerializer):
@@ -171,6 +178,15 @@ class AddressSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Please enter a valid 6-digit Indian pincode.")
         return clean_pin
 
+    def validate_address_type(self, value):
+        if value:
+            val_upper = value.strip().upper()
+            if val_upper in ['WORK', 'OFFICE']:
+                return 'OFFICE'
+            if val_upper in ['HOME', 'OTHER']:
+                return val_upper
+        return 'HOME'
+
 
 class CartItemSerializer(serializers.ModelSerializer):
     product = ProductSerializer(read_only=True)
@@ -246,6 +262,7 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     is_cancellable = serializers.BooleanField(read_only=True)
     customer_email = serializers.SerializerMethodField()
+    created_at_formatted = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -255,11 +272,19 @@ class OrderSerializer(serializers.ModelSerializer):
             'razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature',
             'shipping_name', 'shipping_phone', 'shipping_pincode',
             'shipping_city', 'shipping_state', 'shipping_address',
-            'customer_email', 'created_at', 'items', 'is_cancellable'
+            'expected_delivery_date', 'expected_delivery_range',
+            'delivery_estimate_text', 'delivery_time_window',
+            'customer_email', 'created_at', 'created_at_formatted', 'items', 'is_cancellable'
         ]
 
     def get_customer_email(self, obj):
         return obj.user.email if obj.user else ''
+
+    def get_created_at_formatted(self, obj):
+        if obj.created_at:
+            dt = obj.created_at.astimezone(IST_TZ)
+            return dt.strftime('%d %b %Y, %I:%M %p IST')
+        return ''
 
 
 class StockHistorySerializer(serializers.ModelSerializer):
@@ -302,6 +327,7 @@ class AdminOrderSerializer(serializers.ModelSerializer):
     status_history = OrderStatusHistorySerializer(many=True, read_only=True)
     customer_email = serializers.EmailField(source='user.email', read_only=True)
     customer_name = serializers.SerializerMethodField()
+    created_at_formatted = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -312,7 +338,9 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             'razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature',
             'shipping_name', 'shipping_phone', 'shipping_pincode',
             'shipping_city', 'shipping_state', 'shipping_address',
-            'created_at', 'updated_at', 'items', 'status_history'
+            'expected_delivery_date', 'expected_delivery_range',
+            'delivery_estimate_text', 'delivery_time_window',
+            'created_at', 'created_at_formatted', 'updated_at', 'items', 'status_history'
         ]
 
     def get_customer_name(self, obj):
@@ -320,6 +348,12 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             name = f"{obj.user.first_name} {obj.user.last_name}".strip()
             return name if name else obj.user.username
         return obj.shipping_name
+
+    def get_created_at_formatted(self, obj):
+        if obj.created_at:
+            dt = obj.created_at.astimezone(IST_TZ)
+            return dt.strftime('%d %b %Y, %I:%M %p IST')
+        return ''
 
 
 class AdminProductWriteSerializer(serializers.ModelSerializer):

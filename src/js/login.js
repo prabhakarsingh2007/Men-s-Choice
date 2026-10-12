@@ -4,10 +4,10 @@
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
-import { loginUser, isAuthenticated } from './services/auth-service.js';
+import { loginUser, isAuthenticated, checkAuthStatus } from './services/auth-service.js';
 import { showToast } from './components/toast.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   // Mount Header and Footer
   const navbarRoot = document.getElementById('navbar-root');
   if (navbarRoot) navbarRoot.replaceWith(createNavbar());
@@ -15,9 +15,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const footerRoot = document.getElementById('footer-root');
   if (footerRoot) footerRoot.replaceWith(createFooter());
 
+  // Await verified session status
+  await checkAuthStatus();
+
+  const searchParams = new URLSearchParams(window.location.search);
+  const redirectTarget = searchParams.get('redirect') ? decodeURIComponent(searchParams.get('redirect')) : '/account.html';
+
   // Redirect if already logged in
   if (isAuthenticated()) {
-    window.location.href = '/account.html';
+    window.location.href = redirectTarget;
     return;
   }
 
@@ -98,8 +104,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (response.success) {
         showToast('Signed in successfully! Redirecting...', 'success');
         setTimeout(() => {
-          window.location.href = '/account.html';
-        }, 600);
+          window.location.href = redirectTarget;
+        }, 400);
       } else {
         alertBox.className = 'mc-auth-alert error';
         alertBox.textContent = response.message || 'Invalid email or password.';

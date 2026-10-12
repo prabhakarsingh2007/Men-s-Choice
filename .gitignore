@@ -22,6 +22,7 @@ __pycache__/
 db.sqlite3
 backend/db.sqlite3
 *.bak*
+*.backup*
 
 media/
 staticfiles/

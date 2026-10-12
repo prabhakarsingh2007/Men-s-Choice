@@ -116,12 +116,18 @@ export async function getCustomerOrders() {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
     });
-    if (!res.ok) return [];
+    if (res.status === 401) {
+      return { success: false, unauthorized: true, orders: [] };
+    }
+    if (!res.ok) {
+      return { success: false, unauthorized: false, orders: [] };
+    }
     const data = await res.json();
-    return data.success ? data.orders : [];
+    const orders = data.success && Array.isArray(data.orders) ? data.orders : [];
+    return { success: true, unauthorized: false, orders };
   } catch (err) {
     console.error('Failed to fetch orders:', err);
-    return [];
+    return { success: false, unauthorized: false, orders: [] };
   }
 }
 

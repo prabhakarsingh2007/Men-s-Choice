@@ -6,7 +6,7 @@
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
-import { getCurrentUser } from './services/auth-service.js';
+import { getCurrentUser, checkAuthStatus } from './services/auth-service.js';
 import { getCartItems, clearCart } from './services/cart-service.js';
 import { getSavedAddresses, createOrder, createRazorpayOrder, verifyRazorpayPayment } from './services/order-service.js';
 import { showToast } from './components/toast.js';
@@ -18,6 +18,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const footerRoot = document.getElementById('footer-root');
   if (footerRoot) footerRoot.replaceWith(createFooter());
+
+  // Await verified session status
+  await checkAuthStatus();
 
   // 2. DOM Elements
   const emptyNotice = document.getElementById('checkout-empty-notice');

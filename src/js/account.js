@@ -1,28 +1,30 @@
 /**
- * MEN'S CHOICE — Account Dashboard Controller
+ * MEN'S CHOICE — Premium Account Dashboard Controller
+ * Handles user profile, order history, saved addresses, wishlist, and security.
  */
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
 import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutUser, checkAuthStatus } from './services/auth-service.js';
-import { getWishlist } from './services/wishlist-service.js';
-import { getCustomerOrders, getSavedAddresses, cancelOrder, deleteAddress } from './services/order-service.js';
+import { getWishlist, removeFromWishlist } from './services/wishlist-service.js';
+import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder } from './services/order-service.js';
+import { addToCart } from './services/cart-service.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // Mount Header and Footer
+  // Mount Global Navbar and Footer
   const navbarRoot = document.getElementById('navbar-root');
   if (navbarRoot) navbarRoot.replaceWith(createNavbar());
 
   const footerRoot = document.getElementById('footer-root');
   if (footerRoot) footerRoot.replaceWith(createFooter());
 
-  // Await verified session status before checking auth
+  // Await verified backend session status before checking auth
   await checkAuthStatus();
 
-  // Protect Account Route
+  // Protect Account Route: Redirect unauthenticated customers
   if (!isAuthenticated()) {
-    showToast('Please sign in to access your account.', 'error');
+    showToast('Please sign in to access your account.', 'info');
     const returnUrl = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
     window.location.href = `/login.html?redirect=${returnUrl}`;
     return;
@@ -30,68 +32,88 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const currentUser = getCurrentUser();
 
-  // Elements
+  // Header Elements
   const avatarEl = document.getElementById('account-avatar');
   const userNameEl = document.getElementById('account-user-name');
   const userEmailEl = document.getElementById('account-user-email');
+  const roleBadgeEl = document.getElementById('account-role-badge');
+  const headerAdminBtnWrap = document.getElementById('header-admin-btn-wrap');
+  const sidebarAdminLinkWrap = document.getElementById('sidebar-admin-link-wrap');
 
+  // Profile Form Elements
   const profNameInput = document.getElementById('prof-name');
   const profEmailInput = document.getElementById('prof-email');
   const profPhoneInput = document.getElementById('prof-phone');
   const profCategoryInput = document.getElementById('prof-category');
 
-  // Populate User Information
+  // Badge Count Elements
+  const ordersBadgeCount = document.getElementById('orders-badge-count');
+  const addressesBadgeCount = document.getElementById('addresses-badge-count');
+  const wishlistBadgeCount = document.getElementById('wishlist-badge-count');
+
+  /**
+   * Populate User Information & Admin Shortcut (Authorized Staff Only)
+   */
   function renderUserData(user) {
     if (!user) return;
 
     // Initials avatar
-    const initials = user.name
-      ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-      : 'MC';
-    
+    const nameStr = user.name || user.username || 'MC';
+    const initials = nameStr
+      .split(' ')
+      .filter(Boolean)
+      .map(n => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || 'MC';
+
     if (avatarEl) avatarEl.textContent = initials;
     if (userNameEl) userNameEl.textContent = user.name || 'Valued Customer';
-    if (userEmailEl) userEmailEl.textContent = user.email || 'customer@example.com';
+    if (userEmailEl) userEmailEl.textContent = user.email || '';
 
     if (profNameInput) profNameInput.value = user.name || '';
     if (profEmailInput) profEmailInput.value = user.email || '';
     if (profPhoneInput) profPhoneInput.value = user.phone || '';
     if (profCategoryInput && user.category) profCategoryInput.value = user.category;
 
-    // Staff admin shortcuts in Account page
-    if (user.is_staff || user.is_superuser) {
-      const headerLogoutBtn = document.getElementById('header-logout-btn');
-      if (headerLogoutBtn && !document.getElementById('account-header-admin-btn')) {
-        const adminBtn = document.createElement('a');
-        adminBtn.href = '/admin-dashboard.html';
-        adminBtn.id = 'account-header-admin-btn';
-        adminBtn.className = 'mc-btn mc-btn-primary';
-        adminBtn.style.backgroundColor = '#000000';
-        adminBtn.style.color = '#FFFFFF';
-        adminBtn.style.gap = '0.5rem';
-        adminBtn.innerHTML = `
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
-          <span>Admin Dashboard</span>
-        `;
-        headerLogoutBtn.parentElement.insertBefore(adminBtn, headerLogoutBtn);
+    // STRICT ADMIN VISIBILITY CHECK:
+    // Only users genuinely authorized as staff/superuser on the server receive the admin options.
+    const isStaff = Boolean(user.is_staff || user.is_superuser);
+
+    if (isStaff) {
+      if (roleBadgeEl) {
+        roleBadgeEl.textContent = 'STAFF ADMIN';
+        roleBadgeEl.style.background = '#FFFFFF';
+        roleBadgeEl.style.color = '#000000';
       }
 
-      const sidebarLogoutBtn = document.getElementById('sidebar-logout-btn');
-      if (sidebarLogoutBtn && !document.getElementById('account-sidebar-admin-link')) {
-        const adminTab = document.createElement('a');
-        adminTab.href = '/admin-dashboard.html';
-        adminTab.id = 'account-sidebar-admin-link';
-        adminTab.className = 'mc-account-tab-btn';
-        adminTab.style.fontWeight = '600';
-        adminTab.style.color = '#000000';
-        adminTab.style.textDecoration = 'none';
-        adminTab.innerHTML = `
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
-          <span>Admin Dashboard</span>
-          <span class="mc-badge mc-badge-new" style="margin-left: auto; font-size: 0.65rem;">STAFF</span>
+      if (headerAdminBtnWrap) {
+        headerAdminBtnWrap.innerHTML = `
+          <a href="/admin-dashboard.html" class="mc-btn" id="account-header-admin-btn" style="background-color: #FFFFFF; color: #000000; font-weight: 600; font-size: 0.8125rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; border: none; padding: 0.5rem 1rem; border-radius: var(--radius-xs);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
+            <span>Admin Dashboard</span>
+          </a>
         `;
-        sidebarLogoutBtn.parentElement.insertBefore(adminTab, sidebarLogoutBtn);
       }
+
+      if (sidebarAdminLinkWrap) {
+        sidebarAdminLinkWrap.innerHTML = `
+          <a href="/admin-dashboard.html" id="account-sidebar-admin-link" class="mc-account-tab-btn" style="color: #000000; font-weight: 600; text-decoration: none; border-left: 3px solid #000000; background: var(--color-bg-soft);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
+            <span>Admin Dashboard</span>
+            <span class="mc-badge mc-badge-new" style="margin-left: auto; font-size: 0.65rem;">STAFF</span>
+          </a>
+        `;
+      }
+    } else {
+      // Regular customer: completely hide Admin Dashboard and display customer badge
+      if (roleBadgeEl) {
+        roleBadgeEl.textContent = 'MEMBER';
+        roleBadgeEl.style.background = 'rgba(255,255,255,0.15)';
+        roleBadgeEl.style.color = '#FFFFFF';
+      }
+      if (headerAdminBtnWrap) headerAdminBtnWrap.innerHTML = '';
+      if (sidebarAdminLinkWrap) sidebarAdminLinkWrap.innerHTML = '';
     }
   }
 
@@ -118,9 +140,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
 
-    // Update URL hash without scroll jumping
+    // Update URL hash without jitter
     window.history.replaceState(null, '', `#${tabId}`);
 
+    // Render active tab content
     if (tabId === 'orders') renderOrderHistory();
     if (tabId === 'addresses') renderAddressesList();
     if (tabId === 'wishlist') renderWishlistSummary();
@@ -141,6 +164,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (['profile', 'orders', 'addresses', 'wishlist', 'security'].includes(targetTab)) {
     switchTab(targetTab);
+  }
+
+  // Preload badge counts on initialization
+  refreshSidebarCounts();
+
+  async function refreshSidebarCounts() {
+    try {
+      const ordersRes = await getCustomerOrders();
+      if (ordersBadgeCount && ordersRes.orders) {
+        ordersBadgeCount.textContent = ordersRes.orders.length;
+      }
+    } catch (e) {}
+
+    try {
+      const addrs = await getSavedAddresses();
+      if (addressesBadgeCount && Array.isArray(addrs)) {
+        addressesBadgeCount.textContent = addrs.length;
+      }
+    } catch (e) {}
+
+    try {
+      const wishlistItems = getWishlist();
+      if (wishlistBadgeCount) {
+        wishlistBadgeCount.textContent = wishlistItems.length;
+      }
+    } catch (e) {}
   }
 
   // Profile Form Submit
@@ -182,10 +231,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Render Real Orders History
   async function renderOrderHistory() {
     const container = document.getElementById('orders-list-container');
-    const badgeCount = document.getElementById('orders-badge-count');
     if (!container) return;
 
-    container.innerHTML = `<div style="text-align: center; color: var(--color-text-secondary); padding: 1.5rem;">Loading orders...</div>`;
+    container.innerHTML = `<div style="text-align: center; color: var(--color-text-secondary); padding: 2rem;">Loading your orders...</div>`;
 
     const result = await getCustomerOrders();
     if (result.unauthorized) {
@@ -196,13 +244,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const orders = result.orders || [];
-    if (badgeCount) badgeCount.textContent = orders.length;
+    if (ordersBadgeCount) ordersBadgeCount.textContent = orders.length;
 
     if (orders.length === 0) {
       container.innerHTML = `
         <div style="text-align: center; padding: var(--space-8) var(--space-4);">
-          <div style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--color-text-muted);">📦</div>
-          <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem;">No Orders Placed Yet</h3>
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem; color: var(--color-text-muted);">📦</div>
+          <h3 style="font-size: 1.15rem; font-weight: 600; margin-bottom: 0.35rem;">No Orders Placed Yet</h3>
           <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-4);">Your order history will appear here once you make your first purchase.</p>
           <a href="/shop.html" class="mc-btn mc-btn-primary mc-btn-sm">Start Shopping</a>
         </div>
@@ -210,70 +258,135 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    container.innerHTML = orders.map(order => `
-      <div class="mc-order-card" style="border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-4); margin-bottom: var(--space-4); background: var(--color-bg);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--color-bg-soft); padding-bottom: 0.5rem;">
-          <div>
-            <div style="font-weight: 700; font-family: monospace; font-size: 0.95rem;">Order #${order.order_number}</div>
-            <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed: ${order.created_at_formatted || new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-          </div>
-          <div style="display: flex; gap: 0.4rem; align-items: center;">
-            <span class="mc-badge ${order.status === 'CANCELLED' ? 'mc-badge-sale' : 'mc-badge-new'}">${order.status}</span>
-          </div>
-        </div>
+    container.innerHTML = orders.map(order => {
+      const formattedDate = order.created_at_formatted || new Date(order.created_at).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      });
 
-        <!-- Expected Delivery Highlight -->
-        <div style="margin-bottom: 0.75rem; padding: 0.6rem 0.75rem; background: var(--color-bg-soft); border-radius: var(--radius-xs); border-left: 3px solid var(--color-primary); font-size: 0.8125rem;">
-          <div style="font-weight: 600; color: var(--color-text-primary); display: flex; align-items: center; gap: 0.4rem;">
-            <span>🚚</span>
-            <span>Estimated Delivery: <strong>${order.expected_delivery_range || '3–5 Business Days'}</strong></span>
-          </div>
-          <div style="color: var(--color-text-secondary); font-size: 0.75rem; margin-top: 0.2rem;">
-            ${order.delivery_estimate_text ? order.delivery_estimate_text + ' • ' : ''}Time Window: ${order.delivery_time_window || '10:00 AM – 7:00 PM'}
-          </div>
-        </div>
+      // Subtle accessible status badge styling
+      let statusBadgeClass = 'mc-badge-new';
+      if (order.status === 'CANCELLED') statusBadgeClass = 'mc-badge-sale';
+      else if (order.status === 'DELIVERED') statusBadgeClass = 'mc-badge-new';
 
-        <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem;">
-          ${order.items.map(item => `
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
-              <div style="width: 44px; height: 52px; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-bg-soft); flex-shrink: 0;">
-                <img src="${item.product_image || '/src/assets/products/jeans-1.jpg'}" alt="${item.product_name}" style="width: 100%; height: 100%; object-fit: cover;" />
+      // Delivery estimate highlight (only if available)
+      const hasDeliveryEstimate = Boolean(order.expected_delivery_range || order.delivery_estimate_text);
+
+      return `
+        <div class="mc-order-card">
+          <!-- Order Card Header -->
+          <div class="mc-order-header">
+            <div>
+              <div class="mc-order-number">Order #${order.order_number}</div>
+              <div class="mc-order-date">Placed on ${formattedDate}</div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <span class="mc-badge ${statusBadgeClass}">${order.status}</span>
+            </div>
+          </div>
+
+          <!-- Expected Delivery Date Banner (Shown when available) -->
+          ${hasDeliveryEstimate ? `
+            <div class="mc-order-delivery-banner">
+              <div class="mc-order-delivery-headline">
+                <span>🚚</span>
+                <span>Expected Delivery: <strong>${order.expected_delivery_range || '3–5 Business Days'}</strong></span>
               </div>
-              <div style="flex: 1;">
-                <div style="font-size: 0.8125rem; font-weight: 600;">${item.product_name}</div>
-                <div style="font-size: 0.75rem; color: var(--color-text-secondary);">Size: ${item.size} | Color: ${item.color || 'Standard'} | Qty: ${item.quantity} | ₹${parseFloat(item.unit_price).toLocaleString('en-IN')} each</div>
+              <div class="mc-order-delivery-details">
+                ${order.delivery_estimate_text ? order.delivery_estimate_text + ' • ' : ''}Time Window: ${order.delivery_time_window || '10:00 AM – 7:00 PM'}
               </div>
             </div>
-          `).join('')}
-        </div>
+          ` : ''}
 
-        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-          <div style="font-size: 0.875rem; color: var(--color-text-secondary);">
-            Total: <strong style="color: var(--color-primary); font-weight: 700;">₹${parseFloat(order.total_amount).toLocaleString('en-IN')}</strong> (${order.payment_method} - ${order.payment_status})
+          <!-- Ordered Products List with Compact Sized Thumbnails (60x72px) -->
+          <div class="mc-order-items-list">
+            ${order.items.map(item => `
+              <div class="mc-order-item-row">
+                <div class="mc-order-item-thumb">
+                  <img src="${item.product_image || '/src/assets/products/jeans-1.jpg'}" alt="${item.product_name}" loading="lazy" />
+                </div>
+                <div class="mc-order-item-info">
+                  <div class="mc-order-item-title">${item.product_name}</div>
+                  <div class="mc-order-item-meta">
+                    Size: <strong>${item.size}</strong> | Color: <strong>${item.color || 'Standard'}</strong> | Qty: <strong>${item.quantity}</strong>
+                  </div>
+                </div>
+                <div class="mc-order-item-price-col">
+                  <div class="mc-order-item-unit-price">₹${parseFloat(item.unit_price).toLocaleString('en-IN')}</div>
+                  <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm buy-again-item-btn" 
+                    data-product-id="${item.product_id || item.product || ''}" 
+                    data-product-name="${item.product_name}"
+                    data-size="${item.size}" 
+                    data-color="${item.color || 'Standard'}" 
+                    style="font-size: 0.725rem; padding: 0.25rem 0.6rem; margin-top: 0.35rem;">
+                    Buy Again
+                  </button>
+                </div>
+              </div>
+            `).join('')}
           </div>
-          <div style="display: flex; gap: 0.5rem;">
-            <a href="/order-confirmation.html?order_number=${order.order_number}" class="mc-btn mc-btn-secondary mc-btn-sm">View Receipt</a>
-            ${order.is_cancellable ? `<button type="button" class="mc-btn mc-btn-secondary mc-btn-sm cancel-order-btn" data-ordernumber="${order.order_number}" style="color: #DC2626; border-color: #FECACA;">Cancel Order</button>` : ''}
+
+          <!-- Order Card Footer -->
+          <div class="mc-order-footer">
+            <div class="mc-order-total-block">
+              Total: <span class="mc-order-total-amount">₹${parseFloat(order.total_amount).toLocaleString('en-IN')}</span>
+              <span class="mc-order-payment-info">(${order.payment_method} · ${order.payment_status})</span>
+            </div>
+            <div class="mc-order-actions">
+              <a href="/order-confirmation.html?order_number=${order.order_number}" class="mc-btn mc-btn-secondary mc-btn-sm">
+                View Receipt
+              </a>
+              ${order.is_cancellable ? `
+                <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm cancel-order-btn" data-ordernumber="${order.order_number}" style="color: #DC2626; border-color: #FECACA;">
+                  Cancel Order
+                </button>
+              ` : ''}
+            </div>
           </div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
-    // Attach cancel listeners
+    // Attach Buy Again listeners
+    container.querySelectorAll('.buy-again-item-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const productId = btn.getAttribute('data-product-id');
+        const productName = btn.getAttribute('data-product-name');
+        const size = btn.getAttribute('data-size');
+        const color = btn.getAttribute('data-color');
+
+        if (!productId) {
+          showToast('Product cannot be re-ordered at this moment.', 'error');
+          return;
+        }
+
+        addToCart(productId, size, color, 1);
+        showToast(`Added ${productName} (${size}) to your bag!`, 'success');
+      });
+    });
+
+    // Attach Cancel Order listeners
     container.querySelectorAll('.cancel-order-btn').forEach(btn => {
       btn.addEventListener('click', async (e) => {
-        const num = e.target.getAttribute('data-ordernumber');
+        const num = e.currentTarget.getAttribute('data-ordernumber');
         if (!confirm(`Are you sure you want to cancel Order #${num}?`)) return;
 
         btn.disabled = true;
         btn.textContent = 'Cancelling...';
 
-        const res = await cancelOrder(num);
-        if (res.success) {
-          showToast(`Order #${num} has been cancelled.`, 'info');
-          renderOrderHistory();
-        } else {
-          showToast(res.message || 'Failed to cancel order.', 'error');
+        try {
+          const res = await cancelOrder(num);
+          if (res.success) {
+            showToast(`Order #${num} has been cancelled.`, 'info');
+            renderOrderHistory();
+          } else {
+            showToast(res.message || 'Failed to cancel order.', 'error');
+            btn.disabled = false;
+            btn.textContent = 'Cancel Order';
+          }
+        } catch (err) {
+          showToast('Error cancelling order: ' + err.message, 'error');
           btn.disabled = false;
           btn.textContent = 'Cancel Order';
         }
@@ -282,51 +395,362 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Render Saved Addresses
+  let cachedAddresses = [];
+
   async function renderAddressesList() {
-    const container = document.querySelector('.mc-address-grid');
+    const container = document.getElementById('addresses-list-container');
     if (!container) return;
 
-    const addresses = await getSavedAddresses();
+    container.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--color-text-secondary);">Loading saved addresses...</div>`;
 
-    if (addresses.length === 0) {
+    const addresses = await getSavedAddresses();
+    cachedAddresses = addresses || [];
+
+    if (addressesBadgeCount) addressesBadgeCount.textContent = cachedAddresses.length;
+
+    if (cachedAddresses.length === 0) {
       container.innerHTML = `
-        <div style="grid-column: 1 / -1; text-align: center; padding: var(--space-6); color: var(--color-text-secondary);">
-          No saved addresses found. Add a new address during checkout or from your profile.
+        <div style="grid-column: 1 / -1; text-align: center; padding: var(--space-8) var(--space-4);">
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem; color: var(--color-text-muted);">📍</div>
+          <h3 style="font-size: 1.15rem; font-weight: 600; margin-bottom: 0.35rem;">No Saved Addresses</h3>
+          <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-4);">Save delivery addresses for faster checkout during purchases.</p>
+          <button type="button" class="mc-btn mc-btn-primary mc-btn-sm" id="empty-add-address-btn">
+            + Add Your First Address
+          </button>
         </div>
       `;
+      document.getElementById('empty-add-address-btn')?.addEventListener('click', () => openAddressModal());
       return;
     }
 
-    container.innerHTML = addresses.map(addr => `
-      <div class="mc-address-card ${addr.is_default ? 'is-default' : ''}">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
-          <div class="mc-address-type">${addr.full_name} (${addr.address_type})</div>
-          ${addr.is_default ? '<span class="mc-badge mc-badge-sale">DEFAULT</span>' : ''}
+    container.innerHTML = cachedAddresses.map(addr => `
+      <div class="mc-address-card ${addr.is_default ? 'is-default' : ''}" data-addr-id="${addr.id}">
+        <div class="mc-address-header">
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span class="mc-address-type-tag">${addr.address_type === 'OFFICE' ? 'WORK' : addr.address_type}</span>
+            <strong style="font-size: 0.95rem;">${addr.full_name}</strong>
+          </div>
+          ${addr.is_default ? '<span class="mc-badge mc-badge-new" style="font-size: 0.65rem;">DEFAULT</span>' : ''}
         </div>
+        
         <div class="mc-address-text">
-          ${addr.address_line1}${addr.landmark ? ', ' + addr.landmark : ''}<br />
-          ${addr.city}, ${addr.state} - ${addr.pincode}
+          ${addr.address_line1}${addr.landmark ? `, <em>${addr.landmark}</em>` : ''}<br />
+          ${addr.city}, ${addr.state} — <strong>${addr.pincode}</strong>
         </div>
-        <div class="mc-address-phone">Phone: ${addr.phone}</div>
-        <div style="margin-top: var(--space-4); display: flex; gap: 0.5rem;">
-          <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm delete-addr-btn" data-id="${addr.id}" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: #DC2626;">Delete</button>
+        
+        <div class="mc-address-phone">
+          <span>Phone:</span> <strong>${addr.phone}</strong>
+        </div>
+
+        <div class="mc-address-actions">
+          <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm edit-addr-btn" data-id="${addr.id}">
+            Edit
+          </button>
+          ${!addr.is_default ? `
+            <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm set-default-addr-btn" data-id="${addr.id}">
+              Set Default
+            </button>
+          ` : ''}
+          <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm delete-addr-btn" data-id="${addr.id}" style="color: #DC2626; border-color: #FECACA;">
+            Delete
+          </button>
         </div>
       </div>
     `).join('');
 
-    container.querySelectorAll('.delete-addr-btn').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        const id = e.target.getAttribute('data-id');
-        if (confirm('Delete this address?')) {
-          await deleteAddress(id);
-          showToast('Address deleted.', 'info');
+    // Attach Edit Listeners
+    container.querySelectorAll('.edit-addr-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        const addr = cachedAddresses.find(a => a.id === id);
+        if (addr) openAddressModal(addr);
+      });
+    });
+
+    // Attach Set Default Listeners
+    container.querySelectorAll('.set-default-addr-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        btn.disabled = true;
+        btn.textContent = 'Updating...';
+        const res = await updateAddress(id, { is_default: true });
+        if (res.success) {
+          showToast('Default address updated.', 'success');
           renderAddressesList();
+        } else {
+          showToast(res.message || 'Failed to set default address.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Set Default';
+        }
+      });
+    });
+
+    // Attach Delete Listeners
+    container.querySelectorAll('.delete-addr-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        if (!confirm('Are you sure you want to delete this address?')) return;
+        btn.disabled = true;
+        btn.textContent = 'Deleting...';
+        const res = await deleteAddress(id);
+        if (res.success) {
+          showToast('Address deleted successfully.', 'info');
+          renderAddressesList();
+        } else {
+          showToast('Failed to delete address.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Delete';
         }
       });
     });
   }
 
-  // Change Password Form
+  // Address Modal Logic
+  const addressModal = document.getElementById('address-modal');
+  const addressForm = document.getElementById('address-form');
+  const closeAddrModalBtn = document.getElementById('close-addr-modal-btn');
+  const cancelAddrModalBtn = document.getElementById('cancel-addr-modal-btn');
+  const addAddressBtn = document.getElementById('add-address-btn');
+
+  const addrIdInput = document.getElementById('addr-id');
+  const addrFullnameInput = document.getElementById('addr-fullname');
+  const addrPhoneInput = document.getElementById('addr-phone');
+  const addrLine1Input = document.getElementById('addr-line1');
+  const addrLandmarkInput = document.getElementById('addr-landmark');
+  const addrPincodeInput = document.getElementById('addr-pincode');
+  const addrCityInput = document.getElementById('addr-city');
+  const addrStateInput = document.getElementById('addr-state');
+  const addrDefaultCheckbox = document.getElementById('addr-is-default');
+  const modalAddrTitle = document.getElementById('modal-addr-title');
+  const saveAddrBtn = document.getElementById('save-addr-modal-btn');
+
+  function openAddressModal(addr = null) {
+    if (!addressModal) return;
+
+    // Reset error messages
+    document.querySelectorAll('#address-modal .mc-field-error').forEach(el => el.textContent = '');
+
+    if (addr) {
+      modalAddrTitle.textContent = 'Edit Delivery Address';
+      saveAddrBtn.textContent = 'Update Address';
+      addrIdInput.value = addr.id;
+      addrFullnameInput.value = addr.full_name || '';
+      addrPhoneInput.value = addr.phone || '';
+      addrLine1Input.value = addr.address_line1 || '';
+      addrLandmarkInput.value = addr.landmark || '';
+      addrPincodeInput.value = addr.pincode || '';
+      addrCityInput.value = addr.city || '';
+      addrStateInput.value = addr.state || '';
+      addrDefaultCheckbox.checked = Boolean(addr.is_default);
+
+      const typeRadio = document.querySelector(`input[name="addr-type"][value="${addr.address_type}"]`);
+      if (typeRadio) typeRadio.checked = true;
+    } else {
+      modalAddrTitle.textContent = 'Add Delivery Address';
+      saveAddrBtn.textContent = 'Save Address';
+      addrIdInput.value = '';
+      addressForm.reset();
+      addrFullnameInput.value = currentUser?.name || '';
+      addrPhoneInput.value = currentUser?.phone || '';
+      const homeRadio = document.querySelector('input[name="addr-type"][value="HOME"]');
+      if (homeRadio) homeRadio.checked = true;
+    }
+
+    addressModal.style.display = 'flex';
+  }
+
+  function closeAddressModal() {
+    if (addressModal) addressModal.style.display = 'none';
+  }
+
+  addAddressBtn?.addEventListener('click', () => openAddressModal());
+  closeAddrModalBtn?.addEventListener('click', closeAddressModal);
+  cancelAddrModalBtn?.addEventListener('click', closeAddressModal);
+
+  // Close modal when clicking outside overlay
+  addressModal?.addEventListener('click', (e) => {
+    if (e.target === addressModal) closeAddressModal();
+  });
+
+  // Handle Address Form Submission
+  addressForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const fullName = addrFullnameInput.value.trim();
+    const phone = addrPhoneInput.value.trim();
+    const line1 = addrLine1Input.value.trim();
+    const landmark = addrLandmarkInput.value.trim();
+    const pincode = addrPincodeInput.value.trim();
+    const city = addrCityInput.value.trim();
+    const state = addrStateInput.value.trim();
+    const selectedTypeEl = document.querySelector('input[name="addr-type"]:checked');
+    const addressType = selectedTypeEl ? selectedTypeEl.value : 'HOME';
+    const isDefault = addrDefaultCheckbox.checked;
+
+    let hasError = false;
+
+    if (!fullName) {
+      document.getElementById('addr-fullname-error').textContent = 'Please enter recipient name.';
+      hasError = true;
+    } else {
+      document.getElementById('addr-fullname-error').textContent = '';
+    }
+
+    if (!phone || !/^[6-9]\d{9}$/.test(phone.replace(/[\s+-]/g, ''))) {
+      document.getElementById('addr-phone-error').textContent = 'Please enter a valid 10-digit mobile number.';
+      hasError = true;
+    } else {
+      document.getElementById('addr-phone-error').textContent = '';
+    }
+
+    if (!line1) {
+      document.getElementById('addr-line1-error').textContent = 'Please enter street address / flat details.';
+      hasError = true;
+    } else {
+      document.getElementById('addr-line1-error').textContent = '';
+    }
+
+    if (!pincode || !/^\d{6}$/.test(pincode)) {
+      document.getElementById('addr-pincode-error').textContent = 'Please enter a valid 6-digit PIN code.';
+      hasError = true;
+    } else {
+      document.getElementById('addr-pincode-error').textContent = '';
+    }
+
+    if (!city) {
+      document.getElementById('addr-city-error').textContent = 'Please enter city.';
+      hasError = true;
+    } else {
+      document.getElementById('addr-city-error').textContent = '';
+    }
+
+    if (!state) {
+      document.getElementById('addr-state-error').textContent = 'Please enter state.';
+      hasError = true;
+    } else {
+      document.getElementById('addr-state-error').textContent = '';
+    }
+
+    if (hasError) return;
+
+    saveAddrBtn.disabled = true;
+    saveAddrBtn.innerHTML = `<span class="mc-spinner"></span> Saving...`;
+
+    const payload = {
+      full_name: fullName,
+      phone,
+      address_line1: line1,
+      landmark,
+      city,
+      state,
+      pincode,
+      address_type: addressType,
+      is_default: isDefault,
+    };
+
+    try {
+      const editId = addrIdInput.value;
+      let res;
+      if (editId) {
+        res = await updateAddress(editId, payload);
+      } else {
+        res = await createAddress(payload);
+      }
+
+      if (res.success) {
+        showToast(editId ? 'Address updated successfully!' : 'Address added successfully!', 'success');
+        closeAddressModal();
+        renderAddressesList();
+      } else {
+        showToast(res.message || 'Failed to save address.', 'error');
+      }
+    } catch (err) {
+      showToast('Error saving address: ' + err.message, 'error');
+    } finally {
+      saveAddrBtn.disabled = false;
+      saveAddrBtn.textContent = addrIdInput.value ? 'Update Address' : 'Save Address';
+    }
+  });
+
+  // Render Wishlist Summary in Account Tab
+  function renderWishlistSummary() {
+    const container = document.getElementById('account-wishlist-container');
+    if (!container) return;
+
+    const wishlistItems = getWishlist();
+    if (wishlistBadgeCount) wishlistBadgeCount.textContent = wishlistItems.length;
+
+    if (wishlistItems.length === 0) {
+      container.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: var(--space-8) var(--space-4);">
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem; color: var(--color-text-muted);">♡</div>
+          <h3 style="font-size: 1.15rem; font-weight: 600; margin-bottom: 0.35rem;">Your Wishlist is Empty</h3>
+          <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-4);">Explore our collection and click the heart icon to save favorite items.</p>
+          <a href="/shop.html" class="mc-btn mc-btn-primary mc-btn-sm">Explore Collection</a>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = wishlistItems.map(item => {
+      const itemPrice = item.currentPrice !== undefined ? item.currentPrice : (item.price || 0);
+      const itemImage = item.images?.front || item.image || (item.primary_image || '/src/assets/products/jeans-1.jpg');
+      const itemSize = item.sizes?.[0] || '32';
+      const itemColor = item.colors?.[0] || 'Standard';
+
+      return `
+        <div class="mc-wishlist-card">
+          <div class="mc-wishlist-image-wrap">
+            <img src="${itemImage}" alt="${item.name}" loading="lazy" />
+          </div>
+          <div class="mc-wishlist-card-content">
+            <div class="mc-wishlist-card-title">${item.name}</div>
+            <div class="mc-wishlist-card-price">₹${Math.round(itemPrice).toLocaleString('en-IN')}</div>
+            <div class="mc-wishlist-actions" style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+              <a href="/product.html?id=${item.id}" class="mc-btn mc-btn-secondary mc-btn-sm" style="flex: 1; text-align: center; text-decoration: none; font-size: 0.75rem; padding: 0.35rem 0.5rem;">
+                View
+              </a>
+              <button type="button" class="mc-btn mc-btn-primary mc-btn-sm add-wishlist-to-cart-btn" 
+                data-id="${item.id}" 
+                data-name="${item.name}"
+                data-size="${itemSize}"
+                data-color="${itemColor}"
+                style="flex: 1; font-size: 0.75rem; padding: 0.35rem 0.5rem;">
+                Add to Bag
+              </button>
+              <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm remove-wishlist-item-btn" data-id="${item.id}" title="Remove from wishlist" style="color: #DC2626; border-color: #FECACA; padding: 0.35rem 0.6rem;">
+                &times;
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Attach Add to Bag Listeners
+    container.querySelectorAll('.add-wishlist-to-cart-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const name = btn.getAttribute('data-name');
+        const size = btn.getAttribute('data-size');
+        const color = btn.getAttribute('data-color');
+        addToCart(id, size, color, 1);
+        showToast(`Added ${name} to your bag!`, 'success');
+      });
+    });
+
+    // Attach Remove Listeners
+    container.querySelectorAll('.remove-wishlist-item-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        removeFromWishlist(id);
+        showToast('Removed item from your wishlist.', 'info');
+        renderWishlistSummary();
+      });
+    });
+  }
+
+  // Change Password Form Handling
   const pwdForm = document.getElementById('password-change-form');
   const pwdCurrentInput = document.getElementById('pwd-current');
   const pwdNewInput = document.getElementById('pwd-new');
@@ -338,6 +762,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const pwdNewError = document.getElementById('pwd-new-error');
   const pwdConfirmError = document.getElementById('pwd-confirm-error');
 
+  // Clear errors on input
   [pwdCurrentInput, pwdNewInput, pwdConfirmInput].forEach(inp => {
     if (inp) {
       inp.addEventListener('input', () => {
@@ -345,6 +770,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         [pwdCurrentError, pwdNewError, pwdConfirmError].forEach(e => { if (e) e.textContent = ''; });
       });
     }
+  });
+
+  // Password Visibility Eye Toggle Buttons
+  document.querySelectorAll('.pwd-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-target');
+      const input = document.getElementById(targetId);
+      if (!input) return;
+
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+
+      btn.innerHTML = isPassword
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    });
   });
 
   pwdForm?.addEventListener('submit', async (e) => {
@@ -380,7 +821,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (hasError) return;
 
     pwdSubmitBtn.disabled = true;
-    pwdSubmitBtn.innerHTML = `<span class="mc-spinner"></span> Updating...`;
+    pwdSubmitBtn.innerHTML = `<span class="mc-spinner"></span> Updating Password...`;
     if (pwdAlert) pwdAlert.style.display = 'none';
 
     try {
@@ -404,54 +845,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Render Wishlist Summary in Account Tab 4
-  function renderWishlistSummary() {
-    const container = document.getElementById('account-wishlist-container');
-    if (!container) return;
-
-    const wishlistItems = getWishlist();
-    if (wishlistItems.length === 0) {
-      container.innerHTML = `
-        <div style="text-align: center; padding: var(--space-8) var(--space-4);">
-          <div style="font-size: 2.5rem; margin-bottom: 0.5rem; color: var(--color-text-muted);">♡</div>
-          <h3 style="font-size: 1.1rem; font-weight: var(--font-weight-semibold); margin-bottom: 0.25rem;">Your Wishlist is Empty</h3>
-          <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-4);">Explore our collection and click the heart icon to save favorite items.</p>
-          <a href="/shop.html" class="mc-btn mc-btn-primary mc-btn-sm">Explore Shop</a>
-        </div>
-      `;
-      return;
-    }
-
-    container.innerHTML = `
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-4);">
-        ${wishlistItems.map(item => `
-          <div class="mc-card" style="padding: var(--space-3); text-align: center; display: flex; flex-direction: column; justify-content: space-between;">
-            <div style="aspect-ratio: 4/5; overflow: hidden; border-radius: var(--radius-xs); margin-bottom: 0.5rem; background: var(--color-bg-soft);">
-              <img src="${item.image}" alt="${item.name}" style="width: 100%; height: 100%; object-fit: cover;" />
-            </div>
-            <div>
-              <div style="font-size: 0.8125rem; font-weight: var(--font-weight-semibold); margin-bottom: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                ${item.name}
-              </div>
-              <div style="font-size: 0.875rem; font-weight: var(--font-weight-bold); color: var(--color-primary); margin-bottom: 0.5rem;">
-                ₹${item.price.toLocaleString('en-IN')}
-              </div>
-            </div>
-            <a href="/product.html?id=${item.id}" class="mc-btn mc-btn-secondary mc-btn-sm" style="width: 100%; padding: 0.35rem 0.5rem; font-size: 0.75rem;">
-              View Details
-            </a>
-          </div>
-        `).join('')}
-      </div>
-    `;
-  }
-
-  // Logout Handlers
+  // Sign Out Handlers
   const headerLogoutBtn = document.getElementById('header-logout-btn');
   const sidebarLogoutBtn = document.getElementById('sidebar-logout-btn');
 
-  const handleLogout = () => {
-    logoutUser();
+  const handleLogout = async () => {
+    await logoutUser();
     showToast('Signed out successfully.', 'info');
     setTimeout(() => {
       window.location.href = '/login.html';

@@ -211,7 +211,10 @@ export async function updateProfile(updatedFields) {
       email: data.user.email,
       phone: data.user.profile?.phone || currentSessionUser.phone,
       category: data.user.profile?.preferred_category || currentSessionUser.category,
+      is_staff: Boolean(data.user.is_staff),
+      is_superuser: Boolean(data.user.is_superuser),
     };
+    try { sessionStorage.setItem('mc_session_user', JSON.stringify(currentSessionUser)); } catch (e) {}
     notifyAuthListeners();
     return { success: true, user: currentSessionUser };
   } else {

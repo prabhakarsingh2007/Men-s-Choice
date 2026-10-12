@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>My Account — MEN'S CHOICE</title>
-  <meta name="description" content="Manage your MEN'S CHOICE customer profile, view order history, track shipments, update delivery addresses, and change password." />
+  <meta name="description" content="Manage your MEN'S CHOICE customer profile, view order history, track shipments, manage delivery addresses, and change password." />
   
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/src/assets/logo/favicon.svg" />
@@ -36,14 +36,15 @@
           <div class="mc-account-avatar" id="account-avatar">--</div>
           <div>
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-              <h1 class="mc-account-user-name" id="account-user-name">Customer</h1>
-              <span class="mc-badge mc-badge-new" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff;">MEMBERS CLUB</span>
+              <h1 class="mc-account-user-name" id="account-user-name">My Account</h1>
+              <span class="mc-badge" id="account-role-badge" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;">MEMBER</span>
             </div>
-            <p class="mc-account-user-email" id="account-user-email">customer@example.com</p>
+            <p class="mc-account-user-email" id="account-user-email"></p>
           </div>
         </div>
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-          <button type="button" class="mc-btn mc-btn-secondary" id="header-logout-btn" style="border-color: rgba(255,255,255,0.3); color: #FFFFFF;">
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+          <div id="header-admin-btn-wrap"></div>
+          <button type="button" id="header-logout-btn" style="background: rgba(255,255,255,0.1); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-xs); padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 500; cursor: pointer; transition: all 0.2s ease;">
             Sign Out
           </button>
         </div>
@@ -54,42 +55,48 @@
         <!-- Sidebar Navigation Tabs -->
         <aside class="mc-account-sidebar">
           <nav class="mc-account-tabs-nav" aria-label="Account Navigation">
-            <button type="button" class="mc-account-tab-btn is-active" data-tab="profile">
+            <button type="button" class="mc-account-tab-btn is-active" data-tab="profile" id="tab-btn-profile">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
               <span>Profile Details</span>
             </button>
-            <button type="button" class="mc-account-tab-btn" data-tab="orders">
+            <button type="button" class="mc-account-tab-btn" data-tab="orders" id="tab-btn-orders">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
                 <line x1="3" y1="6" x2="21" y2="6"></line>
                 <path d="M16 10a4 4 0 0 1-8 0"></path>
               </svg>
               <span>My Orders</span>
-              <span class="mc-badge" style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);" id="orders-badge-count">2</span>
+              <span class="mc-badge" style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);" id="orders-badge-count">0</span>
             </button>
-            <button type="button" class="mc-account-tab-btn" data-tab="addresses">
+            <button type="button" class="mc-account-tab-btn" data-tab="addresses" id="tab-btn-addresses">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                 <circle cx="12" cy="10" r="3"></circle>
               </svg>
               <span>Saved Addresses</span>
+              <span class="mc-badge" style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);" id="addresses-badge-count">0</span>
             </button>
-            <button type="button" class="mc-account-tab-btn" data-tab="wishlist">
+            <button type="button" class="mc-account-tab-btn" data-tab="wishlist" id="tab-btn-wishlist">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
               </svg>
-              <span>Wishlist Summary</span>
+              <span>Wishlist</span>
+              <span class="mc-badge" style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);" id="wishlist-badge-count">0</span>
             </button>
-            <button type="button" class="mc-account-tab-btn" data-tab="security">
+            <button type="button" class="mc-account-tab-btn" data-tab="security" id="tab-btn-security">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
               </svg>
               <span>Change Password</span>
             </button>
+
+            <!-- Staff-Only Admin Dashboard Shortcut Mount (Hidden by default, verified via backend auth) -->
+            <div id="sidebar-admin-link-wrap"></div>
+
             <button type="button" class="mc-account-tab-btn" id="sidebar-logout-btn" style="color: #EF4444;">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -101,42 +108,41 @@
           </nav>
         </aside>
 
-        <!-- Content Area -->
+        <!-- Content Area: ONLY selected section is displayed -->
         <section class="mc-account-content">
 
           <!-- TAB 1: PROFILE DETAILS -->
           <div class="mc-tab-panel is-active" id="tab-panel-profile">
             <div class="mc-card" style="padding: var(--space-6);">
-              <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: var(--font-weight-bold); margin-bottom: 0.25rem;">
+              <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.25rem;">
                 Personal Information
               </h2>
               <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-6);">
-                Update your contact details and default account information.
+                Update your contact details, mobile number, and preferred fashion category.
               </p>
-
-
 
               <form id="profile-form" class="mc-auth-form" novalidate>
                 <div class="mc-form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4);">
                   <div class="mc-form-group">
-                    <label for="prof-name" class="mc-label">Full Name</label>
-                    <input type="text" id="prof-name" class="mc-input" placeholder="Rahul Sharma" required />
+                    <label for="prof-name" class="mc-label">Full Name <span class="mc-required">*</span></label>
+                    <input type="text" id="prof-name" class="mc-input" placeholder="Vikram Mehra" required />
                   </div>
                   <div class="mc-form-group">
-                    <label for="prof-email" class="mc-label">Email Address</label>
-                    <input type="email" id="prof-email" class="mc-input" placeholder="rahul@example.com" required />
+                    <label for="prof-email" class="mc-label">Email Address <span class="mc-required">*</span></label>
+                    <input type="email" id="prof-email" class="mc-input" placeholder="vikram@example.com" required />
                   </div>
                   <div class="mc-form-group">
-                    <label for="prof-phone" class="mc-label">Mobile Number</label>
-                    <input type="tel" id="prof-phone" class="mc-input" placeholder="+91 98765 43210" required />
+                    <label for="prof-phone" class="mc-label">Mobile Number <span class="mc-required">*</span></label>
+                    <input type="tel" id="prof-phone" class="mc-input" placeholder="9876543210" required />
                   </div>
                   <div class="mc-form-group">
                     <label for="prof-category" class="mc-label">Preferred Category</label>
                     <select id="prof-category" class="mc-select" style="width: 100%; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-xs); background-color: var(--color-bg);">
-                      <option value="Jeans">Men's Jeans</option>
-                      <option value="Shirts">Casual & Formal Shirts</option>
+                      <option value="Jeans">Men's Premium Jeans</option>
+                      <option value="Shirts">Shirts & Formals</option>
                       <option value="T-Shirts">T-Shirts & Polos</option>
                       <option value="Jackets">Jackets & Outerwear</option>
+                      <option value="Accessories">Belts & Accessories</option>
                     </select>
                   </div>
                 </div>
@@ -155,77 +161,19 @@
             <div class="mc-card" style="padding: var(--space-6);">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; gap: var(--space-2);">
                 <div>
-                  <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: var(--font-weight-bold);">
+                  <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700;">
                     Order History
                   </h2>
                   <p style="color: var(--color-text-secondary); font-size: 0.875rem;">
-                    Track recent orders, view invoices, and manage returns.
+                    View placed orders, expected delivery dates, receipts, and re-order favorites.
                   </p>
                 </div>
               </div>
 
               <!-- Orders List Container -->
               <div id="orders-list-container">
-                <!-- Demo Order Card 1 -->
-                <div class="mc-order-card">
-                  <div class="mc-order-header">
-                    <div>
-                      <div class="mc-order-id">Order #MC-849201</div>
-                      <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed on Oct 04, 2026</div>
-                    </div>
-                    <div>
-                      <span class="mc-badge mc-badge-success">Delivered</span>
-                    </div>
-                  </div>
-                  <div class="mc-order-body">
-                    <div class="mc-order-thumb">
-                      <img src="/src/assets/products/jeans-1.jpg" alt="Slim Fit Dark Indigo Jeans" />
-                    </div>
-                    <div class="mc-order-details">
-                      <div class="mc-order-title">Slim Fit Dark Indigo Jeans</div>
-                      <div class="mc-order-meta">Size: 32 | Color: Dark Indigo | Qty: 1</div>
-                    </div>
-                    <div class="mc-order-price">₹2,499</div>
-                  </div>
-                  <div class="mc-order-footer">
-                    <div style="font-size: 0.875rem; color: var(--color-text-secondary);">
-                      Total: <strong style="color: var(--color-text-primary);">₹2,499</strong> (Paid via UPI)
-                    </div>
-                    <div style="display: flex; gap: 0.5rem;">
-                      <a href="/shop.html" class="mc-btn mc-btn-secondary mc-btn-sm">Buy Again</a>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Demo Order Card 2 -->
-                <div class="mc-order-card">
-                  <div class="mc-order-header">
-                    <div>
-                      <div class="mc-order-id">Order #MC-841109</div>
-                      <div style="font-size: 0.8125rem; color: var(--color-text-secondary);">Placed on Sep 28, 2026</div>
-                    </div>
-                    <div>
-                      <span class="mc-badge mc-badge-new">In Transit</span>
-                    </div>
-                  </div>
-                  <div class="mc-order-body">
-                    <div class="mc-order-thumb">
-                      <img src="/src/assets/products/shirt-1.jpg" alt="Oxford Cotton Button-Down Shirt" />
-                    </div>
-                    <div class="mc-order-details">
-                      <div class="mc-order-title">Oxford Cotton Button-Down Shirt</div>
-                      <div class="mc-order-meta">Size: L | Color: White | Qty: 2</div>
-                    </div>
-                    <div class="mc-order-price">₹3,798</div>
-                  </div>
-                  <div class="mc-order-footer">
-                    <div style="font-size: 0.875rem; color: var(--color-text-secondary);">
-                      Total: <strong style="color: var(--color-text-primary);">₹3,798</strong> (Cash on Delivery)
-                    </div>
-                    <div style="display: flex; gap: 0.5rem;">
-                      <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" onclick="alert('Tracking ID: MC-TRK-992104. Estimated Delivery: Tomorrow by 5 PM.')">Track Order</button>
-                    </div>
-                  </div>
+                <div style="text-align: center; color: var(--color-text-secondary); padding: 2rem;">
+                  Loading your orders...
                 </div>
               </div>
             </div>
@@ -236,51 +184,21 @@
             <div class="mc-card" style="padding: var(--space-6);">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-2);">
                 <div>
-                  <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: var(--font-weight-bold);">
+                  <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700;">
                     Saved Addresses
                   </h2>
                   <p style="color: var(--color-text-secondary); font-size: 0.875rem;">
-                    Manage your shipping addresses for fast 1-click checkout.
+                    Manage your delivery destinations for rapid, seamless checkout.
                   </p>
                 </div>
-                <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" id="add-address-btn">
+                <button type="button" class="mc-btn mc-btn-primary mc-btn-sm" id="add-address-btn">
                   + Add New Address
                 </button>
               </div>
 
-              <div class="mc-address-grid">
-                <!-- Address Card 1 -->
-                <div class="mc-address-card is-default">
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
-                    <div class="mc-address-type">Home (Default)</div>
-                    <span class="mc-badge mc-badge-sale">DEFAULT</span>
-                  </div>
-                  <div class="mc-address-name">Rahul Sharma</div>
-                  <div class="mc-address-text">
-                    Flat 402, Block B, Sunshine Heights<br />
-                    Outer Ring Road, Marathahalli<br />
-                    Bengaluru, Karnataka - 560037
-                  </div>
-                  <div class="mc-address-phone">Phone: +91 98765 43210</div>
-                  <div style="margin-top: var(--space-4); display: flex; gap: 0.5rem;">
-                    <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">Edit</button>
-                  </div>
-                </div>
-
-                <!-- Address Card 2 -->
-                <div class="mc-address-card">
-                  <div class="mc-address-type">Office</div>
-                  <div class="mc-address-name">Rahul Sharma</div>
-                  <div class="mc-address-text">
-                    Tower 3, Level 6, Tech Park<br />
-                    Indiranagar 100ft Road<br />
-                    Bengaluru, Karnataka - 560038
-                  </div>
-                  <div class="mc-address-phone">Phone: +91 98765 43210</div>
-                  <div style="margin-top: var(--space-4); display: flex; gap: 0.5rem;">
-                    <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">Edit</button>
-                    <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">Set Default</button>
-                  </div>
+              <div class="mc-address-grid" id="addresses-list-container">
+                <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--color-text-secondary);">
+                  Loading saved addresses...
                 </div>
               </div>
             </div>
@@ -291,11 +209,11 @@
             <div class="mc-card" style="padding: var(--space-6);">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-2);">
                 <div>
-                  <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: var(--font-weight-bold);">
-                    Saved Items & Wishlist
+                  <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700;">
+                    Saved Wishlist Items
                   </h2>
                   <p style="color: var(--color-text-secondary); font-size: 0.875rem;">
-                    Items saved for later review or price drop notifications.
+                    Favorite styles and outerwear saved for future purchase.
                   </p>
                 </div>
                 <a href="/wishlist.html" class="mc-btn mc-btn-secondary mc-btn-sm">
@@ -303,7 +221,7 @@
                 </a>
               </div>
 
-              <div id="account-wishlist-container">
+              <div id="account-wishlist-container" class="mc-wishlist-grid">
                 <!-- Loaded dynamically by account.js -->
               </div>
             </div>
@@ -312,37 +230,50 @@
           <!-- TAB 5: CHANGE PASSWORD -->
           <div class="mc-tab-panel" id="tab-panel-security">
             <div class="mc-card" style="padding: var(--space-6);">
-              <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: var(--font-weight-bold); margin-bottom: 0.25rem;">
+              <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.25rem;">
                 Change Password
               </h2>
               <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-6);">
-                Ensure your account stays secure by using a strong password.
+                Keep your MEN'S CHOICE account secure with a strong password (minimum 8 characters).
               </p>
-
-
 
               <form id="password-change-form" class="mc-auth-form" style="max-width: 480px;" novalidate>
                 <div id="pwd-change-alert" class="mc-auth-alert" style="display: none;" role="alert"></div>
 
                 <div class="mc-form-group">
                   <label for="pwd-current" class="mc-label">Current Password <span class="mc-required">*</span></label>
-                  <input type="password" id="pwd-current" class="mc-input" required />
+                  <div style="position: relative;">
+                    <input type="password" id="pwd-current" class="mc-input" required />
+                    <button type="button" class="pwd-toggle-btn" data-target="pwd-current" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
                   <span class="mc-field-error" id="pwd-current-error"></span>
                 </div>
 
                 <div class="mc-form-group">
                   <label for="pwd-new" class="mc-label">New Password <span class="mc-required">*</span></label>
-                  <input type="password" id="pwd-new" class="mc-input" placeholder="Min 8 characters" required />
+                  <div style="position: relative;">
+                    <input type="password" id="pwd-new" class="mc-input" placeholder="Min 8 characters" required />
+                    <button type="button" class="pwd-toggle-btn" data-target="pwd-new" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
                   <span class="mc-field-error" id="pwd-new-error"></span>
                 </div>
 
                 <div class="mc-form-group">
                   <label for="pwd-confirm" class="mc-label">Confirm New Password <span class="mc-required">*</span></label>
-                  <input type="password" id="pwd-confirm" class="mc-input" required />
+                  <div style="position: relative;">
+                    <input type="password" id="pwd-confirm" class="mc-input" required />
+                    <button type="button" class="pwd-toggle-btn" data-target="pwd-confirm" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
                   <span class="mc-field-error" id="pwd-confirm-error"></span>
                 </div>
 
-                <button type="submit" id="pwd-submit-btn" class="mc-btn mc-btn-primary">
+                <button type="submit" id="pwd-submit-btn" class="mc-btn mc-btn-primary" style="margin-top: var(--space-2);">
                   Update Password
                 </button>
               </form>
@@ -353,6 +284,89 @@
       </div>
     </div>
   </main>
+
+  <!-- Add / Edit Address Modal -->
+  <div class="mc-modal-overlay" id="address-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-addr-title">
+    <div class="mc-modal-dialog">
+      <div class="mc-modal-header">
+        <h3 id="modal-addr-title" style="font-family: var(--font-family-display); font-size: 1.15rem; font-weight: 700; margin: 0;">Add Delivery Address</h3>
+        <button type="button" id="close-addr-modal-btn" style="background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--color-text-secondary); line-height: 1;">&times;</button>
+      </div>
+      <form id="address-form" novalidate>
+        <div class="mc-modal-body" style="display: flex; flex-direction: column; gap: var(--space-4);">
+          <input type="hidden" id="addr-id" value="" />
+          
+          <div class="mc-form-group">
+            <label for="addr-fullname" class="mc-label">Full Name <span class="mc-required">*</span></label>
+            <input type="text" id="addr-fullname" class="mc-input" placeholder="Vikram Mehra" required />
+            <span class="mc-field-error" id="addr-fullname-error"></span>
+          </div>
+
+          <div class="mc-form-group">
+            <label for="addr-phone" class="mc-label">Mobile Number <span class="mc-required">*</span></label>
+            <input type="tel" id="addr-phone" class="mc-input" placeholder="9876543210" required />
+            <span class="mc-field-error" id="addr-phone-error"></span>
+          </div>
+
+          <div class="mc-form-group">
+            <label for="addr-line1" class="mc-label">House / Flat / Street Address <span class="mc-required">*</span></label>
+            <input type="text" id="addr-line1" class="mc-input" placeholder="Flat 402, Sunshine Heights, 100ft Road" required />
+            <span class="mc-field-error" id="addr-line1-error"></span>
+          </div>
+
+          <div class="mc-form-group">
+            <label for="addr-landmark" class="mc-label">Landmark (Optional)</label>
+            <input type="text" id="addr-landmark" class="mc-input" placeholder="Near Indiranagar Metro Station" />
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);">
+            <div class="mc-form-group">
+              <label for="addr-pincode" class="mc-label">PIN Code <span class="mc-required">*</span></label>
+              <input type="text" id="addr-pincode" class="mc-input" placeholder="560001" maxlength="6" required />
+              <span class="mc-field-error" id="addr-pincode-error"></span>
+            </div>
+            <div class="mc-form-group">
+              <label for="addr-city" class="mc-label">City <span class="mc-required">*</span></label>
+              <input type="text" id="addr-city" class="mc-input" placeholder="Bengaluru" required />
+              <span class="mc-field-error" id="addr-city-error"></span>
+            </div>
+          </div>
+
+          <div class="mc-form-group">
+            <label for="addr-state" class="mc-label">State <span class="mc-required">*</span></label>
+            <input type="text" id="addr-state" class="mc-input" placeholder="Karnataka" required />
+            <span class="mc-field-error" id="addr-state-error"></span>
+          </div>
+
+          <div class="mc-form-group">
+            <label class="mc-label">Address Type</label>
+            <div style="display: flex; gap: var(--space-3); margin-top: 0.25rem;">
+              <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; cursor: pointer;">
+                <input type="radio" name="addr-type" value="HOME" checked /> Home
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; cursor: pointer;">
+                <input type="radio" name="addr-type" value="OFFICE" /> Work / Office
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; cursor: pointer;">
+                <input type="radio" name="addr-type" value="OTHER" /> Other
+              </label>
+            </div>
+          </div>
+
+          <div class="mc-form-group" style="margin-top: 0.25rem;">
+            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; cursor: pointer;">
+              <input type="checkbox" id="addr-is-default" /> Make this my default delivery address
+            </label>
+          </div>
+        </div>
+
+        <div class="mc-modal-footer">
+          <button type="button" class="mc-btn mc-btn-secondary" id="cancel-addr-modal-btn">Cancel</button>
+          <button type="submit" class="mc-btn mc-btn-primary" id="save-addr-modal-btn">Save Address</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Global Footer Mount Point -->
   <div id="footer-root"></div>

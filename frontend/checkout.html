@@ -61,16 +61,16 @@
       </div>
 
       <!-- Main Two-Column Layout -->
-      <div id="checkout-main-grid" style="display: grid; grid-template-columns: 1fr 390px; gap: var(--space-8); align-items: start;">
+      <div id="checkout-main-grid" class="mc-checkout-main-grid">
         
         <!-- LEFT COLUMN: Contact, Delivery Address & Payment Method -->
         <div class="mc-checkout-left">
 
           <!-- SECTION 1: Customer Contact Information -->
           <div class="mc-card" style="padding: var(--space-6); margin-bottom: var(--space-6);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4);">
-              <h2 style="font-family: var(--font-family-display); font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0;">
-                <span style="background: var(--color-primary); color: #fff; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;">1</span>
+            <div class="mc-checkout-step-header">
+              <h2 class="mc-checkout-step-title">
+                <span class="mc-step-badge">1</span>
                 Customer Contact Details
               </h2>
               <div id="auth-status-badge"></div>
@@ -84,7 +84,7 @@
             </div>
 
             <!-- Customer Details Form Fields -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4);">
+            <div class="mc-checkout-fields-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4);">
               <div class="mc-form-group">
                 <label for="chk-name" class="mc-label">Full Name <span class="mc-required">*</span></label>
                 <input type="text" id="chk-name" class="mc-input" placeholder="e.g. Rahul Sharma" autocomplete="name" required />
@@ -108,9 +108,9 @@
           
           <!-- SECTION 2: Delivery Address -->
           <div class="mc-card" style="padding: var(--space-6); margin-bottom: var(--space-6);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4);">
-              <h2 style="font-family: var(--font-family-display); font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0;">
-                <span style="background: var(--color-primary); color: #fff; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;">2</span>
+            <div class="mc-checkout-step-header">
+              <h2 class="mc-checkout-step-title">
+                <span class="mc-step-badge">2</span>
                 Delivery Address
               </h2>
               <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" id="toggle-new-address-btn" style="display: none;">
@@ -143,8 +143,8 @@
                   <input type="text" id="chk-landmark" class="mc-input" placeholder="e.g. Near Indiranagar Metro Station" autocomplete="address-line2" />
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4);">
-                  <div class="mc-form-group">
+                <div class="mc-address-city-state-grid" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4);">
+                  <div class="mc-form-group mc-address-pincode-col">
                     <label for="chk-pincode" class="mc-label">PIN Code <span class="mc-required">*</span></label>
                     <input type="text" id="chk-pincode" class="mc-input" placeholder="560038" maxlength="6" autocomplete="postal-code" required />
                     <span class="mc-field-error" id="chk-pincode-error" style="color: var(--color-error); font-size: 0.8rem; display: block; margin-top: 0.25rem;"></span>
@@ -187,10 +187,12 @@
 
           <!-- SECTION 3: Payment Method -->
           <div class="mc-card" style="padding: var(--space-6);">
-            <h2 style="font-family: var(--font-family-display); font-size: 1.15rem; font-weight: 700; margin-bottom: var(--space-4); display: flex; align-items: center; gap: 0.5rem;">
-              <span style="background: var(--color-primary); color: #fff; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;">3</span>
-              Payment Method
-            </h2>
+            <div class="mc-checkout-step-header">
+              <h2 class="mc-checkout-step-title">
+                <span class="mc-step-badge">3</span>
+                Payment Method
+              </h2>
+            </div>
 
             <div style="display: flex; flex-direction: column; gap: var(--space-3);">
               <!-- Cash on Delivery -->

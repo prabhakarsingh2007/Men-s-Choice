@@ -1,22 +1,48 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
+import http from 'http';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
-export default defineConfig({
-  server: {
-    proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
-      },
-      '/media': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
+function checkPort(port) {
+  return new Promise((resolve) => {
+    const req = http.get(`http://127.0.0.1:${port}/api/categories/`, (res) => {
+      resolve(res.statusCode < 500);
+    });
+    req.on('error', () => resolve(false));
+    req.setTimeout(500, () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
+export default defineConfig(async () => {
+  let backendPort = process.env.VITE_BACKEND_PORT || process.env.BACKEND_PORT;
+  if (!backendPort) {
+    if (await checkPort(8585)) {
+      backendPort = '8585';
+    } else {
+      backendPort = '8000';
+    }
+  }
+
+  const backendTarget = `http://127.0.0.1:${backendPort}`;
+
+  return {
+    server: {
+      proxy: {
+        '/api': {
+          target: backendTarget,
+          changeOrigin: true,
+        },
+        '/media': {
+          target: backendTarget,
+          changeOrigin: true,
+        },
       },
     },
-  },
   build: {
     rollupOptions: {
       input: {
@@ -37,4 +63,5 @@ export default defineConfig({
       },
     },
   },
+};
 });

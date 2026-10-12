@@ -125,3 +125,9 @@
   --z-modal: 2000;
   --z-toast: 3000;
 }
+
+@media (max-width: 768px) {
+  :root {
+    --container-pad: 1rem;
+  }
+}

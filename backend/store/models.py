@@ -193,7 +193,8 @@ class Order(models.Model):
         ('AWAITING_PAYMENT', 'Awaiting Payment'),
         ('PENDING_PAYMENT', 'Pending Payment'),
         ('PROCESSING', 'Processing'),
-        ('SHIPPED', 'In Transit'),
+        ('SHIPPED', 'In Transit / Shipped'),
+        ('OUT_FOR_DELIVERY', 'Out for Delivery'),
         ('DELIVERED', 'Delivered'),
         ('CANCELLED', 'Cancelled'),
     )

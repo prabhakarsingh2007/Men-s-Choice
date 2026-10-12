@@ -4,7 +4,9 @@
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
+import { checkAuthStatus } from './services/auth-service.js';
 import { getOrderDetails, createRazorpayOrder, verifyRazorpayPayment } from './services/order-service.js';
+import { renderOrderTrackingTimeline } from './components/order-timeline.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -14,6 +16,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const footerRoot = document.getElementById('footer-root');
   if (footerRoot) footerRoot.replaceWith(createFooter());
+
+  // Verify backend session status quietly
+  await checkAuthStatus();
 
   const searchParams = new URLSearchParams(window.location.search);
   const orderNumber = searchParams.get('order_number');
@@ -97,6 +102,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           Delivery PIN: <strong>${order.shipping_pincode || 'Standard'}</strong>
         </div>
       </div>
+
+      <!-- Live Order Tracking Stepper -->
+      ${renderOrderTrackingTimeline(order)}
 
       ${isUnpaid ? `
         <!-- Pay Now Action Bar for Unpaid Orders -->

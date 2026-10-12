@@ -9,6 +9,7 @@ import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutU
 import { getWishlist, removeFromWishlist } from './services/wishlist-service.js';
 import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder } from './services/order-service.js';
 import { addToCart } from './services/cart-service.js';
+import { renderOrderTrackingTimeline } from './components/order-timeline.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -298,6 +299,9 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
             </div>
           ` : ''}
+
+          <!-- Order Tracking Pipeline -->
+          ${renderOrderTrackingTimeline(order)}
 
           <!-- Ordered Products List with Compact Sized Thumbnails (60x72px) -->
           <div class="mc-order-items-list">

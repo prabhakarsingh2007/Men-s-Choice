@@ -773,7 +773,7 @@ class OrderListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        orders = Order.objects.filter(user=request.user).prefetch_related('items').order_by('-created_at')
+        orders = Order.objects.filter(user=request.user).prefetch_related('items', 'status_history').order_by('-created_at')
         serializer = OrderSerializer(orders, many=True)
         return Response({'success': True, 'orders': serializer.data})
 
@@ -783,7 +783,7 @@ class OrderDetailView(APIView):
 
     def get(self, request, order_number):
         try:
-            order = Order.objects.prefetch_related('items').get(order_number=order_number)
+            order = Order.objects.prefetch_related('items', 'status_history').get(order_number=order_number)
         except Order.DoesNotExist:
             return Response({'success': False, 'message': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -823,8 +823,17 @@ class CancelOrderView(APIView):
 
         try:
             with transaction.atomic():
+                prev_status = order.status
                 order.status = 'CANCELLED'
                 order.save()
+
+                OrderStatusHistory.objects.create(
+                    order=order,
+                    changed_by=request.user,
+                    from_status=prev_status,
+                    to_status='CANCELLED',
+                    notes="Order cancelled by customer"
+                )
 
                 # Restore stock for ordered variants
                 for item in order.items.all():
@@ -1429,7 +1438,7 @@ class AdminOrderStatusUpdateView(APIView):
         new_status = request.data.get('status')
         notes = str(request.data.get('notes', '')).strip()
 
-        valid_statuses = ['AWAITING_PAYMENT', 'PENDING_PAYMENT', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
+        valid_statuses = ['AWAITING_PAYMENT', 'PENDING_PAYMENT', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']
         if not new_status or new_status not in valid_statuses:
             return Response({'success': False, 'message': f"Invalid status. Must be one of: {', '.join(valid_statuses)}"}, status=status.HTTP_400_BAD_REQUEST)
 

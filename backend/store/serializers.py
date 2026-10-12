@@ -258,8 +258,29 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = ['id', 'product_name', 'product_image', 'size', 'color', 'unit_price', 'quantity', 'subtotal']
 
 
+class OrderStatusHistorySerializer(serializers.ModelSerializer):
+    changed_by_name = serializers.SerializerMethodField()
+    created_at_formatted = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderStatusHistory
+        fields = ['id', 'order', 'changed_by', 'changed_by_name', 'from_status', 'to_status', 'notes', 'created_at', 'created_at_formatted']
+
+    def get_changed_by_name(self, obj):
+        if obj.changed_by:
+            return obj.changed_by.get_full_name() or obj.changed_by.username
+        return "System"
+
+    def get_created_at_formatted(self, obj):
+        if obj.created_at:
+            dt = obj.created_at.astimezone(IST_TZ)
+            return dt.strftime('%d %b %Y, %I:%M %p IST')
+        return ''
+
+
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
+    status_history = OrderStatusHistorySerializer(many=True, read_only=True)
     is_cancellable = serializers.BooleanField(read_only=True)
     customer_email = serializers.SerializerMethodField()
     created_at_formatted = serializers.SerializerMethodField()
@@ -274,7 +295,8 @@ class OrderSerializer(serializers.ModelSerializer):
             'shipping_city', 'shipping_state', 'shipping_address',
             'expected_delivery_date', 'expected_delivery_range',
             'delivery_estimate_text', 'delivery_time_window',
-            'customer_email', 'created_at', 'created_at_formatted', 'items', 'is_cancellable'
+            'customer_email', 'created_at', 'created_at_formatted',
+            'items', 'status_history', 'is_cancellable'
         ]
 
     def get_customer_email(self, obj):
@@ -306,19 +328,6 @@ class StockHistorySerializer(serializers.ModelSerializer):
     def get_staff_name(self, obj):
         if obj.staff_user:
             return obj.staff_user.get_full_name() or obj.staff_user.username
-        return "System"
-
-
-class OrderStatusHistorySerializer(serializers.ModelSerializer):
-    changed_by_name = serializers.SerializerMethodField()
-
-    class Meta:
-        model = OrderStatusHistory
-        fields = ['id', 'order', 'changed_by', 'changed_by_name', 'from_status', 'to_status', 'notes', 'created_at']
-
-    def get_changed_by_name(self, obj):
-        if obj.changed_by:
-            return obj.changed_by.get_full_name() or obj.changed_by.username
         return "System"
 
 

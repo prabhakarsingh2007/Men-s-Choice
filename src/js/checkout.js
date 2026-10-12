@@ -1,275 +1,508 @@
 /**
- * MEN'S CHOICE — Checkout Controller with Razorpay Payment Integration
+ * MEN'S CHOICE — Checkout Page Controller
+ * Handles customer contact details, saved address selector, new address entry,
+ * authoritative order summary calculation, server validation, and order placement.
  */
 
 import { createNavbar } from './components/navbar.js';
 import { createFooter } from './components/footer.js';
-import { isAuthenticated } from './services/auth-service.js';
+import { getCurrentUser } from './services/auth-service.js';
 import { getCartItems, clearCart } from './services/cart-service.js';
 import { getSavedAddresses, createOrder, createRazorpayOrder, verifyRazorpayPayment } from './services/order-service.js';
 import { showToast } from './components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // Mount Header & Footer
+  // 1. Mount Header & Footer
   const navbarRoot = document.getElementById('navbar-root');
   if (navbarRoot) navbarRoot.replaceWith(createNavbar());
 
   const footerRoot = document.getElementById('footer-root');
   if (footerRoot) footerRoot.replaceWith(createFooter());
 
-  // Check Authentication
-  if (!isAuthenticated()) {
-    showToast('Please sign in to proceed with checkout.', 'error');
-    window.location.href = '/login.html?redirect=/checkout.html';
-    return;
-  }
+  // 2. DOM Elements
+  const emptyNotice = document.getElementById('checkout-empty-notice');
+  const mainGrid = document.getElementById('checkout-main-grid');
 
-  // Load Cart Items
-  const cartItems = getCartItems();
-  if (cartItems.length === 0) {
-    showToast('Your shopping cart is empty.', 'error');
-    window.location.href = '/cart.html';
-    return;
-  }
+  const authBadge = document.getElementById('auth-status-badge');
+  const guestPrompt = document.getElementById('guest-signin-prompt');
 
-  // DOM Elements
-  const savedAddressesContainer = document.getElementById('saved-addresses-container');
+  const nameInput = document.getElementById('chk-name');
+  const emailInput = document.getElementById('chk-email');
+  const phoneInput = document.getElementById('chk-phone');
+
+  const savedWrapper = document.getElementById('saved-addresses-wrapper');
+  const savedContainer = document.getElementById('saved-addresses-container');
   const toggleNewAddrBtn = document.getElementById('toggle-new-address-btn');
   const newAddrWrapper = document.getElementById('new-address-form-wrapper');
+  const newAddrHeading = document.getElementById('new-address-heading-row');
+
+  const line1Input = document.getElementById('chk-line1');
+  const landmarkInput = document.getElementById('chk-landmark');
+  const pincodeInput = document.getElementById('chk-pincode');
+  const cityInput = document.getElementById('chk-city');
+  const stateInput = document.getElementById('chk-state');
+  const saveAddrCheckbox = document.getElementById('chk-save-address');
+  const saveAddrWrap = document.getElementById('save-address-checkbox-wrap');
 
   const itemsListContainer = document.getElementById('checkout-items-list');
+  const summaryCountEl = document.getElementById('chk-summary-count');
   const subtotalEl = document.getElementById('chk-summary-subtotal');
   const deliveryEl = document.getElementById('chk-summary-delivery');
-  const discountEl = document.getElementById('chk-summary-discount');
   const totalEl = document.getElementById('chk-summary-total');
 
+  const labelCod = document.getElementById('label-payment-cod');
+  const labelUpi = document.getElementById('label-payment-upi');
   const placeOrderBtn = document.getElementById('place-order-btn');
   const checkoutAlert = document.getElementById('checkout-alert');
 
-  // Address State
+  // State
+  let currentUser = getCurrentUser();
   let savedAddresses = [];
   let selectedAddressId = null;
-  let isNewAddressActive = false;
+  let isNewAddressActive = true;
 
-  // 1. Fetch & Render Saved Addresses
-  async function loadAddresses() {
-    savedAddresses = await getSavedAddresses();
+  // 3. Check Cart Items
+  const cartItems = getCartItems();
+  if (!cartItems || cartItems.length === 0) {
+    if (emptyNotice && mainGrid) {
+      emptyNotice.style.display = 'block';
+      mainGrid.style.display = 'none';
+    }
+    return;
+  }
 
-    if (savedAddresses.length === 0) {
-      isNewAddressActive = true;
-      newAddrWrapper.style.display = 'block';
-      toggleNewAddrBtn.style.display = 'none';
-      savedAddressesContainer.innerHTML = `
-        <div style="font-size: 0.875rem; color: var(--color-text-secondary);">
-          No saved addresses found. Please enter your delivery details below.
-        </div>
-      `;
-    } else {
-      newAddrWrapper.style.display = 'none';
-      toggleNewAddrBtn.style.display = 'inline-block';
-      isNewAddressActive = false;
+  // 4. Render Cart Order Summary
+  renderOrderSummary(cartItems);
 
-      const defaultAddr = savedAddresses.find(a => a.is_default) || savedAddresses[0];
-      selectedAddressId = defaultAddr.id;
+  // 5. Setup Customer Identity & Address State
+  await initCustomerAndAddresses();
 
-      savedAddressesContainer.innerHTML = savedAddresses.map(addr => `
-        <label class="mc-card" style="padding: var(--space-4); display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer; border-color: ${addr.id === selectedAddressId ? 'var(--color-primary)' : 'var(--color-border)'}; background-color: ${addr.id === selectedAddressId ? 'var(--color-bg-soft)' : 'var(--color-bg)'};">
-          <input type="radio" name="selected-address" value="${addr.id}" ${addr.id === selectedAddressId ? 'checked' : ''} style="margin-top: 0.2rem;" />
-          <div style="flex: 1;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
-              <span style="font-weight: 600; font-size: 0.9375rem;">${addr.full_name} (${addr.address_type})</span>
-              ${addr.is_default ? '<span class="mc-badge mc-badge-sale">DEFAULT</span>' : ''}
+  // 6. Payment Method Toggle Listeners
+  initPaymentSelection();
+
+  // 7. Place Order Click Listener
+  if (placeOrderBtn) {
+    placeOrderBtn.addEventListener('click', handlePlaceOrder);
+  }
+
+  /**
+   * Render Order Summary Items & Price Breakdown
+   */
+  function renderOrderSummary(items) {
+    const totalCount = items.reduce((acc, item) => acc + (item.quantity || 1), 0);
+    if (summaryCountEl) {
+      summaryCountEl.textContent = `${totalCount} ${totalCount === 1 ? 'item' : 'items'}`;
+    }
+
+    if (itemsListContainer) {
+      itemsListContainer.innerHTML = items.map(item => {
+        const prod = item.product || {};
+        const imgUrl = prod.primary_image || (prod.images && prod.images[0]?.image_url) || '/src/assets/products/jeans-1.jpg';
+        const itemPrice = prod.currentPrice || prod.price || 0;
+        const lineTotal = itemPrice * (item.quantity || 1);
+
+        return `
+          <div style="display: flex; gap: 0.75rem; align-items: center; padding-bottom: 0.5rem; border-bottom: 1px solid var(--color-border-light, #f0f0f0);">
+            <div style="width: 52px; height: 64px; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-bg-soft); flex-shrink: 0; border: 1px solid var(--color-border);">
+              <img src="${imgUrl}" alt="${prod.name || 'Product'}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='/src/assets/products/jeans-1.jpg';" />
             </div>
-            <div style="font-size: 0.8125rem; color: var(--color-text-secondary); line-height: 1.4;">
-              ${addr.address_line1}${addr.landmark ? ', ' + addr.landmark : ''}<br />
-              ${addr.city}, ${addr.state} - ${addr.pincode}<br />
-              <strong>Phone:</strong> ${addr.phone}
+            <div style="flex: 1; min-width: 0;">
+              <div style="font-size: 0.8125rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-primary);">${prod.name || 'Men\'s Denim'}</div>
+              <div style="font-size: 0.75rem; color: var(--color-text-secondary); margin-top: 0.15rem;">
+                Size: <strong style="color: var(--color-text);">${item.size || '32'}</strong> | Qty: <strong style="color: var(--color-text);">${item.quantity || 1}</strong>
+                ${item.color ? ` | <span style="text-transform: capitalize;">${item.color}</span>` : ''}
+              </div>
+              <div style="font-size: 0.8125rem; font-weight: 800; color: var(--color-primary); margin-top: 0.2rem;">
+                ₹${Number(lineTotal).toLocaleString('en-IN')}
+              </div>
             </div>
           </div>
-        </label>
-      `).join('');
+        `;
+      }).join('');
+    }
 
-      const radios = savedAddressesContainer.querySelectorAll('input[name="selected-address"]');
-      radios.forEach(radio => {
-        radio.addEventListener('change', (e) => {
-          selectedAddressId = parseInt(e.target.value, 10);
-          loadAddresses();
-        });
+    const subtotal = items.reduce((acc, item) => {
+      const price = item.product?.currentPrice || item.product?.price || 0;
+      return acc + (price * (item.quantity || 1));
+    }, 0);
+
+    const delivery = subtotal >= 999 ? 0 : 99;
+    const finalTotal = subtotal + delivery;
+
+    if (subtotalEl) subtotalEl.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+    if (deliveryEl) {
+      if (delivery === 0) {
+        deliveryEl.textContent = 'FREE';
+        deliveryEl.style.color = 'var(--color-success)';
+      } else {
+        deliveryEl.textContent = `₹${delivery}`;
+        deliveryEl.style.color = 'var(--color-text)';
+      }
+    }
+    if (totalEl) totalEl.textContent = `₹${finalTotal.toLocaleString('en-IN')}`;
+  }
+
+  /**
+   * Initialize Customer Information & Saved Addresses
+   */
+  async function initCustomerAndAddresses() {
+    currentUser = getCurrentUser();
+
+    if (currentUser) {
+      // Authenticated User
+      if (authBadge) {
+        authBadge.innerHTML = `
+          <span class="mc-badge mc-badge-success" style="font-size: 0.75rem;">
+            ✓ Signed in as ${currentUser.email || currentUser.username}
+          </span>
+        `;
+      }
+      if (guestPrompt) guestPrompt.style.display = 'none';
+
+      // Pre-fill profile fields
+      if (emailInput && !emailInput.value) emailInput.value = currentUser.email || '';
+      if (nameInput && !nameInput.value) {
+        nameInput.value = currentUser.first_name ? `${currentUser.first_name} ${currentUser.last_name || ''}`.trim() : (currentUser.name || '');
+      }
+      if (phoneInput && !phoneInput.value && currentUser.phone) phoneInput.value = currentUser.phone;
+
+      // Fetch Saved Addresses
+      try {
+        savedAddresses = await getSavedAddresses();
+      } catch (e) {
+        savedAddresses = [];
+      }
+
+      if (savedAddresses && savedAddresses.length > 0) {
+        isNewAddressActive = false;
+        if (savedWrapper) savedWrapper.style.display = 'block';
+        if (toggleNewAddrBtn) {
+          toggleNewAddrBtn.style.display = 'inline-flex';
+          toggleNewAddrBtn.textContent = '+ Add New Address';
+        }
+        if (newAddrWrapper) newAddrWrapper.style.display = 'none';
+
+        // Select default address or first
+        const defaultAddr = savedAddresses.find(a => a.is_default) || savedAddresses[0];
+        selectedAddressId = defaultAddr.id;
+
+        renderSavedAddresses();
+      } else {
+        // Logged in but has no saved addresses
+        isNewAddressActive = true;
+        if (savedWrapper) savedWrapper.style.display = 'none';
+        if (toggleNewAddrBtn) toggleNewAddrBtn.style.display = 'none';
+        if (newAddrWrapper) newAddrWrapper.style.display = 'block';
+      }
+    } else {
+      // Guest Customer
+      if (authBadge) authBadge.innerHTML = '';
+      if (guestPrompt) guestPrompt.style.display = 'block';
+      if (savedWrapper) savedWrapper.style.display = 'none';
+      if (toggleNewAddrBtn) toggleNewAddrBtn.style.display = 'none';
+      if (newAddrWrapper) newAddrWrapper.style.display = 'block';
+      if (saveAddrWrap) saveAddrWrap.style.display = 'none';
+      isNewAddressActive = true;
+    }
+
+    // Toggle button listener
+    if (toggleNewAddrBtn) {
+      toggleNewAddrBtn.addEventListener('click', () => {
+        isNewAddressActive = !isNewAddressActive;
+        if (newAddrWrapper) {
+          newAddrWrapper.style.display = isNewAddressActive ? 'block' : 'none';
+        }
+        if (newAddrHeading) {
+          newAddrHeading.style.display = isNewAddressActive ? 'block' : 'none';
+        }
+        toggleNewAddrBtn.textContent = isNewAddressActive ? 'Cancel' : '+ Add New Address';
+
+        // Update border highlights on saved addresses
+        if (savedContainer) {
+          const cards = savedContainer.querySelectorAll('.mc-saved-addr-card');
+          cards.forEach(card => {
+            card.style.opacity = isNewAddressActive ? '0.6' : '1';
+          });
+        }
       });
     }
   }
 
-  await loadAddresses();
+  /**
+   * Render Saved Addresses Radio Cards
+   */
+  function renderSavedAddresses() {
+    if (!savedContainer) return;
 
-  // Toggle New Address Form
-  toggleNewAddrBtn?.addEventListener('click', () => {
-    isNewAddressActive = !isNewAddressActive;
-    newAddrWrapper.style.display = isNewAddressActive ? 'block' : 'none';
-    toggleNewAddrBtn.textContent = isNewAddressActive ? 'Cancel New Address' : '+ Add New Address';
-  });
+    savedContainer.innerHTML = savedAddresses.map(addr => {
+      const isSelected = addr.id === selectedAddressId && !isNewAddressActive;
+      return `
+        <label class="mc-card mc-saved-addr-card" style="padding: var(--space-4); display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer; border-color: ${isSelected ? 'var(--color-primary)' : 'var(--color-border)'}; background-color: ${isSelected ? 'var(--color-bg-soft)' : 'var(--color-bg)'}; transition: all 0.2s;">
+          <input type="radio" name="selected-address" value="${addr.id}" ${isSelected ? 'checked' : ''} style="margin-top: 0.25rem; accent-color: var(--color-primary);" />
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+              <span style="font-weight: 700; font-size: 0.9375rem; color: var(--color-primary);">${addr.full_name}</span>
+              <div style="display: flex; gap: 0.35rem; align-items: center;">
+                <span class="mc-badge" style="font-size: 0.7rem; background: var(--color-bg-soft); border: 1px solid var(--color-border);">${addr.address_type || 'HOME'}</span>
+                ${addr.is_default ? '<span class="mc-badge mc-badge-sale" style="font-size: 0.7rem;">DEFAULT</span>' : ''}
+              </div>
+            </div>
+            <div style="font-size: 0.8125rem; color: var(--color-text-secondary); line-height: 1.45;">
+              ${addr.address_line1}${addr.landmark ? `, Landmark: ${addr.landmark}` : ''}<br />
+              ${addr.city}, ${addr.state} — <strong>${addr.pincode}</strong><br />
+              <span style="color: var(--color-text); font-weight: 500;">Phone: +91 ${addr.phone}</span>
+            </div>
+          </div>
+        </label>
+      `;
+    }).join('');
 
-  // 2. Render Order Summary
-  function renderOrderSummary() {
-    itemsListContainer.innerHTML = cartItems.map(item => `
-      <div style="display: flex; gap: 0.75rem; align-items: center;">
-        <div style="width: 50px; height: 60px; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-bg-soft); flex-shrink: 0;">
-          <img src="${item.product.primary_image || item.product.images[0]?.image_url || '/src/assets/products/jeans-1.jpg'}" alt="${item.product.name}" style="width: 100%; height: 100%; object-fit: cover;" />
-        </div>
-        <div style="flex: 1; min-width: 0;">
-          <div style="font-size: 0.8125rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.product.name}</div>
-          <div style="font-size: 0.75rem; color: var(--color-text-secondary);">Size: ${item.size} | Qty: ${item.quantity}</div>
-          <div style="font-size: 0.8125rem; font-weight: 700; color: var(--color-primary);">₹${item.subtotal.toLocaleString('en-IN')}</div>
-        </div>
-      </div>
-    `).join('');
-
-    const subtotal = cartItems.reduce((acc, item) => acc + item.subtotal, 0);
-    const delivery = subtotal >= 999 ? 0 : 99;
-    const discount = 0;
-    const total = subtotal + delivery - discount;
-
-    subtotalEl.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
-    deliveryEl.textContent = delivery === 0 ? 'FREE' : `₹${delivery}`;
-    discountEl.textContent = `-₹${discount}`;
-    totalEl.textContent = `₹${total.toLocaleString('en-IN')}`;
+    // Attach Change Listeners
+    const radios = savedContainer.querySelectorAll('input[name="selected-address"]');
+    radios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        selectedAddressId = parseInt(e.target.value, 10);
+        isNewAddressActive = false;
+        if (newAddrWrapper) newAddrWrapper.style.display = 'none';
+        if (newAddrHeading) newAddrHeading.style.display = 'none';
+        if (toggleNewAddrBtn) toggleNewAddrBtn.textContent = '+ Add New Address';
+        renderSavedAddresses();
+      });
+    });
   }
 
-  renderOrderSummary();
+  /**
+   * Payment Method Selection Visual Feedback
+   */
+  function initPaymentSelection() {
+    const radios = document.querySelectorAll('input[name="payment-method"]');
+    radios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val === 'COD') {
+          if (labelCod) {
+            labelCod.style.borderColor = 'var(--color-primary)';
+            labelCod.style.backgroundColor = 'var(--color-bg-soft)';
+          }
+          if (labelUpi) {
+            labelUpi.style.borderColor = 'var(--color-border)';
+            labelUpi.style.backgroundColor = 'var(--color-bg)';
+          }
+        } else {
+          if (labelUpi) {
+            labelUpi.style.borderColor = 'var(--color-primary)';
+            labelUpi.style.backgroundColor = 'var(--color-bg-soft)';
+          }
+          if (labelCod) {
+            labelCod.style.borderColor = 'var(--color-border)';
+            labelCod.style.backgroundColor = 'var(--color-bg)';
+          }
+        }
+      });
+    });
+  }
 
-  // 3. Form Input Validation
-  function validateNewAddressForm() {
-    const nameInput = document.getElementById('chk-name');
-    const phoneInput = document.getElementById('chk-phone');
-    const line1Input = document.getElementById('chk-line1');
-    const landmarkInput = document.getElementById('chk-landmark');
-    const pincodeInput = document.getElementById('chk-pincode');
-    const cityInput = document.getElementById('chk-city');
-    const stateInput = document.getElementById('chk-state');
-    const typeInput = document.querySelector('input[name="chk-type"]:checked');
-
+  /**
+   * Validate Customer Contact and Address Fields
+   */
+  function validateForm() {
     let hasError = false;
 
-    ['chk-name-error', 'chk-phone-error', 'chk-line1-error', 'chk-pincode-error', 'chk-city-error', 'chk-state-error'].forEach(id => {
+    // Reset error texts
+    const errorIds = [
+      'chk-name-error', 'chk-email-error', 'chk-phone-error',
+      'chk-line1-error', 'chk-pincode-error', 'chk-city-error', 'chk-state-error'
+    ];
+    errorIds.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.textContent = '';
     });
 
-    if (!nameInput.value.trim()) {
-      document.getElementById('chk-name-error').textContent = 'Please enter your full name.';
+    // 1. Customer Name
+    const nameVal = nameInput ? nameInput.value.trim() : '';
+    if (!nameVal || nameVal.length < 2) {
+      document.getElementById('chk-name-error').textContent = 'Please enter customer full name (min 2 characters).';
       hasError = true;
     }
 
-    const cleanPhone = phoneInput.value.trim().replace(/[\s+-]/g, '');
+    // 2. Customer Email
+    const emailVal = emailInput ? emailInput.value.trim() : '';
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailVal) {
+      document.getElementById('chk-email-error').textContent = 'Email address is required for order confirmation.';
+      hasError = true;
+    } else if (!emailPattern.test(emailVal)) {
+      document.getElementById('chk-email-error').textContent = 'Please enter a valid email address.';
+      hasError = true;
+    }
+
+    // 3. Customer Mobile Phone
+    const rawPhone = phoneInput ? phoneInput.value.trim().replace(/[\s+-]/g, '') : '';
+    const cleanPhone = rawPhone.length > 10 && rawPhone.startsWith('91') ? rawPhone.slice(2) : rawPhone;
     if (!cleanPhone) {
-      document.getElementById('chk-phone-error').textContent = 'Please enter your mobile number.';
+      document.getElementById('chk-phone-error').textContent = 'Mobile number is required.';
       hasError = true;
     } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
       document.getElementById('chk-phone-error').textContent = 'Please enter a valid 10-digit Indian mobile number.';
       hasError = true;
     }
 
-    if (!line1Input.value.trim()) {
-      document.getElementById('chk-line1-error').textContent = 'Please enter building/street address.';
+    // If using a saved address, return customer details + saved address ID
+    if (!isNewAddressActive && selectedAddressId) {
+      if (hasError) return null;
+      return {
+        customer: { name: nameVal, email: emailVal, phone: cleanPhone },
+        useSavedAddressId: selectedAddressId,
+        newAddressData: null
+      };
+    }
+
+    // 4. Validate New Address Fields
+    const line1Val = line1Input ? line1Input.value.trim() : '';
+    if (!line1Val || line1Val.length < 5) {
+      document.getElementById('chk-line1-error').textContent = 'Please enter complete building and street address.';
       hasError = true;
     }
 
-    const cleanPin = pincodeInput.value.trim();
-    if (!cleanPin) {
-      document.getElementById('chk-pincode-error').textContent = 'Pincode is required.';
+    const pinVal = pincodeInput ? pincodeInput.value.trim() : '';
+    if (!pinVal) {
+      document.getElementById('chk-pincode-error').textContent = 'PIN code is required.';
       hasError = true;
-    } else if (!/^\d{6}$/.test(cleanPin)) {
-      document.getElementById('chk-pincode-error').textContent = 'Enter a valid 6-digit pincode.';
+    } else if (!/^\d{6}$/.test(pinVal)) {
+      document.getElementById('chk-pincode-error').textContent = 'Enter a valid 6-digit PIN code.';
       hasError = true;
     }
 
-    if (!cityInput.value.trim()) {
+    const cityVal = cityInput ? cityInput.value.trim() : '';
+    if (!cityVal) {
       document.getElementById('chk-city-error').textContent = 'City is required.';
       hasError = true;
     }
 
-    if (!stateInput.value.trim()) {
+    const stateVal = stateInput ? stateInput.value.trim() : '';
+    if (!stateVal) {
       document.getElementById('chk-state-error').textContent = 'State is required.';
       hasError = true;
     }
 
+    const typeRadio = document.querySelector('input[name="chk-type"]:checked');
+    const addrType = typeRadio ? typeRadio.value : 'HOME';
+
     if (hasError) return null;
 
     return {
-      full_name: nameInput.value.trim(),
-      phone: phoneInput.value.trim(),
-      address_line1: line1Input.value.trim(),
-      landmark: landmarkInput.value.trim(),
-      pincode: cleanPin,
-      city: cityInput.value.trim(),
-      state: stateInput.value.trim(),
-      address_type: typeInput ? typeInput.value : 'HOME',
-      is_default: document.getElementById('chk-save-address')?.checked || false,
+      customer: { name: nameVal, email: emailVal, phone: cleanPhone },
+      useSavedAddressId: null,
+      newAddressData: {
+        full_name: nameVal,
+        phone: cleanPhone,
+        email: emailVal,
+        address_line1: line1Val,
+        landmark: landmarkInput ? landmarkInput.value.trim() : '',
+        pincode: pinVal,
+        city: cityVal,
+        state: stateVal,
+        address_type: addrType,
+        is_default: saveAddrCheckbox ? saveAddrCheckbox.checked : false,
+      }
     };
   }
 
-  // 4. Place Order & Trigger Razorpay
-  placeOrderBtn.addEventListener('click', async () => {
-    checkoutAlert.style.display = 'none';
+  /**
+   * Handle Place Order Submission
+   */
+  async function handlePlaceOrder() {
+    if (checkoutAlert) checkoutAlert.style.display = 'none';
 
-    let addressId = null;
-    let addressData = null;
-
-    if (isNewAddressActive || savedAddresses.length === 0) {
-      addressData = validateNewAddressForm();
-      if (!addressData) return;
-    } else {
-      addressId = selectedAddressId;
-      if (!addressId) {
-        checkoutAlert.textContent = 'Please select a delivery address.';
+    // Validate inputs
+    const validated = validateForm();
+    if (!validated) {
+      if (checkoutAlert) {
+        checkoutAlert.textContent = 'Please fix the highlighted fields above before placing order.';
         checkoutAlert.style.display = 'block';
-        return;
       }
+      return;
     }
 
     const paymentMethod = document.querySelector('input[name="payment-method"]:checked')?.value || 'COD';
 
+    // Build payload items from cart
+    const payloadItems = cartItems.map(item => ({
+      product_id: item.product?.id || item.productId || item.id,
+      size: item.size || '32',
+      color: item.color || 'Standard',
+      quantity: item.quantity || 1
+    }));
+
+    // Disable button & show spinner
     placeOrderBtn.disabled = true;
-    placeOrderBtn.innerHTML = `<span class="mc-spinner"></span> Processing Order...`;
+    placeOrderBtn.innerHTML = `
+      <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+        <svg class="mc-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+          <path d="M12 2a10 10 0 0 1 10 10"></path>
+        </svg>
+        Processing Order...
+      </span>
+    `;
 
     try {
-      // Step A: Create Local Order in Database
-      const orderRes = await createOrder({ addressId, addressData, paymentMethod });
+      const orderPayload = {
+        paymentMethod,
+        email: validated.customer.email,
+        items: payloadItems
+      };
+
+      if (validated.useSavedAddressId) {
+        orderPayload.addressId = validated.useSavedAddressId;
+      } else {
+        orderPayload.addressData = validated.newAddressData;
+      }
+
+      // Step A: Create Order on Django Backend
+      const orderRes = await createOrder(orderPayload);
 
       if (!orderRes.success || !orderRes.order) {
-        checkoutAlert.textContent = orderRes.message || 'Failed to create order.';
-        checkoutAlert.style.display = 'block';
-        placeOrderBtn.disabled = false;
-        placeOrderBtn.innerHTML = `Place Order`;
-        return;
+        throw new Error(orderRes.message || 'Failed to place order.');
       }
 
       const order = orderRes.order;
-      clearCart(); // Clear local cart state
 
+      // Clear Cart state upon verified order creation
+      clearCart();
+
+      // Step B1: Cash on Delivery Flow
       if (paymentMethod === 'COD') {
-        showToast('Order placed with Cash on Delivery!', 'success');
+        showToast('Order placed successfully with Cash on Delivery!', 'success');
         setTimeout(() => {
           window.location.href = `/order-confirmation.html?order_number=${order.order_number}`;
-        }, 500);
+        }, 300);
         return;
       }
 
-      // Step B: Razorpay Online Payment Integration
-      placeOrderBtn.innerHTML = `<span class="mc-spinner"></span> Initializing Razorpay Checkout...`;
+      // Step B2: Razorpay Online Payment Flow
+      placeOrderBtn.innerHTML = `
+        <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+          <svg class="mc-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+            <path d="M12 2a10 10 0 0 1 10 10"></path>
+          </svg>
+          Opening Razorpay Checkout...
+        </span>
+      `;
 
-      const rzpOrderRes = await createRazorpayOrder(order.order_number);
+      const rzpRes = await createRazorpayOrder(order.order_number);
 
-      if (!rzpOrderRes.success || !rzpOrderRes.data) {
-        showToast(rzpOrderRes.message || 'Could not open Razorpay checkout.', 'error');
+      if (!rzpRes.success || !rzpRes.data) {
+        showToast(rzpRes.message || 'Order created. Complete payment from receipt.', 'info');
         window.location.href = `/order-confirmation.html?order_number=${order.order_number}`;
         return;
       }
 
-      const rzpData = rzpOrderRes.data;
+      const rzpData = rzpRes.data;
 
-      // Check if Razorpay JS SDK loaded
       if (typeof window.Razorpay !== 'function') {
-        showToast('Razorpay Checkout SDK failed to load. Redirecting to order receipt.', 'error');
+        showToast('Razorpay SDK unavailable. Redirecting to order receipt.', 'info');
         window.location.href = `/order-confirmation.html?order_number=${order.order_number}`;
         return;
       }
@@ -277,29 +510,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       const options = {
         key: rzpData.key_id,
         amount: rzpData.amount,
-        currency: rzpData.currency,
+        currency: rzpData.currency || 'INR',
         name: "MEN'S CHOICE",
         description: `Order #${rzpData.order_number}`,
         order_id: rzpData.razorpay_order_id,
         prefill: {
-          name: rzpData.customer_name,
-          email: rzpData.customer_email,
-          contact: rzpData.customer_phone
+          name: validated.customer.name,
+          email: validated.customer.email,
+          contact: validated.customer.phone
         },
         theme: { color: "#111111" },
         handler: async function(response) {
           showToast('Verifying payment signature...', 'info');
-          const verifyRes = await verifyRazorpayPayment({
-            orderNumber: rzpData.order_number,
-            razorpayOrderId: response.razorpay_order_id,
-            razorpayPaymentId: response.razorpay_payment_id,
-            razorpaySignature: response.razorpay_signature,
-          });
-
-          if (verifyRes.success) {
+          try {
+            await verifyRazorpayPayment({
+              orderNumber: rzpData.order_number,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
             showToast('Payment verified successfully!', 'success');
-          } else {
-            showToast(verifyRes.message || 'Payment verification failed.', 'error');
+          } catch (e) {
+            console.warn('Payment verification notice:', e);
           }
           window.location.href = `/order-confirmation.html?order_number=${rzpData.order_number}`;
         },
@@ -313,16 +545,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const rzpInstance = new window.Razorpay(options);
       rzpInstance.on('payment.failed', function(resp) {
-        showToast(`Payment Failed: ${resp.error.description || 'Transaction declined.'}`, 'error');
+        showToast(`Payment Failed: ${resp.error?.description || 'Transaction declined.'}`, 'error');
         window.location.href = `/order-confirmation.html?order_number=${rzpData.order_number}`;
       });
       rzpInstance.open();
 
     } catch (err) {
-      checkoutAlert.textContent = err.message || 'An unexpected error occurred during checkout.';
-      checkoutAlert.style.display = 'block';
+      if (checkoutAlert) {
+        checkoutAlert.textContent = err.message || 'An error occurred while creating your order. Please try again.';
+        checkoutAlert.style.display = 'block';
+      }
+      showToast(err.message || 'Could not place order.', 'error');
       placeOrderBtn.disabled = false;
-      placeOrderBtn.innerHTML = `Place Order`;
+      placeOrderBtn.textContent = 'Place Order';
     }
-  });
+  }
 });

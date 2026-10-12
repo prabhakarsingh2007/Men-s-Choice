@@ -245,6 +245,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     is_cancellable = serializers.BooleanField(read_only=True)
+    customer_email = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -254,8 +255,11 @@ class OrderSerializer(serializers.ModelSerializer):
             'razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature',
             'shipping_name', 'shipping_phone', 'shipping_pincode',
             'shipping_city', 'shipping_state', 'shipping_address',
-            'created_at', 'items', 'is_cancellable'
+            'customer_email', 'created_at', 'items', 'is_cancellable'
         ]
+
+    def get_customer_email(self, obj):
+        return obj.user.email if obj.user else ''
 
 
 class StockHistorySerializer(serializers.ModelSerializer):

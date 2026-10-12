@@ -3,7 +3,7 @@
  * Interacts with Django REST Framework order & Razorpay payment endpoints.
  */
 
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_BASE = '/api';
 
 /**
  * Fetch customer's saved addresses
@@ -79,12 +79,14 @@ export async function deleteAddress(addressId) {
 /**
  * Place Order via Django API: POST /api/orders/create/
  */
-export async function createOrder({ addressId = null, addressData = null, paymentMethod = 'COD' }) {
+export async function createOrder({ addressId = null, addressData = null, paymentMethod = 'COD', email = null, items = [] }) {
   const payload = {
     payment_method: paymentMethod,
   };
   if (addressId) payload.address_id = addressId;
   if (addressData) payload.address = addressData;
+  if (email) payload.email = email;
+  if (items && items.length) payload.items = items;
 
   const res = await fetch(`${API_BASE}/orders/create/`, {
     method: 'POST',

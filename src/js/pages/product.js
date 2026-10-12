@@ -2,16 +2,16 @@
  * MEN'S CHOICE — Product Details Page Controller
  */
 
-import { getIcon, initIcons } from './icons.js';
-import { createAnnouncementBar } from './components/announcement-bar.js';
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { createProductCard } from './components/product-card.js';
-import { getProductById, getRelatedProducts } from './services/product-service.js';
-import { addToCart } from './services/cart-service.js';
-import { toggleWishlist, isWishlisted } from './services/wishlist-service.js';
-import { fetchWithAuth } from './services/api.js';
-import { showToast } from './components/toast.js';
+import { getIcon, initIcons } from '../utils/icons.js';
+import { createAnnouncementBar } from '../components/announcement-bar.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { createProductCard } from '../components/product-card.js';
+import { getProductById, getRelatedProducts } from '../services/product-service.js';
+import { addToCart } from '../services/cart-service.js';
+import { toggleWishlist, isWishlisted } from '../services/wishlist-service.js';
+import { fetchWithAuth } from '../services/api.js';
+import { showToast } from '../components/toast.js';
 
 
 document.addEventListener('DOMContentLoaded', () => {

@@ -2,13 +2,13 @@
  * MEN'S CHOICE — Order Confirmation & Payment Retry Controller
  */
 
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { checkAuthStatus } from './services/auth-service.js';
-import { getOrderDetails, createRazorpayOrder, verifyRazorpayPayment } from './services/order-service.js';
-import { renderOrderTrackingTimeline } from './components/order-timeline.js';
-import { openCancelOrderModal } from './components/cancel-order-modal.js';
-import { showToast } from './components/toast.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { checkAuthStatus } from '../services/auth-service.js';
+import { getOrderDetails, createRazorpayOrder, verifyRazorpayPayment } from '../services/order-service.js';
+import { renderOrderTrackingTimeline } from '../components/order-timeline.js';
+import { openCancelOrderModal } from '../components/cancel-order-modal.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Mount Header & Footer

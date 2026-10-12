@@ -2,19 +2,19 @@
  * MEN'S CHOICE — Wishlist Page Controller
  */
 
-import { getIcon, initIcons } from './icons.js';
-import { createAnnouncementBar } from './components/announcement-bar.js';
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { createProductCard } from './components/product-card.js';
+import { getIcon, initIcons } from '../utils/icons.js';
+import { createAnnouncementBar } from '../components/announcement-bar.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { createProductCard } from '../components/product-card.js';
 import { 
   getWishlistItems, 
   removeFromWishlist, 
   onWishlistChange 
-} from './services/wishlist-service.js';
-import { addToCart } from './services/cart-service.js';
-import { openQuickViewModal } from './components/quickview-modal.js';
-import { showToast } from './components/toast.js';
+} from '../services/wishlist-service.js';
+import { addToCart } from '../services/cart-service.js';
+import { openQuickViewModal } from '../components/quickview-modal.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Top Announcement Bar, Navbar & Footer

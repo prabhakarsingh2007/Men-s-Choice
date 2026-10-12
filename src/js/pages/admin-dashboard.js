@@ -3,7 +3,7 @@
  * Clean Light Modern Edition (Adhering to high-end fashion e-commerce UX)
  */
 
-import { fetchWithAuth } from './services/api.js';
+import { fetchWithAuth } from '../services/api.js';
 
 let currentUser = null;
 let currentTab = 'overview';

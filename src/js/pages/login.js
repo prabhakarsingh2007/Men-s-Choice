@@ -2,10 +2,10 @@
  * MEN'S CHOICE — Login Page Controller
  */
 
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { loginUser, isAuthenticated, checkAuthStatus } from './services/auth-service.js';
-import { showToast } from './components/toast.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { loginUser, isAuthenticated, checkAuthStatus } from '../services/auth-service.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Mount Header and Footer

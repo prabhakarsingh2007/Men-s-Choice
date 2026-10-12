@@ -5,14 +5,14 @@
  * combined category/fit/size/color/availability/price filters, and pagination.
  */
 
-import { getIcon, initIcons } from './icons.js';
-import { createAnnouncementBar } from './components/announcement-bar.js';
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { createProductCard } from './components/product-card.js';
-import { fetchProducts, debounce } from './services/product-service.js';
-import { openQuickViewModal } from './components/quickview-modal.js';
-import { showToast } from './components/toast.js';
+import { getIcon, initIcons } from '../utils/icons.js';
+import { createAnnouncementBar } from '../components/announcement-bar.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { createProductCard } from '../components/product-card.js';
+import { fetchProducts, debounce } from '../services/product-service.js';
+import { openQuickViewModal } from '../components/quickview-modal.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Announcement Bar, Navbar & Footer

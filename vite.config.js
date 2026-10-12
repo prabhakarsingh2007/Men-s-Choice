@@ -2,21 +2,6 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 export default defineConfig({
-  plugins: [
-    {
-      name: 'root-storefront-route',
-      configureServer(server) {
-        server.middlewares.use((req, res, next) => {
-          const pathname = req.url ? req.url.split('?')[0] : '';
-          if (pathname === '/' || pathname === '/index.html') {
-            const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-            req.url = '/home.html' + query;
-          }
-          next();
-        });
-      },
-    },
-  ],
   server: {
     proxy: {
       '/api': {

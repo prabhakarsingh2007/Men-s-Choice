@@ -1,0 +1,17 @@
+# MEN'S CHOICE — Python & Django Backend Requirements
+Django==6.1.2
+djangorestframework==3.18.3
+django-cors-headers==4.9.0
+razorpay==2.0.1
+pillow==12.3.0
+python-dotenv==1.2.4
+requests==2.34.2
+asgiref==3.12.1
+sqlparse==0.6.0
+tzdata==2026.5
+certifi==2026.7.22
+charset-normalizer==3.5.2
+idna==3.20
+urllib3==2.8.0
+numpy==2.5.3
+opencv-python-headless==5.0.0.93

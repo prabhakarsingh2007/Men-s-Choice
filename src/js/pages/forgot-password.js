@@ -2,9 +2,9 @@
  * MEN'S CHOICE — Forgot Password Page Controller
  */
 
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { requestPasswordReset } from './services/auth-service.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { requestPasswordReset } from '../services/auth-service.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // Mount Header and Footer

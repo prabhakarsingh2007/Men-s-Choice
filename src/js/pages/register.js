@@ -2,10 +2,10 @@
  * MEN'S CHOICE — Register Page Controller
  */
 
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { registerUser, isAuthenticated } from './services/auth-service.js';
-import { showToast } from './components/toast.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { registerUser, isAuthenticated } from '../services/auth-service.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // Mount Header and Footer

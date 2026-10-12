@@ -2,10 +2,10 @@
  * MEN'S CHOICE — Shopping Cart Page Controller
  */
 
-import { getIcon, initIcons } from './icons.js';
-import { createAnnouncementBar } from './components/announcement-bar.js';
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
+import { getIcon, initIcons } from '../utils/icons.js';
+import { createAnnouncementBar } from '../components/announcement-bar.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
 import { 
   getCartItems, 
   getCartTotals, 
@@ -13,8 +13,8 @@ import {
   removeFromCart, 
   clearCart, 
   onCartChange 
-} from './services/cart-service.js';
-import { showToast } from './components/toast.js';
+} from '../services/cart-service.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Top Announcement Bar, Navbar & Footer

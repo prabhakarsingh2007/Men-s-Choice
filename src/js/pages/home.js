@@ -4,18 +4,18 @@
  * best sellers, lookbook, promotional coupon, customer reviews, and newsletter.
  */
 
-import { getIcon, initIcons } from './icons.js';
-import { createAnnouncementBar } from './components/announcement-bar.js';
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { createProductCard } from './components/product-card.js';
-import { createCategoryCard } from './components/category-card.js';
-import { SAMPLE_PRODUCTS } from './data/products.js';
-import { CATEGORIES } from './data/categories.js';
-import { openQuickViewModal } from './components/quickview-modal.js';
-import { showToast } from './components/toast.js';
-import { fetchWithAuth } from './services/api.js';
-import { fetchProducts } from './services/product-service.js';
+import { getIcon, initIcons } from '../utils/icons.js';
+import { createAnnouncementBar } from '../components/announcement-bar.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { createProductCard } from '../components/product-card.js';
+import { createCategoryCard } from '../components/category-card.js';
+import { SAMPLE_PRODUCTS } from '../data/products.js';
+import { CATEGORIES } from '../data/categories.js';
+import { openQuickViewModal } from '../components/quickview-modal.js';
+import { showToast } from '../components/toast.js';
+import { fetchWithAuth } from '../services/api.js';
+import { fetchProducts } from '../services/product-service.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Announcement Bar, Navbar & Footer

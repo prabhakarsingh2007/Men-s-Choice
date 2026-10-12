@@ -3,14 +3,14 @@
  * Mounts components, handles interactions, and displays design specifications
  */
 
-import { ICONS, getIcon, initIcons } from './icons.js';
-import { SAMPLE_PRODUCTS } from './data/products.js';
-import { CATEGORIES } from './data/categories.js';
-import { createAnnouncementBar } from './components/announcement-bar.js';
-import { createNavbar } from './components/navbar.js';
-import { createProductCard } from './components/product-card.js';
-import { createCategoryCard } from './components/category-card.js';
-import { createFooter } from './components/footer.js';
+import { ICONS, getIcon, initIcons } from '../utils/icons.js';
+import { SAMPLE_PRODUCTS } from '../data/products.js';
+import { CATEGORIES } from '../data/categories.js';
+import { createAnnouncementBar } from '../components/announcement-bar.js';
+import { createNavbar } from '../components/navbar.js';
+import { createProductCard } from '../components/product-card.js';
+import { createCategoryCard } from '../components/category-card.js';
+import { createFooter } from '../components/footer.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Top Announcement Bar

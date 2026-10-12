@@ -3,15 +3,15 @@
  * Handles user profile, order history, saved addresses, wishlist, and security.
  */
 
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutUser, checkAuthStatus } from './services/auth-service.js';
-import { getWishlist, removeFromWishlist } from './services/wishlist-service.js';
-import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder } from './services/order-service.js';
-import { addToCart } from './services/cart-service.js';
-import { renderOrderTrackingTimeline } from './components/order-timeline.js';
-import { openCancelOrderModal } from './components/cancel-order-modal.js';
-import { showToast } from './components/toast.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutUser, checkAuthStatus } from '../services/auth-service.js';
+import { getWishlist, removeFromWishlist } from '../services/wishlist-service.js';
+import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder } from '../services/order-service.js';
+import { addToCart } from '../services/cart-service.js';
+import { renderOrderTrackingTimeline } from '../components/order-timeline.js';
+import { openCancelOrderModal } from '../components/cancel-order-modal.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Mount Global Navbar and Footer

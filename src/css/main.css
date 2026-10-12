@@ -2,23 +2,28 @@
  * MEN'S CHOICE — Master Design System Stylesheet
  */
 
-@import './tokens.css';
-@import './typography.css';
-@import './animations.css';
-@import './buttons.css';
-@import './inputs.css';
-@import './badges.css';
-@import './product-card.css';
-@import './category-card.css';
-@import './navbar.css';
-@import './footer.css';
-@import './shop.css';
-@import './product-details.css';
-@import './cart.css';
-@import './wishlist.css';
-@import './auth.css';
-@import './admin.css';
-@import './home.css';
+/* 1. Base Design Tokens & Elements */
+@import './base/tokens.css';
+@import './base/typography.css';
+@import './base/animations.css';
+@import './base/buttons.css';
+@import './base/inputs.css';
+@import './base/badges.css';
+
+/* 2. Reusable UI Components */
+@import './components/navbar.css';
+@import './components/footer.css';
+@import './components/product-card.css';
+@import './components/category-card.css';
+
+/* 3. Page-Specific Stylesheets */
+@import './pages/home.css';
+@import './pages/shop.css';
+@import './pages/product-details.css';
+@import './pages/cart.css';
+@import './pages/wishlist.css';
+@import './pages/auth.css';
+@import './pages/admin.css';
 
 
 /* Universal Reset */

@@ -4,12 +4,12 @@
  * authoritative order summary calculation, server validation, and order placement.
  */
 
-import { createNavbar } from './components/navbar.js';
-import { createFooter } from './components/footer.js';
-import { getCurrentUser, checkAuthStatus } from './services/auth-service.js';
-import { getCartItems, clearCart } from './services/cart-service.js';
-import { getSavedAddresses, createOrder, createRazorpayOrder, verifyRazorpayPayment } from './services/order-service.js';
-import { showToast } from './components/toast.js';
+import { createNavbar } from '../components/navbar.js';
+import { createFooter } from '../components/footer.js';
+import { getCurrentUser, checkAuthStatus } from '../services/auth-service.js';
+import { getCartItems, clearCart } from '../services/cart-service.js';
+import { getSavedAddresses, createOrder, createRazorpayOrder, verifyRazorpayPayment } from '../services/order-service.js';
+import { showToast } from '../components/toast.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // 1. Mount Header & Footer

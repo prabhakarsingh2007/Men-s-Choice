@@ -11,7 +11,89 @@
 
 **MEN'S CHOICE** is an editorial, high-end men's fashion e-commerce platform built with modern architectural precision, clean typography, neutral luxury aesthetics, and reusable component foundations.
 
-Phase 1 establishes the foundational brand identity, design tokens, responsive layout framework, SVG asset system, and core UI component architecture.
+---
+
+## Architecture & Project Structure
+
+The codebase is organized into a clean, decoupled frontend and backend architecture:
+
+```text
+Men's Choice/
+├── frontend/                        # Vite Multi-Page Application (MPA)
+│   ├── src/
+│   │   ├── assets/                 # Brand logos, photography, video campaigns
+│   │   ├── css/                    # Modular CSS (base/, components/, pages/)
+│   │   └── js/                     # Modular JS (pages/, components/, services/, data/, utils/)
+│   ├── public/                     # Public static assets & media fallbacks
+│   ├── index.html                  # Direct storefront homepage
+│   ├── *.html                      # Clean HTML route entry points (shop, cart, checkout, etc.)
+│   ├── package.json                # Frontend dependencies & scripts
+│   └── vite.config.js              # Vite multi-page config & backend dev proxy
+│
+├── backend/                         # Django & Django REST Framework (DRF)
+│   ├── config/                     # Django project settings & URL configuration
+│   ├── store/                      # Core e-commerce app (models, views, serializers, delivery)
+│   ├── migrations/                 # Applied database migrations
+│   ├── media/                      # Uploaded product and category media
+│   ├── db.sqlite3                  # SQLite relational database
+│   ├── requirements.txt            # Python dependencies manifest
+│   └── manage.py                   # Django CLI management utility
+│
+├── .gitignore                       # Multi-tier ignore rules (safeguarding .env, db, media)
+└── README.md                        # Documentation & setup guide
+```
+
+---
+
+## Getting Started & Setup
+
+### 1. Backend Setup (Django + DRF)
+
+1. Open a terminal and navigate to the `backend/` directory:
+   ```bash
+   cd backend
+   ```
+2. Activate the existing Python virtual environment:
+   ```bash
+   # Windows PowerShell / CMD:
+   venv\Scripts\activate
+
+   # macOS / Linux:
+   source venv/bin/activate
+   ```
+3. Install dependencies (if not already installed):
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. Verify Django system checks:
+   ```bash
+   python manage.py check
+   ```
+5. Start the development server (runs on `http://127.0.0.1:8000`):
+   ```bash
+   python manage.py runserver
+   ```
+
+### 2. Frontend Setup (Vite Multi-Page Application)
+
+1. Open a second terminal and navigate to the `frontend/` directory:
+   ```bash
+   cd frontend
+   ```
+2. Install npm dependencies (if setting up fresh):
+   ```bash
+   npm install
+   ```
+3. Start the Vite development server (runs on `http://localhost:5173`):
+   ```bash
+   npm run dev
+   ```
+4. Build for production:
+   ```bash
+   npm run build
+   ```
+
+*During development, Vite automatically proxies `/api` and `/media` requests to `http://127.0.0.1:8000`, preserving authentication session cookies, CSRF tokens, and live database responses seamlessly.*
 
 ---
 

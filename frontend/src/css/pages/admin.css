@@ -1172,3 +1172,156 @@
   line-height: 1.4;
   display: none;
 }
+
+/* ==========================================================================
+   Admin Shipping Console Styles (Phase 2D)
+   ========================================================================== */
+.admin-shipping-console {
+  background: var(--admin-bg-surface);
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--admin-radius-lg);
+  padding: 1rem 1.25rem;
+  margin-top: 0.75rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.admin-shipping-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--admin-border-subtle);
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.85rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-shipping-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--admin-radius-sm);
+  background: #111111;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.admin-shipping-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.admin-shipping-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.admin-shipping-label {
+  font-size: 0.725rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.admin-shipping-val {
+  font-size: 0.85rem;
+  color: var(--admin-text-primary);
+}
+
+.admin-awb-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.admin-awb-code {
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #0f172a;
+  background: #f1f5f9;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+}
+
+.admin-btn-icon-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.admin-btn-icon-copy:hover {
+  background: #f8fafc;
+  border-color: #0f172a;
+  color: #0f172a;
+}
+
+.admin-shipping-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--admin-border-subtle);
+  margin-bottom: 0.65rem;
+}
+
+.admin-shipping-notice {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--admin-radius-sm);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.8rem;
+  color: #334155;
+  margin-top: 0.5rem;
+  line-height: 1.45;
+}
+
+.admin-shipping-ineligible {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--admin-radius-sm);
+  padding: 0.75rem 1rem;
+}
+
+.admin-shipping-eligible {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--admin-radius-sm);
+  padding: 0.85rem 1rem;
+}
+
+.admin-shipping-confirm-box {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--admin-radius-sm);
+  padding: 0.75rem 0.85rem;
+  margin-top: 0.5rem;
+}
+
+.admin-shipping-error-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.775rem;
+  margin-top: 0.5rem;
+}

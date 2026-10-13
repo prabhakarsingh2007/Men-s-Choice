@@ -124,3 +124,12 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.AllowAny',
     ],
 }
+
+# Shiprocket Integration Settings
+# Defaults to False for complete mock safety and zero live network requests
+SHIPROCKET_ENABLED = os.getenv('SHIPROCKET_ENABLED', 'False').lower() in ('true', '1', 't')
+SHIPROCKET_EMAIL = os.getenv('SHIPROCKET_EMAIL', '')
+SHIPROCKET_PASSWORD = os.getenv('SHIPROCKET_PASSWORD', '')
+SHIPROCKET_PICKUP_LOCATION = os.getenv('SHIPROCKET_PICKUP_LOCATION', 'Primary')
+SHIPROCKET_WEBHOOK_TOKEN = os.getenv('SHIPROCKET_WEBHOOK_TOKEN', '')
+

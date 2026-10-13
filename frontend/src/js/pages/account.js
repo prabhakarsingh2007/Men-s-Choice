@@ -177,21 +177,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (ordersBadgeCount && ordersRes.orders) {
         ordersBadgeCount.textContent = ordersRes.orders.length;
       }
-    } catch (e) {}
+    } catch (e) { }
 
     try {
       const addrs = await getSavedAddresses();
       if (addressesBadgeCount && Array.isArray(addrs)) {
         addressesBadgeCount.textContent = addrs.length;
       }
-    } catch (e) {}
+    } catch (e) { }
 
     try {
       const wishlistItems = getWishlist();
       if (wishlistBadgeCount) {
         wishlistBadgeCount.textContent = wishlistItems.length;
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // Profile Form Submit
@@ -817,7 +817,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       const response = await changePassword({ currentPassword, newPassword });
-      
+
       pwdAlert.className = response.success ? 'mc-auth-alert success' : 'mc-auth-alert error';
       pwdAlert.textContent = response.message;
       pwdAlert.style.display = 'block';

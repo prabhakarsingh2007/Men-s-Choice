@@ -296,6 +296,8 @@ class OrderSerializer(serializers.ModelSerializer):
             'shipping_city', 'shipping_state', 'shipping_address',
             'expected_delivery_date', 'expected_delivery_range',
             'delivery_estimate_text', 'delivery_time_window',
+            'shiprocket_order_id', 'shiprocket_shipment_id', 'shiprocket_awb',
+            'shiprocket_courier_name', 'shiprocket_status', 'shiprocket_tracking_url',
             'customer_email', 'created_at', 'created_at_formatted',
             'items', 'status_history', 'is_cancellable', 'cancellation_details'
         ]
@@ -367,6 +369,9 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             'shipping_city', 'shipping_state', 'shipping_address',
             'expected_delivery_date', 'expected_delivery_range',
             'delivery_estimate_text', 'delivery_time_window',
+            'shiprocket_order_id', 'shiprocket_shipment_id', 'shiprocket_awb',
+            'shiprocket_courier_name', 'shiprocket_courier_id', 'shiprocket_status',
+            'shiprocket_tracking_url', 'shiprocket_label_url', 'shiprocket_manifest_url',
             'created_at', 'created_at_formatted', 'updated_at', 'items', 'status_history',
             'is_cancellable', 'cancellation_details'
         ]

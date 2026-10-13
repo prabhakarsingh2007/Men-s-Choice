@@ -158,7 +158,7 @@
   justify-content: center;
   flex-shrink: 0;
   letter-spacing: 0.05em;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .mc-account-user-name {
@@ -213,6 +213,7 @@
     position: static;
     border-radius: var(--radius-xs);
   }
+
   .mc-account-tabs-nav {
     flex-direction: row;
     overflow-x: auto;
@@ -221,6 +222,7 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
+
   .mc-account-tabs-nav::-webkit-scrollbar {
     display: none;
   }
@@ -281,8 +283,15 @@
 }
 
 @keyframes mcTabFadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Compact, Structured Order Cards */
@@ -292,7 +301,7 @@
   background: #FFFFFF;
   margin-bottom: 1.25rem;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
   transition: border-color 0.15s ease;
 }
 
@@ -507,7 +516,7 @@
 
 .mc-wishlist-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 
 .mc-wishlist-thumb {
@@ -579,7 +588,7 @@
   max-width: 520px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
   animation: mcTabFadeIn 0.2s ease;
 }
 
@@ -943,5 +952,3 @@
   padding: var(--space-3) var(--space-5) var(--space-5) var(--space-5);
   border-top: 1px solid var(--color-border, #F1F5F9);
 }
-
-

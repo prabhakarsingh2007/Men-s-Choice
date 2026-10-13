@@ -1,22 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>My Account — MEN'S CHOICE</title>
-  <meta name="description" content="Manage your MEN'S CHOICE customer profile, view order history, track shipments, manage delivery addresses, and change password." />
-  
+  <meta name="description"
+    content="Manage your MEN'S CHOICE customer profile, view order history, track shipments, manage delivery addresses, and change password." />
+
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/src/assets/logo/favicon.svg" />
 
   <!-- Google Fonts: Inter & Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap"
+    rel="stylesheet" />
 
   <!-- CSS Entry -->
   <link rel="stylesheet" href="/src/css/main.css" />
 </head>
+
 <body>
   <!-- Global Mount Points -->
   <div id="navbar-root"></div>
@@ -37,14 +42,16 @@
           <div>
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
               <h1 class="mc-account-user-name" id="account-user-name">My Account</h1>
-              <span class="mc-badge" id="account-role-badge" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;">MEMBER</span>
+              <span class="mc-badge" id="account-role-badge"
+                style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;">MEMBER</span>
             </div>
             <p class="mc-account-user-email" id="account-user-email"></p>
           </div>
         </div>
         <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
           <div id="header-admin-btn-wrap"></div>
-          <button type="button" id="header-logout-btn" style="background: rgba(255,255,255,0.1); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-xs); padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 500; cursor: pointer; transition: all 0.2s ease;">
+          <button type="button" id="header-logout-btn"
+            style="background: rgba(255,255,255,0.1); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35); border-radius: var(--radius-xs); padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 500; cursor: pointer; transition: all 0.2s ease;">
             Sign Out
           </button>
         </div>
@@ -69,7 +76,9 @@
                 <path d="M16 10a4 4 0 0 1-8 0"></path>
               </svg>
               <span>My Orders</span>
-              <span class="mc-badge" style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);" id="orders-badge-count">0</span>
+              <span class="mc-badge"
+                style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);"
+                id="orders-badge-count">0</span>
             </button>
             <button type="button" class="mc-account-tab-btn" data-tab="addresses" id="tab-btn-addresses">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -77,14 +86,20 @@
                 <circle cx="12" cy="10" r="3"></circle>
               </svg>
               <span>Saved Addresses</span>
-              <span class="mc-badge" style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);" id="addresses-badge-count">0</span>
+              <span class="mc-badge"
+                style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);"
+                id="addresses-badge-count">0</span>
             </button>
             <button type="button" class="mc-account-tab-btn" data-tab="wishlist" id="tab-btn-wishlist">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                <path
+                  d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z">
+                </path>
               </svg>
               <span>Wishlist</span>
-              <span class="mc-badge" style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);" id="wishlist-badge-count">0</span>
+              <span class="mc-badge"
+                style="margin-left: auto; font-size: 0.7rem; background: var(--color-bg-soft); color: var(--color-text-secondary);"
+                id="wishlist-badge-count">0</span>
             </button>
             <button type="button" class="mc-account-tab-btn" data-tab="security" id="tab-btn-security">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -114,7 +129,8 @@
           <!-- TAB 1: PROFILE DETAILS -->
           <div class="mc-tab-panel is-active" id="tab-panel-profile">
             <div class="mc-card" style="padding: var(--space-6);">
-              <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.25rem;">
+              <h2
+                style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.25rem;">
                 Personal Information
               </h2>
               <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-6);">
@@ -122,7 +138,8 @@
               </p>
 
               <form id="profile-form" class="mc-auth-form" novalidate>
-                <div class="mc-form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4);">
+                <div class="mc-form-grid"
+                  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4);">
                   <div class="mc-form-group">
                     <label for="prof-name" class="mc-label">Full Name <span class="mc-required">*</span></label>
                     <input type="text" id="prof-name" class="mc-input" placeholder="Vikram Mehra" required />
@@ -137,7 +154,8 @@
                   </div>
                   <div class="mc-form-group">
                     <label for="prof-category" class="mc-label">Preferred Category</label>
-                    <select id="prof-category" class="mc-select" style="width: 100%; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-xs); background-color: var(--color-bg);">
+                    <select id="prof-category" class="mc-select"
+                      style="width: 100%; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-xs); background-color: var(--color-bg);">
                       <option value="Jeans">Men's Premium Jeans</option>
                       <option value="Shirts">Shirts & Formals</option>
                       <option value="T-Shirts">T-Shirts & Polos</option>
@@ -159,7 +177,8 @@
           <!-- TAB 2: MY ORDERS -->
           <div class="mc-tab-panel" id="tab-panel-orders">
             <div class="mc-card" style="padding: var(--space-6);">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; gap: var(--space-2);">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; gap: var(--space-2);">
                 <div>
                   <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700;">
                     Order History
@@ -182,7 +201,8 @@
           <!-- TAB 3: SAVED ADDRESSES -->
           <div class="mc-tab-panel" id="tab-panel-addresses">
             <div class="mc-card" style="padding: var(--space-6);">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-2);">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-2);">
                 <div>
                   <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700;">
                     Saved Addresses
@@ -197,7 +217,8 @@
               </div>
 
               <div class="mc-address-grid" id="addresses-list-container">
-                <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--color-text-secondary);">
+                <div
+                  style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--color-text-secondary);">
                   Loading saved addresses...
                 </div>
               </div>
@@ -207,7 +228,8 @@
           <!-- TAB 4: WISHLIST SUMMARY -->
           <div class="mc-tab-panel" id="tab-panel-wishlist">
             <div class="mc-card" style="padding: var(--space-6);">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-2);">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-2);">
                 <div>
                   <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700;">
                     Saved Wishlist Items
@@ -230,7 +252,8 @@
           <!-- TAB 5: CHANGE PASSWORD -->
           <div class="mc-tab-panel" id="tab-panel-security">
             <div class="mc-card" style="padding: var(--space-6);">
-              <h2 style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.25rem;">
+              <h2
+                style="font-family: var(--font-family-display); font-size: 1.35rem; font-weight: 700; margin-bottom: 0.25rem;">
                 Change Password
               </h2>
               <p style="color: var(--color-text-secondary); font-size: 0.875rem; margin-bottom: var(--space-6);">
@@ -244,8 +267,13 @@
                   <label for="pwd-current" class="mc-label">Current Password <span class="mc-required">*</span></label>
                   <div style="position: relative;">
                     <input type="password" id="pwd-current" class="mc-input" required />
-                    <button type="button" class="pwd-toggle-btn" data-target="pwd-current" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <button type="button" class="pwd-toggle-btn" data-target="pwd-current"
+                      style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
                     </button>
                   </div>
                   <span class="mc-field-error" id="pwd-current-error"></span>
@@ -255,25 +283,37 @@
                   <label for="pwd-new" class="mc-label">New Password <span class="mc-required">*</span></label>
                   <div style="position: relative;">
                     <input type="password" id="pwd-new" class="mc-input" placeholder="Min 8 characters" required />
-                    <button type="button" class="pwd-toggle-btn" data-target="pwd-new" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <button type="button" class="pwd-toggle-btn" data-target="pwd-new"
+                      style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
                     </button>
                   </div>
                   <span class="mc-field-error" id="pwd-new-error"></span>
                 </div>
 
                 <div class="mc-form-group">
-                  <label for="pwd-confirm" class="mc-label">Confirm New Password <span class="mc-required">*</span></label>
+                  <label for="pwd-confirm" class="mc-label">Confirm New Password <span
+                      class="mc-required">*</span></label>
                   <div style="position: relative;">
                     <input type="password" id="pwd-confirm" class="mc-input" required />
-                    <button type="button" class="pwd-toggle-btn" data-target="pwd-confirm" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <button type="button" class="pwd-toggle-btn" data-target="pwd-confirm"
+                      style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 4px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
                     </button>
                   </div>
                   <span class="mc-field-error" id="pwd-confirm-error"></span>
                 </div>
 
-                <button type="submit" id="pwd-submit-btn" class="mc-btn mc-btn-primary" style="margin-top: var(--space-2);">
+                <button type="submit" id="pwd-submit-btn" class="mc-btn mc-btn-primary"
+                  style="margin-top: var(--space-2);">
                   Update Password
                 </button>
               </form>
@@ -286,16 +326,20 @@
   </main>
 
   <!-- Add / Edit Address Modal -->
-  <div class="mc-modal-overlay" id="address-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-addr-title">
+  <div class="mc-modal-overlay" id="address-modal" style="display: none;" role="dialog" aria-modal="true"
+    aria-labelledby="modal-addr-title">
     <div class="mc-modal-dialog">
       <div class="mc-modal-header">
-        <h3 id="modal-addr-title" style="font-family: var(--font-family-display); font-size: 1.15rem; font-weight: 700; margin: 0;">Add Delivery Address</h3>
-        <button type="button" id="close-addr-modal-btn" style="background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--color-text-secondary); line-height: 1;">&times;</button>
+        <h3 id="modal-addr-title"
+          style="font-family: var(--font-family-display); font-size: 1.15rem; font-weight: 700; margin: 0;">Add Delivery
+          Address</h3>
+        <button type="button" id="close-addr-modal-btn"
+          style="background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--color-text-secondary); line-height: 1;">&times;</button>
       </div>
       <form id="address-form" novalidate>
         <div class="mc-modal-body" style="display: flex; flex-direction: column; gap: var(--space-4);">
           <input type="hidden" id="addr-id" value="" />
-          
+
           <div class="mc-form-group">
             <label for="addr-fullname" class="mc-label">Full Name <span class="mc-required">*</span></label>
             <input type="text" id="addr-fullname" class="mc-input" placeholder="Vikram Mehra" required />
@@ -309,8 +353,10 @@
           </div>
 
           <div class="mc-form-group">
-            <label for="addr-line1" class="mc-label">House / Flat / Street Address <span class="mc-required">*</span></label>
-            <input type="text" id="addr-line1" class="mc-input" placeholder="Flat 402, Sunshine Heights, 100ft Road" required />
+            <label for="addr-line1" class="mc-label">House / Flat / Street Address <span
+                class="mc-required">*</span></label>
+            <input type="text" id="addr-line1" class="mc-input" placeholder="Flat 402, Sunshine Heights, 100ft Road"
+              required />
             <span class="mc-field-error" id="addr-line1-error"></span>
           </div>
 
@@ -374,4 +420,5 @@
   <!-- JavaScript Entry -->
   <script type="module" src="/src/js/pages/account.js"></script>
 </body>
+
 </html>

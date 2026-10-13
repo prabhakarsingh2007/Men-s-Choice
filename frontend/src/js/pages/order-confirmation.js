@@ -225,7 +225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             contact: rzpData.customer_phone
           },
           theme: { color: "#111111" },
-          handler: async function(response) {
+          handler: async function (response) {
             showToast('Verifying payment signature...', 'info');
             const verifyRes = await verifyRazorpayPayment({
               orderNumber: rzpData.order_number,
@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
           },
           modal: {
-            ondismiss: function() {
+            ondismiss: function () {
               showToast('Payment window closed.', 'info');
               retryBtn.disabled = false;
               retryBtn.innerHTML = `Pay Now (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})`;

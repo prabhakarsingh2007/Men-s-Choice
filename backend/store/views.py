@@ -8,6 +8,7 @@ from decimal import Decimal
 import razorpay
 from django.db import transaction
 from django.http import HttpResponse
+from django.conf import settings
 from rest_framework import status, permissions
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView
@@ -21,7 +22,12 @@ from .models import (
     Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
     StockHistory, OrderStatusHistory, DeliveryRule
 )
+import hmac
+import logging
 from .delivery_service import get_delivery_estimate
+from .shiprocket import get_shiprocket_service
+
+logger = logging.getLogger(__name__)
 from .serializers import (
     UserSerializer, RegisterSerializer, LoginSerializer, ChangePasswordSerializer,
     CategorySerializer, ProductSerializer, AddressSerializer,
@@ -1999,6 +2005,403 @@ class AdminCustomerListView(APIView):
                 'is_active': u.is_active
             })
         return Response({'success': True, 'count': len(data), 'customers': data})
+
+
+# ==============================================================================
+# PHASE 2B: SHIPROCKET SHIPPING & TRACKING VIEWS
+# ==============================================================================
+
+class ShippingServiceabilityView(APIView):
+    """
+    GET /api/shipping/check-serviceability/?pincode=XXXXXX
+    Checks courier serviceability and estimated delivery for 6-digit Indian PIN codes.
+    Falls back gracefully without breaking checkout.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        pincode = str(request.query_params.get('pincode', '')).strip()
+        weight_param = request.query_params.get('weight', '0.5')
+        cod_param = request.query_params.get('cod', 'false').lower() in ('true', '1', 't')
+
+        if not pincode or len(pincode) != 6 or not pincode.isdigit() or pincode.startswith('0'):
+            return Response({
+                'success': False,
+                'message': 'Please provide a valid 6-digit Indian PIN code.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            weight = float(weight_param)
+            if weight <= 0 or weight > 50:
+                weight = 0.5
+        except (ValueError, TypeError):
+            weight = 0.5
+
+        pickup_pincode = os.getenv('SHIPROCKET_PICKUP_PINCODE', '560001')
+
+        try:
+            service = get_shiprocket_service()
+            result = service.check_serviceability(
+                pickup_pincode=pickup_pincode,
+                delivery_pincode=pincode,
+                weight=weight,
+                cod=cod_param
+            )
+
+            # Fallback to internal delivery rule if provider has no couriers
+            if not result.get('success') or not result.get('available_couriers'):
+                fallback_est = get_delivery_estimate(pincode, timezone.now())
+                return Response({
+                    'success': True,
+                    'is_serviceable': True,
+                    'pincode': pincode,
+                    'estimated_days': fallback_est['estimated_days'],
+                    'expected_delivery_range': fallback_est['expected_delivery_range'],
+                    'delivery_estimate_text': fallback_est['delivery_estimate_text'],
+                    'available_couriers': [{
+                        'courier_name': 'MEN\'S CHOICE Standard Express',
+                        'rate': 0.0,
+                        'etd': fallback_est['expected_delivery_range'],
+                        'cod_supported': True
+                    }],
+                    'message': 'Standard express delivery available.'
+                })
+
+            couriers = result.get('available_couriers', [])
+            fastest = result.get('fastest_courier') or (couriers[0] if couriers else {})
+            cheapest = result.get('cheapest_courier') or (couriers[0] if couriers else {})
+
+            return Response({
+                'success': True,
+                'is_serviceable': True,
+                'pincode': pincode,
+                'pickup_pincode': pickup_pincode,
+                'available_couriers': couriers,
+                'fastest_courier': fastest.get('courier_name'),
+                'cheapest_rate': cheapest.get('rate'),
+                'estimated_delivery': fastest.get('etd') or '3–5 Business Days',
+                'message': result.get('message', 'Serviceable.')
+            })
+        except Exception as e:
+            logger.error(f"Serviceability lookup error: {str(e)}")
+            fallback_est = get_delivery_estimate(pincode, timezone.now())
+            return Response({
+                'success': True,
+                'is_serviceable': True,
+                'pincode': pincode,
+                'estimated_days': fallback_est['estimated_days'],
+                'expected_delivery_range': fallback_est['expected_delivery_range'],
+                'delivery_estimate_text': fallback_est['delivery_estimate_text'],
+                'available_couriers': [{
+                    'courier_name': 'MEN\'S CHOICE Standard Express',
+                    'rate': 0.0,
+                    'etd': fallback_est['expected_delivery_range'],
+                    'cod_supported': True
+                }],
+                'message': 'Standard delivery available.'
+            })
+
+
+class AdminShiprocketShipView(APIView):
+    """
+    POST /api/admin/orders/<order_number>/shiprocket-ship/
+    Staff-only endpoint to create a Shiprocket shipment & assign AWB.
+    STATUS RULE: Does NOT mark order as SHIPPED. Status stays PROCESSING (or confirmed)
+    until courier pickup confirmation.
+    """
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request, order_number):
+        try:
+            with transaction.atomic():
+                order = Order.objects.select_for_update().get(order_number=order_number)
+
+                # Validation: Cancellation & Delivery protection
+                if order.status == 'CANCELLED':
+                    return Response({
+                        'success': False,
+                        'message': f"Order #{order_number} has been cancelled and cannot be shipped."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                if order.status == 'DELIVERED':
+                    return Response({
+                        'success': False,
+                        'message': f"Order #{order_number} has already been delivered."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                # Validation: Payment check (prepaid orders must be PAID)
+                if order.payment_method != 'COD' and order.payment_status != 'PAID':
+                    return Response({
+                        'success': False,
+                        'message': f"Order #{order_number} is unpaid ({order.payment_status}). Prepaid orders must be confirmed as paid before booking courier shipment."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                # Idempotency check: Repeated requests must not create duplicate shipments
+                if order.shiprocket_shipment_id and order.shiprocket_awb:
+                    return Response({
+                        'success': True,
+                        'message': f"Shipment already exists for Order #{order_number} (AWB: {order.shiprocket_awb}).",
+                        'order': AdminOrderSerializer(order).data
+                    })
+
+                service = get_shiprocket_service()
+
+                # Step 1: Create ad-hoc order in Shiprocket
+                create_res = service.create_adhoc_order(order)
+                if not create_res.get('success'):
+                    return Response({
+                        'success': False,
+                        'message': f"Shiprocket order creation failed: {create_res.get('message', 'Unknown provider error')}"
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                shipment_id = create_res.get('shiprocket_shipment_id')
+                sr_order_id = create_res.get('shiprocket_order_id')
+
+                # Step 2: Assign courier & generate AWB
+                courier_id = request.data.get('courier_id')
+                awb_res = service.assign_awb(shipment_id=shipment_id, courier_id=courier_id)
+                if not awb_res.get('success'):
+                    # Save shipment_id even if AWB assignment fails so it can be retried without recreating
+                    order.shiprocket_order_id = sr_order_id or ''
+                    order.shiprocket_shipment_id = shipment_id or ''
+                    order.save(update_fields=['shiprocket_order_id', 'shiprocket_shipment_id'])
+                    return Response({
+                        'success': False,
+                        'message': f"Shipment created ({shipment_id}) but AWB assignment failed: {awb_res.get('message', 'Courier unavailable')}"
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                # Update Order fields
+                order.shiprocket_order_id = sr_order_id or ''
+                order.shiprocket_shipment_id = shipment_id or ''
+                order.shiprocket_awb = awb_res.get('awb_code', '')
+                order.shiprocket_courier_name = awb_res.get('courier_name', '')
+                order.shiprocket_courier_id = str(awb_res.get('courier_company_id', ''))
+                order.shiprocket_status = 'BOOKED_AND_MANIFESTED'
+                order.shiprocket_tracking_url = awb_res.get('tracking_url', '')
+                order.shiprocket_label_url = awb_res.get('label_url', '')
+                order.shiprocket_manifest_url = awb_res.get('manifest_url', '')
+
+                # STATUS CORRECTNESS: Do NOT mark as SHIPPED. Ensure it is at least PROCESSING.
+                if order.status in ['AWAITING_PAYMENT', 'PENDING_PAYMENT']:
+                    old_st = order.status
+                    order.status = 'PROCESSING'
+                    OrderStatusHistory.objects.create(
+                        order=order,
+                        changed_by=request.user,
+                        from_status=old_st,
+                        to_status='PROCESSING',
+                        notes="Order status confirmed to Processing for logistics booking."
+                    )
+
+                order.save()
+
+                # Audit status history
+                OrderStatusHistory.objects.create(
+                    order=order,
+                    changed_by=request.user,
+                    from_status=order.status,
+                    to_status=order.status,
+                    notes=f"Shiprocket shipment created (AWB: {order.shiprocket_awb}, Courier: {order.shiprocket_courier_name}). Awaiting courier pickup."
+                )
+
+                return Response({
+                    'success': True,
+                    'message': f"Shipment booked successfully with {order.shiprocket_courier_name} (AWB: {order.shiprocket_awb}). Awaiting courier pickup.",
+                    'order': AdminOrderSerializer(order).data
+                })
+
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': f"Order #{order_number} not found."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            logger.error(f"Shiprocket booking error: {str(e)}")
+            return Response({'success': False, 'message': f"Error creating shipment: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class OrderTrackingView(APIView):
+    """
+    GET /api/orders/<order_number>/tracking/
+    Customer tracking endpoint with strict order ownership enforcement.
+    Does not expose sensitive personal phone, full address, or payment credentials.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, order_number):
+        try:
+            order = Order.objects.prefetch_related('status_history').get(order_number=order_number)
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': f"Order #{order_number} not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        # Enforce Customer Order Isolation Security
+        if request.user.is_authenticated:
+            if not request.user.is_staff and not request.user.is_superuser and order.user_id != request.user.id:
+                return Response({'success': False, 'message': 'Access denied: You do not have permission to view tracking for this order.'}, status=status.HTTP_403_FORBIDDEN)
+        else:
+            session_orders = request.session.get('guest_orders', [])
+            is_recent_guest = order_number in session_orders
+            is_guest_account = not order.user.has_usable_password() if order.user else True
+            if not is_recent_guest and not is_guest_account:
+                return Response({'success': False, 'message': 'Authentication required to view tracking for this order.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        # Response payload: Privacy-safe logistics data only
+        base_tracking = {
+            'success': True,
+            'order_number': order.order_number,
+            'order_status': order.status,
+            'payment_status': order.payment_status,
+            'payment_method': order.payment_method,
+            'destination_city': order.shipping_city,
+            'destination_pincode': order.shipping_pincode,
+            'expected_delivery_date': order.expected_delivery_date,
+            'expected_delivery_range': order.expected_delivery_range,
+            'delivery_estimate_text': order.delivery_estimate_text,
+            'delivery_time_window': order.delivery_time_window,
+        }
+
+        if not order.shiprocket_awb:
+            return Response({
+                **base_tracking,
+                'has_shipment': False,
+                'message': 'Shipment is being prepared at our fulfillment center. Tracking number will be available shortly.',
+                'awb_code': '',
+                'courier_name': '',
+                'tracking_url': '',
+                'scans': []
+            })
+
+        # Fetch real-time or cached scans from provider
+        service = get_shiprocket_service()
+        track_res = service.track_awb(order.shiprocket_awb)
+
+        return Response({
+            **base_tracking,
+            'has_shipment': True,
+            'shipment_id': order.shiprocket_shipment_id,
+            'awb_code': order.shiprocket_awb,
+            'courier_name': order.shiprocket_courier_name,
+            'tracking_url': order.shiprocket_tracking_url,
+            'current_status': track_res.get('current_status', order.shiprocket_status or 'IN_TRANSIT'),
+            'scans': track_res.get('scans', []),
+            'message': 'Live tracking information retrieved.'
+        })
+
+
+class ShiprocketWebhookView(APIView):
+    """
+    POST /api/shipping/shiprocket/webhook/
+    Webhook receiver for Shiprocket tracking and milestone updates.
+    Enforces secure constant-time token comparison and idempotent transitions.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        configured_token = getattr(settings, 'SHIPROCKET_WEBHOOK_TOKEN', '') or os.getenv('SHIPROCKET_WEBHOOK_TOKEN', '')
+
+        # Webhook Authentication: Constant-time comparison
+        if configured_token:
+            provided_token = request.headers.get('x-shiprocket-token') or request.query_params.get('token', '') or request.headers.get('HTTP_X_SHIPROCKET_TOKEN', '')
+            if not provided_token or not hmac.compare_digest(provided_token.strip(), configured_token.strip()):
+                logger.warning("Shiprocket webhook rejected: Missing or invalid authentication token.")
+                return Response({'success': False, 'message': 'Unauthorized webhook request.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        payload = request.data
+        if not isinstance(payload, dict):
+            return Response({'success': False, 'message': 'Invalid payload format. Expected JSON object.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Extract identifiers
+        awb_code = str(payload.get('awb') or payload.get('awb_code') or '').strip()
+        sr_order_id = str(payload.get('order_id') or '').strip()
+        sr_shipment_id = str(payload.get('shipment_id') or '').strip()
+        channel_order_id = str(payload.get('channel_order_id') or '').strip()
+        new_status_raw = str(payload.get('current_status') or payload.get('status') or '').strip().upper()
+        courier_name = str(payload.get('courier_name') or '').strip()
+        scan_location = str(payload.get('location') or payload.get('city') or '').strip()
+
+        if not awb_code and not sr_order_id and not sr_shipment_id and not channel_order_id:
+            return Response({'success': False, 'message': 'Missing shipment or order identifier.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Locate Order
+        order = None
+        if awb_code:
+            order = Order.objects.filter(shiprocket_awb__iexact=awb_code).first()
+        if not order and sr_shipment_id:
+            order = Order.objects.filter(shiprocket_shipment_id=sr_shipment_id).first()
+        if not order and sr_order_id:
+            order = Order.objects.filter(shiprocket_order_id=sr_order_id).first()
+        if not order and channel_order_id:
+            order = Order.objects.filter(order_number__iexact=channel_order_id).first()
+
+        if not order:
+            logger.info(f"Shiprocket webhook received for unrecognized order: AWB={awb_code}, SR_ID={sr_order_id}")
+            # Return 200 to acknowledge webhook without triggering endless retries
+            return Response({'success': True, 'message': 'Event received, no matching order found.'}, status=status.HTTP_200_OK)
+
+        # Status Transition Hierarchy
+        STATUS_HIERARCHY = {
+            'AWAITING_PAYMENT': 0,
+            'PENDING_PAYMENT': 0,
+            'PROCESSING': 1,
+            'SHIPPED': 2,
+            'OUT_FOR_DELIVERY': 3,
+            'DELIVERED': 4,
+            'CANCELLED': 99
+        }
+
+        # Safe mapping of Shiprocket events to order status
+        # Only confirmed courier pickup transitions to SHIPPED!
+        target_order_status = None
+        if new_status_raw in ['PICKED UP', 'PICKED_UP', 'IN TRANSIT', 'IN_TRANSIT', 'SHIPPED']:
+            target_order_status = 'SHIPPED'
+        elif new_status_raw in ['OUT FOR DELIVERY', 'OUT_FOR_DELIVERY']:
+            target_order_status = 'OUT_FOR_DELIVERY'
+        elif new_status_raw in ['DELIVERED']:
+            target_order_status = 'DELIVERED'
+
+        try:
+            with transaction.atomic():
+                order = Order.objects.select_for_update().get(id=order.id)
+                old_status = order.status
+
+                # Never alter a cancelled order via webhook
+                if old_status == 'CANCELLED':
+                    return Response({'success': True, 'message': 'Order is cancelled. Webhook logged without status change.'})
+
+                # Update Shiprocket metadata
+                order.shiprocket_status = new_status_raw
+                if courier_name and not order.shiprocket_courier_name:
+                    order.shiprocket_courier_name = courier_name
+                if awb_code and not order.shiprocket_awb:
+                    order.shiprocket_awb = awb_code
+
+                status_changed = False
+                if target_order_status and target_order_status != old_status:
+                    current_rank = STATUS_HIERARCHY.get(old_status, 0)
+                    target_rank = STATUS_HIERARCHY.get(target_order_status, 0)
+
+                    # Prevent out-of-order retrograde transitions (e.g. DELIVERED back to SHIPPED)
+                    if target_rank > current_rank:
+                        order.status = target_order_status
+                        status_changed = True
+                        OrderStatusHistory.objects.create(
+                            order=order,
+                            changed_by=None,
+                            from_status=old_status,
+                            to_status=target_order_status,
+                            notes=f"Shiprocket Scan: {new_status_raw}{' at ' + scan_location if scan_location else ''} (AWB: {order.shiprocket_awb})"
+                        )
+
+                order.save()
+
+                return Response({
+                    'success': True,
+                    'message': f"Webhook processed successfully for Order #{order.order_number}.",
+                    'status_changed': status_changed,
+                    'current_status': order.status
+                }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.error(f"Shiprocket webhook processing error: {str(e)}")
+            return Response({'success': False, 'message': 'Internal error processing webhook.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 
 

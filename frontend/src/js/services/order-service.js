@@ -210,3 +210,85 @@ export async function verifyRazorpayPayment({ orderNumber, razorpayOrderId, razo
     return { success: false, message: data.message || 'Razorpay payment signature verification failed.' };
   }
 }
+
+/**
+ * Fetch Order Live Tracking from Backend: GET /api/orders/<order_number>/tracking/
+ * Respects session cookies, guest order access, and customer isolation.
+ */
+export async function getOrderTracking(orderNumber) {
+  if (!orderNumber) {
+    return { success: false, message: 'No order reference provided.' };
+  }
+  try {
+    const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(orderNumber)}/tracking/`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      return {
+        success: false,
+        unauthorized: true,
+        message: data.message || 'Please sign in to track this order.',
+      };
+    }
+    if (res.status === 403) {
+      return {
+        success: false,
+        forbidden: true,
+        message: data.message || 'Access denied. You do not have permission to view tracking for this order.',
+      };
+    }
+    if (res.status === 404) {
+      return {
+        success: false,
+        notFound: true,
+        message: data.message || `Order #${orderNumber} was not found.`,
+      };
+    }
+    if (!res.ok) {
+      return {
+        success: false,
+        message: data.message || `Unable to load tracking details (status ${res.status}).`,
+      };
+    }
+    return data;
+  } catch (err) {
+    console.error('Failed to fetch tracking details:', err);
+    return {
+      success: false,
+      message: 'Network connection issue while retrieving tracking data. Please try again.',
+    };
+  }
+}
+
+/**
+ * Check Shipping Serviceability for a Pincode: GET /api/shipping/check-serviceability/?pincode=XXXXXX
+ */
+export async function checkShippingServiceability(pincode) {
+  if (!pincode) {
+    return { success: false, message: 'Pincode is required.' };
+  }
+  try {
+    const res = await fetch(`${API_BASE}/shipping/check-serviceability/?pincode=${encodeURIComponent(pincode)}`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        success: false,
+        message: data.message || `Serviceability check failed (status ${res.status}).`,
+      };
+    }
+    return data;
+  } catch (err) {
+    console.error('Failed to check serviceability:', err);
+    return {
+      success: false,
+      message: 'Network error checking pincode serviceability.',
+    };
+  }
+}

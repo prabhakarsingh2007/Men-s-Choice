@@ -1222,7 +1222,14 @@ async function renderOrdersTab(container, params = {}) {
                 <td>${(o.items || []).length} item${(o.items || []).length === 1 ? '' : 's'}</td>
                 <td><strong style="font-feature-settings: 'tnum';">₹${Number(o.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
                 <td>${renderPaymentBadge(o.payment_status)}</td>
-                <td>${renderOrderBadge(o.status)}</td>
+                <td>
+                  ${renderOrderBadge(o.status)}
+                  ${o.shiprocket_awb ? `
+                    <div style="font-size: 0.7rem; color: #64748b; font-family: monospace; margin-top: 2px;">
+                      AWB: ${escapeHtml(o.shiprocket_awb)}
+                    </div>
+                  ` : ''}
+                </td>
                 <td style="text-align: right;">
                   <button type="button" class="admin-btn admin-btn-secondary admin-btn-sm btn-order-inspect" data-ord="${escapeHtml(o.order_number)}">
                     Inspect
@@ -1294,10 +1301,10 @@ async function openOrderDetailModal(orderNumber) {
 
             <div>
               <div class="admin-order-meta-label">Shipping Destination</div>
-              <div class="admin-order-meta-val">${escapeHtml(o.shipping_city || 'City')}, ${escapeHtml(o.shipping_postal_code || '')}</div>
+              <div class="admin-order-meta-val">${escapeHtml(o.shipping_city || 'City')}, ${escapeHtml(o.shipping_pincode || o.shipping_postal_code || '')}</div>
               <div style="font-size: 0.75rem; color: #64748b; line-height: 1.3; margin-top: 2px;">
-                ${escapeHtml(o.shipping_address_line1 || '')}<br/>
-                ${escapeHtml(o.shipping_address_line2 || '')}
+                ${escapeHtml(o.shipping_address || o.shipping_address_line1 || '')}<br/>
+                ${escapeHtml(o.shipping_state ? o.shipping_state + ', India' : '')}
               </div>
             </div>
 
@@ -1358,6 +1365,166 @@ async function openOrderDetailModal(orderNumber) {
               <span>Total Amount:</span>
               <span>₹${Number(o.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
             </div>
+          </div>
+
+          <!-- Shiprocket Logistics Console (Phase 2D) -->
+          <div class="admin-shipping-console">
+            <div class="admin-shipping-header">
+              <div style="display: flex; align-items: center; gap: 0.6rem;">
+                <div class="admin-shipping-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="1" y="3" width="15" height="13"></rect>
+                    <polygon points="16 8 20 8 23 11 23 16 16 16 8"></polygon>
+                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                  </svg>
+                </div>
+                <div>
+                  <h4 style="margin: 0; font-size: 0.925rem; font-weight: 700; color: #0f172a;">Shiprocket Shipping & Logistics</h4>
+                  <span style="font-size: 0.75rem; color: #64748b;">Automated courier dispatch & tracking console</span>
+                </div>
+              </div>
+              <div>
+                ${o.shiprocket_awb ? `
+                  <span class="admin-badge admin-badge-active" style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10b981;"></span>
+                    ${escapeHtml(o.shiprocket_status || 'BOOKED')}
+                  </span>
+                ` : `
+                  <span class="admin-badge admin-badge-draft">Unbooked</span>
+                `}
+              </div>
+            </div>
+
+            ${o.shiprocket_awb ? `
+              <!-- Active Shipment Details -->
+              <div class="admin-shipping-grid">
+                <div class="admin-shipping-field">
+                  <span class="admin-shipping-label">Courier Partner</span>
+                  <span class="admin-shipping-val" style="font-weight: 600;">${escapeHtml(o.shiprocket_courier_name || 'Assigned Courier')}</span>
+                </div>
+                <div class="admin-shipping-field">
+                  <span class="admin-shipping-label">AWB Tracking #</span>
+                  <div class="admin-awb-wrap">
+                    <span class="admin-awb-code" id="admin-awb-val">${escapeHtml(o.shiprocket_awb)}</span>
+                    <button type="button" class="admin-btn-icon-copy" id="btn-copy-awb" title="Copy AWB number">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                      </svg>
+                      <span id="copy-awb-label">Copy</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="admin-shipping-field">
+                  <span class="admin-shipping-label">Shipment ID</span>
+                  <span class="admin-shipping-val" style="font-family: monospace;">${escapeHtml(o.shiprocket_shipment_id || 'N/A')}</span>
+                </div>
+                <div class="admin-shipping-field">
+                  <span class="admin-shipping-label">Estimated Delivery</span>
+                  <span class="admin-shipping-val">${escapeHtml(o.expected_delivery_range || o.delivery_estimate_text || 'Standard delivery')}</span>
+                </div>
+              </div>
+
+              <!-- Actions Toolbar: Track, Label, Manifest -->
+              <div class="admin-shipping-actions">
+                ${o.shiprocket_tracking_url ? `
+                  <a href="${escapeHtml(o.shiprocket_tracking_url)}" target="_blank" rel="noopener noreferrer" class="admin-btn admin-btn-secondary" style="font-size: 0.775rem; padding: 0.35rem 0.75rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                    Track on Courier Portal
+                  </a>
+                ` : ''}
+
+                ${o.shiprocket_label_url ? `
+                  <a href="${escapeHtml(o.shiprocket_label_url)}" target="_blank" rel="noopener noreferrer" class="admin-btn admin-btn-secondary" style="font-size: 0.775rem; padding: 0.35rem 0.75rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    Shipping Label (PDF)
+                  </a>
+                ` : ''}
+
+                ${o.shiprocket_manifest_url ? `
+                  <a href="${escapeHtml(o.shiprocket_manifest_url)}" target="_blank" rel="noopener noreferrer" class="admin-btn admin-btn-secondary" style="font-size: 0.775rem; padding: 0.35rem 0.75rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                    Manifest (PDF)
+                  </a>
+                ` : ''}
+              </div>
+
+              <div class="admin-shipping-notice">
+                ℹ️ <strong>Courier Dispatch Status:</strong> Shipment created and manifested. Physical status will update to <em>In Transit</em> upon courier pickup confirmation.
+                ${(o.shiprocket_label_url && o.shiprocket_label_url.includes('mock')) ? `
+                  <div style="font-size: 0.725rem; color: #64748b; margin-top: 0.25rem;">
+                    [Sandbox Mode: Real API calls disabled. AWB & Label links are simulated for local testing.]
+                  </div>
+                ` : ''}
+              </div>
+            ` : `
+              <!-- No Shipment Yet: Check Dispatch Eligibility -->
+              ${o.status === 'CANCELLED' ? `
+                <div class="admin-shipping-ineligible">
+                  <div style="font-weight: 600; font-size: 0.85rem; color: #991b1b; display: flex; align-items: center; gap: 0.4rem;">
+                    <span>🚫</span> Ineligible for Dispatch
+                  </div>
+                  <div style="font-size: 0.8rem; color: #7f1d1d; margin-top: 2px;">
+                    This order is cancelled. Shiprocket shipment and AWB generation are blocked for cancelled orders.
+                  </div>
+                </div>
+              ` : (o.status === 'DELIVERED' ? `
+                <div class="admin-shipping-notice" style="background: #f0fdf4; border-color: #bbf7d0;">
+                  <div style="font-weight: 600; font-size: 0.85rem; color: #166534; display: flex; align-items: center; gap: 0.4rem;">
+                    <span>✅</span> Completed Delivery
+                  </div>
+                  <div style="font-size: 0.8rem; color: #15803d; margin-top: 2px;">
+                    This order has completed its delivery cycle and is permanently marked as Delivered.
+                  </div>
+                </div>
+              ` : (o.payment_method !== 'COD' && o.payment_status !== 'PAID' ? `
+                <div class="admin-shipping-ineligible">
+                  <div style="font-weight: 600; font-size: 0.85rem; color: #991b1b; display: flex; align-items: center; gap: 0.4rem;">
+                    <span>⏳</span> Awaiting Payment Verification
+                  </div>
+                  <div style="font-size: 0.8rem; color: #7f1d1d; margin-top: 2px;">
+                    Online payment has not been marked as Paid. Dispatch via Shiprocket is blocked until payment is confirmed.
+                  </div>
+                </div>
+              ` : `
+                <!-- Eligible for Booking -->
+                <div class="admin-shipping-eligible">
+                  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                    <div>
+                      <div style="font-weight: 600; font-size: 0.875rem; color: #0f172a;">Ready for Fulfillment</div>
+                      <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+                        Destination: <strong>${escapeHtml(o.shipping_city || 'City')} (${escapeHtml(o.shipping_pincode || 'Pincode')})</strong> &bull; Method: <strong>${escapeHtml(o.payment_method || 'COD')}</strong>
+                      </div>
+                    </div>
+                    <button type="button" class="admin-btn admin-btn-primary" id="btn-initiate-shiprocket" style="font-size: 0.8rem; padding: 0.45rem 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                      Ship via Shiprocket
+                    </button>
+                  </div>
+
+                  <!-- Confirmation Drawer / Box -->
+                  <div id="shiprocket-confirm-panel" class="admin-shipping-confirm-box" style="display: none; margin-top: 0.75rem;">
+                    <div style="font-size: 0.825rem; font-weight: 700; color: #0f172a; margin-bottom: 0.35rem;">
+                      Confirm Dispatch via Shiprocket
+                    </div>
+                    <p style="font-size: 0.775rem; color: #475569; margin-bottom: 0.75rem; line-height: 1.45;">
+                      Assigning shipment to destination pincode <strong>${escapeHtml(o.shipping_pincode || '')}</strong>.
+                      This will request courier allocation and generate an official AWB number. Order status will remain in <em>Processing</em> awaiting courier handover.
+                    </p>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                      <button type="button" class="admin-btn admin-btn-primary" id="btn-confirm-shiprocket" style="font-size: 0.775rem; padding: 0.35rem 0.75rem;">
+                        Confirm & Generate AWB
+                      </button>
+                      <button type="button" class="admin-btn admin-btn-secondary" id="btn-cancel-shiprocket" style="font-size: 0.775rem; padding: 0.35rem 0.75rem;">
+                        Cancel
+                      </button>
+                    </div>
+                    <div id="shiprocket-action-error" class="admin-shipping-error-box" style="display: none;"></div>
+                  </div>
+                </div>
+              `))}
+            `}
           </div>
 
           <!-- Status Update Action -->
@@ -1424,6 +1591,82 @@ async function openOrderDetailModal(orderNumber) {
   const closeModal = () => { mount.innerHTML = ''; };
   document.getElementById('modal-order-close')?.addEventListener('click', closeModal);
   document.getElementById('modal-order-done')?.addEventListener('click', closeModal);
+
+  // Shiprocket Console Handlers (Phase 2D)
+  const btnCopyAwb = document.getElementById('btn-copy-awb');
+  if (btnCopyAwb) {
+    btnCopyAwb.addEventListener('click', async () => {
+      const awbVal = document.getElementById('admin-awb-val')?.textContent?.trim() || '';
+      if (!awbVal) return;
+      try {
+        await navigator.clipboard.writeText(awbVal);
+        const label = document.getElementById('copy-awb-label');
+        if (label) {
+          label.textContent = '✓ Copied';
+          setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+        }
+      } catch (err) {
+        showToast('AWB copied: ' + awbVal);
+      }
+    });
+  }
+
+  const btnInitShip = document.getElementById('btn-initiate-shiprocket');
+  const confirmPanel = document.getElementById('shiprocket-confirm-panel');
+  const btnCancelShip = document.getElementById('btn-cancel-shiprocket');
+  const btnConfirmShip = document.getElementById('btn-confirm-shiprocket');
+  const shipErrBox = document.getElementById('shiprocket-action-error');
+
+  if (btnInitShip && confirmPanel) {
+    btnInitShip.addEventListener('click', () => {
+      confirmPanel.style.display = 'block';
+      btnInitShip.style.display = 'none';
+      if (shipErrBox) shipErrBox.style.display = 'none';
+    });
+  }
+
+  if (btnCancelShip && confirmPanel) {
+    btnCancelShip.addEventListener('click', () => {
+      confirmPanel.style.display = 'none';
+      if (btnInitShip) btnInitShip.style.display = 'inline-flex';
+      if (shipErrBox) shipErrBox.style.display = 'none';
+    });
+  }
+
+  if (btnConfirmShip) {
+    btnConfirmShip.addEventListener('click', async () => {
+      btnConfirmShip.disabled = true;
+      btnConfirmShip.textContent = 'Booking Shipment...';
+      if (btnCancelShip) btnCancelShip.disabled = true;
+      if (shipErrBox) shipErrBox.style.display = 'none';
+
+      try {
+        const shipRes = await fetchWithAuth(`/api/admin/orders/${o.order_number}/shiprocket-ship/`, {
+          method: 'POST'
+        });
+        const shipData = await shipRes.json();
+        if (!shipRes.ok || !shipData.success) {
+          throw new Error(shipData.message || 'Failed to book Shiprocket shipment.');
+        }
+
+        showToast(shipData.message || 'Shipment booked successfully!');
+        // Seamlessly reload order details modal with the updated shipment data
+        await openOrderDetailModal(o.order_number);
+        // Refresh background table
+        if (currentTab === 'orders') switchTab('orders');
+      } catch (err) {
+        if (shipErrBox) {
+          shipErrBox.textContent = err.message;
+          shipErrBox.style.display = 'block';
+        } else {
+          showToast(err.message);
+        }
+        btnConfirmShip.disabled = false;
+        btnConfirmShip.textContent = 'Confirm & Generate AWB';
+        if (btnCancelShip) btnCancelShip.disabled = false;
+      }
+    });
+  }
 
   document.getElementById('btn-save-order-status')?.addEventListener('click', async () => {
     const newStatus = document.getElementById('order-update-status').value;

@@ -43,25 +43,25 @@ export default defineConfig(async () => {
         },
       },
     },
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(rootDir, 'index.html'),
-        home: resolve(rootDir, 'home.html'),
-        designSystem: resolve(rootDir, 'design-system.html'),
-        shop: resolve(rootDir, 'shop.html'),
-        product: resolve(rootDir, 'product.html'),
-        cart: resolve(rootDir, 'cart.html'),
-        wishlist: resolve(rootDir, 'wishlist.html'),
-        login: resolve(rootDir, 'login.html'),
-        register: resolve(rootDir, 'register.html'),
-        forgotPassword: resolve(rootDir, 'forgot-password.html'),
-        account: resolve(rootDir, 'account.html'),
-        checkout: resolve(rootDir, 'checkout.html'),
-        orderConfirmation: resolve(rootDir, 'order-confirmation.html'),
-        adminDashboard: resolve(rootDir, 'admin-dashboard.html'),
+    build: {
+      rollupOptions: {
+        input: {
+          main: resolve(rootDir, 'index.html'),
+          home: resolve(rootDir, 'home.html'),
+          designSystem: resolve(rootDir, 'design-system.html'),
+          shop: resolve(rootDir, 'shop.html'),
+          product: resolve(rootDir, 'product.html'),
+          cart: resolve(rootDir, 'cart.html'),
+          wishlist: resolve(rootDir, 'wishlist.html'),
+          login: resolve(rootDir, 'login.html'),
+          register: resolve(rootDir, 'register.html'),
+          forgotPassword: resolve(rootDir, 'forgot-password.html'),
+          account: resolve(rootDir, 'account.html'),
+          checkout: resolve(rootDir, 'checkout.html'),
+          orderConfirmation: resolve(rootDir, 'order-confirmation.html'),
+          adminDashboard: resolve(rootDir, 'admin-dashboard.html'),
+        },
       },
     },
-  },
-};
+  };
 });

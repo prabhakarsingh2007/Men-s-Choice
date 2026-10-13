@@ -234,6 +234,18 @@ class Order(models.Model):
     delivery_estimate_text = models.CharField(max_length=200, blank=True, default='')
     delivery_time_window = models.CharField(max_length=100, blank=True, default='10:00 AM – 7:00 PM')
 
+    # Shiprocket Logistics Integration (Phase 2A)
+    # Strictly backward-compatible nullable/defaulted attributes
+    shiprocket_order_id = models.CharField(max_length=100, blank=True, default='', db_index=True)
+    shiprocket_shipment_id = models.CharField(max_length=100, blank=True, default='', db_index=True)
+    shiprocket_awb = models.CharField(max_length=100, blank=True, default='', db_index=True)
+    shiprocket_courier_name = models.CharField(max_length=100, blank=True, default='')
+    shiprocket_courier_id = models.CharField(max_length=50, blank=True, default='')
+    shiprocket_status = models.CharField(max_length=100, blank=True, default='')
+    shiprocket_tracking_url = models.CharField(max_length=500, blank=True, default='')
+    shiprocket_label_url = models.CharField(max_length=500, blank=True, default='')
+    shiprocket_manifest_url = models.CharField(max_length=500, blank=True, default='')
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

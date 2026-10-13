@@ -13,7 +13,9 @@ from .views import (
     AdminOrderStatusUpdateView, AdminReportView, AdminExportOrdersCSVView,
     AdminCategoryListCreateView, ProductReviewListCreateView, ReviewDetailView,
     AdminReviewListView, PublicFeaturedReviewsView, NewsletterSubscribeView,
-    AdminCustomerListView
+    AdminCustomerListView,
+    ShippingServiceabilityView, AdminShiprocketShipView, OrderTrackingView,
+    ShiprocketWebhookView
 )
 
 urlpatterns = [
@@ -78,6 +80,13 @@ urlpatterns = [
     path('admin/customers/', AdminCustomerListView.as_view(), name='admin_customer_list'),
     path('admin/reviews/', AdminReviewListView.as_view(), name='admin_review_list'),
     path('admin/reviews/<int:review_id>/', AdminReviewListView.as_view(), name='admin_review_detail'),
+
+    # Shiprocket Logistics & Tracking (Phase 2B)
+    path('shipping/check-serviceability/', ShippingServiceabilityView.as_view(), name='shipping_serviceability'),
+    path('orders/<str:order_number>/tracking/', OrderTrackingView.as_view(), name='order_tracking'),
+    path('admin/orders/<str:order_number>/shiprocket-ship/', AdminShiprocketShipView.as_view(), name='admin_shiprocket_ship'),
+    path('shipping/shiprocket/webhook/', ShiprocketWebhookView.as_view(), name='shiprocket_webhook'),
 ]
+
 
 

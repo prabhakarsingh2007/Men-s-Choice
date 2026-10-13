@@ -347,3 +347,197 @@ class ShippingApiTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, 'CANCELLED')
+        self.assertFalse(res.json().get('status_changed'))
+
+    @override_settings(SHIPROCKET_WEBHOOK_TOKEN='secret_webhook_token_123')
+    def test_webhook_duplicate_events_idempotent(self):
+        """Duplicate webhook deliveries must not duplicate status history or re-trigger transitions."""
+        self.order.shiprocket_awb = 'MC-AWB-DUP-TEST'
+        self.order.status = 'PROCESSING'
+        self.order.save()
+
+        url = reverse('shiprocket_webhook')
+        headers = {'HTTP_X_SHIPROCKET_TOKEN': 'secret_webhook_token_123'}
+        payload = {'awb': 'MC-AWB-DUP-TEST', 'current_status': 'PICKED UP'}
+
+        # 1st Event Delivery
+        res1 = self.client.post(url, data=payload, content_type='application/json', **headers)
+        self.assertEqual(res1.status_code, 200)
+        self.assertTrue(res1.json().get('status_changed'))
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'SHIPPED')
+        initial_history_count = self.order.status_history.count()
+
+        # 2nd Duplicate Event Delivery
+        res2 = self.client.post(url, data=payload, content_type='application/json', **headers)
+        self.assertEqual(res2.status_code, 200)
+        self.assertFalse(res2.json().get('status_changed'))
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'SHIPPED')
+        self.assertEqual(self.order.status_history.count(), initial_history_count, "Duplicate webhook must not append duplicate history records")
+
+    @override_settings(SHIPROCKET_WEBHOOK_TOKEN='secret_webhook_token_123')
+    def test_webhook_delivered_order_protection(self):
+        """An already DELIVERED order must never regress or reopen via webhook scans."""
+        self.order.shiprocket_awb = 'MC-AWB-DELIV-PROT'
+        self.order.status = 'DELIVERED'
+        self.order.shiprocket_status = 'DELIVERED'
+        self.order.save()
+
+        url = reverse('shiprocket_webhook')
+        headers = {'HTTP_X_SHIPROCKET_TOKEN': 'secret_webhook_token_123'}
+
+        # Attempt to deliver earlier scan (e.g. OUT FOR DELIVERY or PICKED UP)
+        payload = {'awb': 'MC-AWB-DELIV-PROT', 'current_status': 'OUT FOR DELIVERY'}
+        res = self.client.post(url, data=payload, content_type='application/json', **headers)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(res.json().get('status_changed'))
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'DELIVERED')
+        self.assertEqual(self.order.shiprocket_status, 'DELIVERED')
+
+    @override_settings(SHIPROCKET_WEBHOOK_TOKEN='secret_webhook_token_123')
+    def test_webhook_payment_status_independence(self):
+        """Shipping webhooks must never alter order payment_status."""
+        self.order.shiprocket_awb = 'MC-AWB-PAY-INDEP'
+        self.order.status = 'PROCESSING'
+        self.order.payment_status = 'UNPAID'
+        self.order.payment_method = 'COD'
+        self.order.save()
+
+        url = reverse('shiprocket_webhook')
+        headers = {'HTTP_X_SHIPROCKET_TOKEN': 'secret_webhook_token_123'}
+
+        # Transition to DELIVERED
+        payload = {'awb': 'MC-AWB-PAY-INDEP', 'current_status': 'DELIVERED'}
+        res = self.client.post(url, data=payload, content_type='application/json', **headers)
+        self.assertEqual(res.status_code, 200)
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'DELIVERED')
+        self.assertEqual(self.order.payment_status, 'UNPAID', "Payment status must remain independent from logistics webhook transitions")
+
+    def test_guest_order_tracking_authorization(self):
+        """Guest order tracking must enforce session or phone/email verification."""
+        guest_user = User.objects.create_user(
+            username='guest_buyer_9901',
+            email='guest@example.com'
+        )
+        guest_user.set_unusable_password()
+        guest_user.save()
+
+        guest_order = Order.objects.create(
+            user=guest_user,
+            order_number='MC-ORD-GUEST-9901',
+            subtotal=Decimal('999.00'),
+            delivery_charge=Decimal('0.00'),
+            discount=Decimal('0.00'),
+            total_amount=Decimal('999.00'),
+            status='PROCESSING',
+            payment_status='UNPAID',
+            payment_method='COD',
+            shipping_name='Guest Buyer',
+            shipping_phone='9811122233',
+            shipping_pincode='110001',
+            shipping_city='New Delhi',
+            shipping_state='Delhi',
+            shipping_address='Connaught Place',
+            shiprocket_awb='MC-AWB-GUEST-01'
+        )
+
+        url = reverse('order_tracking', kwargs={'order_number': guest_order.order_number})
+
+        # 1. Unauthenticated requester without session or query credentials -> 401 Unauthorized
+        res_anon = self.client.get(url)
+        self.assertEqual(res_anon.status_code, 401)
+
+        # 2. Unauthenticated requester with matching phone verification -> 200 OK
+        res_phone = self.client.get(url + '?phone=9811122233')
+        self.assertEqual(res_phone.status_code, 200)
+        self.assertTrue(res_phone.json()['has_shipment'])
+
+        # 3. Unauthenticated requester with mismatched phone verification -> 401 Unauthorized
+        res_wrong_phone = self.client.get(url + '?phone=9999999999')
+        self.assertEqual(res_wrong_phone.status_code, 401)
+
+        # 4. Requester with guest session authorization -> 200 OK
+        session = self.client.session
+        session['guest_orders'] = [guest_order.order_number]
+        session.save()
+
+        res_session = self.client.get(url)
+        self.assertEqual(res_session.status_code, 200)
+        self.assertEqual(res_session.json()['order_number'], guest_order.order_number)
+
+    def test_tracking_data_privacy(self):
+        """Tracking endpoint must never leak sensitive phone, address, or payment credentials."""
+        self.client.force_login(self.customer_user)
+        self.order.shiprocket_awb = 'MC-AWB-PRIVACY-01'
+        self.order.save()
+
+        url = reverse('order_tracking', kwargs={'order_number': self.order.order_number})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+
+        # Sensitive customer PII must NOT be present in tracking response
+        self.assertNotIn('shipping_phone', data)
+        self.assertNotIn('shipping_address', data)
+        self.assertNotIn('customer_email', data)
+        self.assertNotIn('razorpay_order_id', data)
+        self.assertNotIn('razorpay_payment_id', data)
+        self.assertNotIn('razorpay_signature', data)
+
+        # Permitted logistics fields must be present
+        self.assertIn('destination_city', data)
+        self.assertIn('destination_pincode', data)
+        self.assertIn('is_simulated', data)
+        self.assertTrue(data['is_simulated'])
+
+    def test_cod_versus_unpaid_prepaid_dispatch(self):
+        """COD orders can be booked while unpaid; Prepaid orders require verified payment."""
+        self.client.force_login(self.staff_user)
+
+        # Case A: COD Order (UNPAID) -> Can be dispatched
+        self.order.payment_method = 'COD'
+        self.order.payment_status = 'UNPAID'
+        self.order.shiprocket_awb = ''
+        self.order.save()
+
+        url = reverse('admin_shiprocket_ship', kwargs={'order_number': self.order.order_number})
+        res_cod = self.client.post(url)
+        self.assertEqual(res_cod.status_code, 200)
+        self.assertTrue(res_cod.json()['success'])
+
+        # Case B: Prepaid Order (UNPAID) -> Booking blocked
+        prepaid_order = Order.objects.create(
+            user=self.customer_user,
+            order_number='MC-ORD-PREPAID-TEST',
+            subtotal=Decimal('1500.00'),
+            delivery_charge=Decimal('0.00'),
+            discount=Decimal('0.00'),
+            total_amount=Decimal('1500.00'),
+            status='AWAITING_PAYMENT',
+            payment_status='UNPAID',
+            payment_method='RAZORPAY',
+            shipping_name='Test Prepaid',
+            shipping_phone='9876543210',
+            shipping_pincode='560001',
+            shipping_city='Bengaluru',
+            shipping_state='Karnataka',
+            shipping_address='Indiranagar'
+        )
+        url_prepaid = reverse('admin_shiprocket_ship', kwargs={'order_number': prepaid_order.order_number})
+        res_prepaid_unpaid = self.client.post(url_prepaid)
+        self.assertEqual(res_prepaid_unpaid.status_code, 400)
+        self.assertIn('unpaid', res_prepaid_unpaid.json()['message'].lower())
+
+        # Case C: Prepaid Order (PAID) -> Booking permitted
+        prepaid_order.payment_status = 'PAID'
+        prepaid_order.status = 'PROCESSING'
+        prepaid_order.save()
+
+        res_prepaid_paid = self.client.post(url_prepaid)
+        self.assertEqual(res_prepaid_paid.status_code, 200)
+        self.assertTrue(res_prepaid_paid.json()['success'])

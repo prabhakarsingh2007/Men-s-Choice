@@ -167,12 +167,12 @@ class MockShiprocketService(BaseShiprocketService):
             'current_status': 'BOOKED_AND_MANIFESTED',
             'scans': [
                 {
-                    'activity': 'Shipment Details Manifested & AWB Assigned',
+                    'activity': '[Simulated] Shipment Details Manifested & AWB Assigned',
                     'location': 'Bengaluru Hub',
                     'date': now_str
                 },
                 {
-                    'activity': 'Order Packed at Warehouse',
+                    'activity': '[Simulated] Order Packed at Fulfillment Center',
                     'location': 'MEN\'S CHOICE Central Fulfillment',
                     'date': now_str
                 }

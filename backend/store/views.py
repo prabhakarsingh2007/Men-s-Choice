@@ -2238,8 +2238,19 @@ class OrderTrackingView(APIView):
         else:
             session_orders = request.session.get('guest_orders', [])
             is_recent_guest = order_number in session_orders
-            is_guest_account = not order.user.has_usable_password() if order.user else True
-            if not is_recent_guest and not is_guest_account:
+
+            # Guest authorization verification via active session or matching phone/email parameters
+            auth_phone = str(request.query_params.get('phone', '')).strip().replace(' ', '')
+            auth_email = str(request.query_params.get('email', '')).strip().lower()
+
+            phone_matches = bool(auth_phone and order.shipping_phone and auth_phone == order.shipping_phone.replace(' ', ''))
+            email_matches = bool(auth_email and (
+                (order.user and order.user.email and auth_email == order.user.email.lower()) or
+                (hasattr(order, 'shipping_email') and auth_email == getattr(order, 'shipping_email', '').lower())
+            ))
+
+            is_authorized = is_recent_guest or phone_matches or email_matches
+            if not is_authorized:
                 return Response({'success': False, 'message': 'Authentication required to view tracking for this order.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         # Response payload: Privacy-safe logistics data only
@@ -2281,7 +2292,8 @@ class OrderTrackingView(APIView):
             'tracking_url': order.shiprocket_tracking_url,
             'current_status': track_res.get('current_status', order.shiprocket_status or 'IN_TRANSIT'),
             'scans': track_res.get('scans', []),
-            'message': 'Live tracking information retrieved.'
+            'is_simulated': track_res.get('is_mock', False),
+            'message': 'Simulated logistics tracking data (Testing Mode).' if track_res.get('is_mock') else 'Live tracking information retrieved.'
         })
 
 
@@ -2289,7 +2301,8 @@ class ShiprocketWebhookView(APIView):
     """
     POST /api/shipping/shiprocket/webhook/
     Webhook receiver for Shiprocket tracking and milestone updates.
-    Enforces secure constant-time token comparison and idempotent transitions.
+    Enforces secure constant-time token comparison, idempotent transitions,
+    and protection against out-of-order or duplicate events.
     """
     permission_classes = [permissions.AllowAny]
 
@@ -2346,8 +2359,24 @@ class ShiprocketWebhookView(APIView):
             'CANCELLED': 99
         }
 
-        # Safe mapping of Shiprocket events to order status
-        # Only confirmed courier pickup transitions to SHIPPED!
+        # Shiprocket Metadata Rank Hierarchy (protects against retrograde milestone updates)
+        SR_STATUS_RANK = {
+            'NEW': 0,
+            'MANIFEST_GENERATED': 1,
+            'BOOKED': 1,
+            'BOOKED_AND_MANIFESTED': 1,
+            'PICKED UP': 2,
+            'PICKED_UP': 2,
+            'IN TRANSIT': 3,
+            'IN_TRANSIT': 3,
+            'SHIPPED': 3,
+            'REACHED_DESTINATION': 4,
+            'OUT FOR DELIVERY': 5,
+            'OUT_FOR_DELIVERY': 5,
+            'DELIVERED': 6,
+        }
+
+        # Safe mapping of Shiprocket events to order fulfillment status
         target_order_status = None
         if new_status_raw in ['PICKED UP', 'PICKED_UP', 'IN TRANSIT', 'IN_TRANSIT', 'SHIPPED']:
             target_order_status = 'SHIPPED'
@@ -2361,12 +2390,21 @@ class ShiprocketWebhookView(APIView):
                 order = Order.objects.select_for_update().get(id=order.id)
                 old_status = order.status
 
-                # Never alter a cancelled order via webhook
-                if old_status == 'CANCELLED':
-                    return Response({'success': True, 'message': 'Order is cancelled. Webhook logged without status change.'})
+                # Strict Rule: Cancelled and Delivered orders must NEVER be reopened or modified by webhooks
+                if old_status in ['CANCELLED', 'DELIVERED']:
+                    return Response({
+                        'success': True,
+                        'message': f"Order #{order.order_number} is already {old_status.lower()}. Webhook acknowledged without status modification.",
+                        'status_changed': False,
+                        'current_status': old_status
+                    }, status=status.HTTP_200_OK)
 
-                # Update Shiprocket metadata
-                order.shiprocket_status = new_status_raw
+                # Update Shiprocket metadata only if not retrograde
+                current_sr_rank = SR_STATUS_RANK.get(order.shiprocket_status, 0)
+                new_sr_rank = SR_STATUS_RANK.get(new_status_raw, 0)
+                if new_sr_rank >= current_sr_rank:
+                    order.shiprocket_status = new_status_raw
+
                 if courier_name and not order.shiprocket_courier_name:
                     order.shiprocket_courier_name = courier_name
                 if awb_code and not order.shiprocket_awb:

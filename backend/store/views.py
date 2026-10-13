@@ -6,7 +6,7 @@ import string
 import datetime
 from decimal import Decimal
 import razorpay
-from django.db import transaction
+from django.db import transaction, connection, DatabaseError
 from django.http import HttpResponse
 from django.conf import settings
 from rest_framework import status, permissions
@@ -108,6 +108,39 @@ class CSRFTokenView(APIView):
             'success': True,
             'csrfToken': token
         })
+
+
+class HealthCheckView(APIView):
+    """
+    GET /api/health/
+    Lightweight health probe endpoint for container orchestrators and load balancers.
+    Checks database connectivity and returns HTTP 200 (healthy) or HTTP 503 (unhealthy).
+    Does NOT leak internal credentials, stack traces, or server paths.
+    """
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = []
+
+    def get(self, request):
+        now_iso = timezone.now().isoformat()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1;")
+                row = cursor.fetchone()
+                if not row or row[0] != 1:
+                    raise DatabaseError("Database returned unexpected response.")
+            return Response({
+                'status': 'healthy',
+                'database': 'connected',
+                'timestamp': now_iso,
+            }, status=status.HTTP_200_OK)
+        except Exception:
+            logger.error("Health check failed: database connectivity error.")
+            return Response({
+                'status': 'unhealthy',
+                'database': 'disconnected',
+                'timestamp': now_iso,
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
 class UserProfileView(APIView):

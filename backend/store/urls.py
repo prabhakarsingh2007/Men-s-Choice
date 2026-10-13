@@ -1,7 +1,7 @@
 from django.urls import path
 from .views import (
     RegisterView, LoginView, LogoutView, UserProfileView, CSRFTokenView,
-    ChangePasswordView, PasswordResetView,
+    ChangePasswordView, PasswordResetView, HealthCheckView,
     CategoryListView, ProductListView, ProductDetailView,
     CartView, AddToCartView, UpdateCartItemView, ClearCartView,
     WishlistView, ToggleWishlistView, AddressListCreateView, AddressDetailView,
@@ -19,6 +19,9 @@ from .views import (
 )
 
 urlpatterns = [
+    # System Health Probe (Phase 2K)
+    path('health/', HealthCheckView.as_view(), name='health_check'),
+
     # Auth Endpoints
     path('auth/csrf/', CSRFTokenView.as_view(), name='auth_csrf'),
     path('auth/register/', RegisterView.as_view(), name='auth_register'),

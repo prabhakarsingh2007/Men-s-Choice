@@ -13,6 +13,8 @@ from rest_framework import status, permissions
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from .throttling import LoginRateThrottle, PasswordResetRateThrottle, RegisterRateThrottle
 from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
 from django.middleware.csrf import get_token
@@ -42,6 +44,7 @@ from .serializers import (
 
 class RegisterView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [RegisterRateThrottle, AnonRateThrottle]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -62,6 +65,7 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [LoginRateThrottle, AnonRateThrottle]
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -166,6 +170,7 @@ class ChangePasswordView(APIView):
 
 class PasswordResetView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [PasswordResetRateThrottle, AnonRateThrottle]
 
     def post(self, request):
         email = request.data.get('email')
@@ -618,53 +623,94 @@ class CreateOrderView(APIView):
         else:
             return Response({'success': False, 'message': 'Delivery address is required to place an order.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 3. Resolve Items to Process (DB Cart items or explicit payload items)
+        # 3. Resolve Items to Process (Explicit payload items prioritized over DB Cart items)
         items_to_process = []
-        if cart_items:
-            for ci in cart_items:
-                items_to_process.append({
-                    'product': ci.product,
-                    'size': ci.size,
-                    'color': ci.color,
-                    'quantity': ci.quantity
-                })
-        else:
-            for pi in payload_items:
+        if payload_items:
+            if not isinstance(payload_items, list) or len(payload_items) == 0:
+                return Response({'success': False, 'message': 'Invalid items in order request.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            for idx, pi in enumerate(payload_items):
+                if not isinstance(pi, dict):
+                    return Response({'success': False, 'message': f'Invalid item format at item #{idx + 1}.'}, status=status.HTTP_400_BAD_REQUEST)
+
                 prod_id = pi.get('product_id') or pi.get('productId') or pi.get('id')
-                size = str(pi.get('size', '32'))
-                color = str(pi.get('color', 'Standard'))
-                qty = int(pi.get('quantity', 1))
-                if qty <= 0:
-                    continue
+                if not prod_id:
+                    return Response({'success': False, 'message': f'Product ID is required for item #{idx + 1}.'}, status=status.HTTP_400_BAD_REQUEST)
+
+                # Validate quantity independently
+                raw_qty = pi.get('quantity', 1)
+                try:
+                    qty = int(raw_qty)
+                    if qty <= 0:
+                        raise ValueError()
+                except (ValueError, TypeError):
+                    return Response({'success': False, 'message': f'Quantity for item #{idx + 1} must be a positive integer.'}, status=status.HTTP_400_BAD_REQUEST)
+
+                # Authoritative product lookup: primary key, exact slug, or variant SKU only
                 prod = None
                 if isinstance(prod_id, int) or (isinstance(prod_id, str) and str(prod_id).isdigit()):
                     prod = Product.objects.filter(pk=int(prod_id)).first()
-                if not prod and prod_id:
-                    prod = Product.objects.filter(slug=str(prod_id)).first()
-                if not prod and prod_id:
-                    variant = ProductVariant.objects.filter(sku__iexact=str(prod_id)).first()
+                if not prod and isinstance(prod_id, str) and str(prod_id).strip():
+                    prod = Product.objects.filter(slug=str(prod_id).strip()).first()
+                if not prod and isinstance(prod_id, str) and str(prod_id).strip():
+                    variant = ProductVariant.objects.filter(sku__iexact=str(prod_id).strip()).select_related('product').first()
                     if variant:
                         prod = variant.product
-                if not prod and prod_id:
-                    # Match by category substring if sample product ID like mc-jackets-001
-                    for cat_name in ['Jackets', 'Jeans', 'Shirts', 'T-Shirts', 'Trousers']:
-                        if cat_name.lower().replace('-', '') in str(prod_id).lower().replace('-', ''):
-                            prod = Product.objects.filter(category__name__iexact=cat_name, is_archived=False).first()
-                            if prod:
-                                break
-                if not prod:
-                    prod = Product.objects.filter(is_archived=False).first()
 
+                # STRICT: No fuzzy category fallback, no first available product fallback
                 if not prod:
-                    return Response({'success': False, 'message': f"Product '{prod_id}' not found in catalog."}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response({
+                        'success': False,
+                        'message': f"Product '{prod_id}' not found in catalog or invalid."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
                 if prod.is_archived:
-                    return Response({'success': False, 'message': f"Product '{prod.name}' is archived and no longer available."}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response({
+                        'success': False,
+                        'message': f"Product '{prod.name}' is archived and no longer available."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                size = str(pi.get('size', '32')).strip() or '32'
+                color = str(pi.get('color', 'Standard')).strip() or 'Standard'
+
                 items_to_process.append({
                     'product': prod,
                     'size': size,
                     'color': color,
                     'quantity': qty
                 })
+        elif cart_items:
+            for idx, ci in enumerate(cart_items):
+                if not ci.product:
+                    return Response({
+                        'success': False,
+                        'message': f'Cart item #{idx + 1} references an invalid or deleted product.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                if ci.product.is_archived:
+                    return Response({
+                        'success': False,
+                        'message': f"Product '{ci.product.name}' in your cart is archived and no longer available."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                try:
+                    qty = int(ci.quantity)
+                    if qty <= 0:
+                        raise ValueError()
+                except (ValueError, TypeError):
+                    return Response({
+                        'success': False,
+                        'message': f"Quantity for '{ci.product.name}' in cart must be a positive integer."
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+                items_to_process.append({
+                    'product': ci.product,
+                    'size': ci.size or '32',
+                    'color': ci.color or 'Standard',
+                    'quantity': qty
+                })
+        else:
+            return Response({'success': False, 'message': 'Your shopping cart is empty.'}, status=status.HTTP_400_BAD_REQUEST)
 
         if not items_to_process:
             return Response({'success': False, 'message': 'No valid items found in order request.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -1181,6 +1227,7 @@ class VerifyRazorpayPaymentView(APIView):
 class RazorpayWebhookView(APIView):
     authentication_classes = []  # Webhooks must NOT use session authentication
     permission_classes = [permissions.AllowAny]
+    throttle_classes = []  # Webhooks must NOT be rate throttled
 
     def post(self, request):
         webhook_secret = os.getenv('RAZORPAY_WEBHOOK_SECRET', 'menschoicewebhooksecret123')
@@ -2451,6 +2498,7 @@ class ShiprocketWebhookView(APIView):
     """
     authentication_classes = []  # Webhook does not use session authentication
     permission_classes = [permissions.AllowAny]
+    throttle_classes = []  # Webhooks must NOT be rate throttled
 
     def post(self, request):
         configured_token = getattr(settings, 'SHIPROCKET_WEBHOOK_TOKEN', '') or os.getenv('SHIPROCKET_WEBHOOK_TOKEN', '')

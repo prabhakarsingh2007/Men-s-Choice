@@ -137,6 +137,13 @@ CSRF_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_HTTPONLY = False  # Required so frontend SPA/fetch can read csrftoken cookie to send in X-CSRFToken
 SESSION_SAVE_EVERY_REQUEST = True
 
+# API Rate Limiting / Throttling Settings (Phase 2J)
+DRF_THROTTLE_ANON_RATE = os.getenv('DRF_THROTTLE_ANON_RATE', '60/minute')
+DRF_THROTTLE_USER_RATE = os.getenv('DRF_THROTTLE_USER_RATE', '120/minute')
+DRF_THROTTLE_LOGIN_RATE = os.getenv('DRF_THROTTLE_LOGIN_RATE', '5/minute')
+DRF_THROTTLE_PASSWORD_RESET_RATE = os.getenv('DRF_THROTTLE_PASSWORD_RESET_RATE', '5/minute')
+DRF_THROTTLE_REGISTER_RATE = os.getenv('DRF_THROTTLE_REGISTER_RATE', '10/minute')
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'store.authentication.SafeSessionAuthentication',
@@ -145,6 +152,17 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',
     ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': DRF_THROTTLE_ANON_RATE,
+        'user': DRF_THROTTLE_USER_RATE,
+        'login': DRF_THROTTLE_LOGIN_RATE,
+        'password_reset': DRF_THROTTLE_PASSWORD_RESET_RATE,
+        'register': DRF_THROTTLE_REGISTER_RATE,
+    },
 }
 
 # Shiprocket Integration Settings

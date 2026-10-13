@@ -541,3 +541,99 @@ class ShippingApiTests(TestCase):
         res_prepaid_paid = self.client.post(url_prepaid)
         self.assertEqual(res_prepaid_paid.status_code, 200)
         self.assertTrue(res_prepaid_paid.json()['success'])
+
+    # --------------------------------------------------------------------------
+    # 6. ORDER DETAIL VIEW AUTHORIZATION & PRIVACY TESTS (BLOCKER B-04)
+    # --------------------------------------------------------------------------
+    def test_order_detail_registered_owner_access(self):
+        """Authenticated owner can access their order details."""
+        self.client.force_login(self.customer_user)
+        url = reverse('order_detail', kwargs={'order_number': self.order.order_number})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['order']['order_number'], self.order.order_number)
+
+    def test_order_detail_unauthorized_customer_forbidden(self):
+        """Authenticated user who does not own the order is forbidden (403)."""
+        self.client.force_login(self.other_customer)
+        url = reverse('order_detail', kwargs={'order_number': self.order.order_number})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 403)
+        self.assertIn('permission', res.json()['message'].lower())
+
+    def test_order_detail_anonymous_unauthorized_rejected(self):
+        """Unauthenticated user with only an order number is strictly rejected (401)."""
+        url = reverse('order_detail', kwargs={'order_number': self.order.order_number})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 401)
+        self.assertTrue(any(phrase in res.json()['message'].lower() for phrase in ['log in', 'authentication required']))
+
+    def test_order_detail_guest_authorization_matrix(self):
+        """Guest orders require session authorization or explicit phone/email verification."""
+        guest_user = User.objects.create_user(
+            username='guest_shopper_8801',
+            email='guest88@example.com'
+        )
+        guest_user.set_unusable_password()
+        guest_user.save()
+
+        guest_order = Order.objects.create(
+            user=guest_user,
+            order_number='MC-ORD-GUEST-8801',
+            subtotal=Decimal('1299.00'),
+            delivery_charge=Decimal('0.00'),
+            discount=Decimal('0.00'),
+            total_amount=Decimal('1299.00'),
+            status='PROCESSING',
+            payment_status='UNPAID',
+            payment_method='COD',
+            shipping_name='Guest Shopper',
+            shipping_phone='9822334455',
+            shipping_pincode='560001',
+            shipping_city='Bengaluru',
+            shipping_state='Karnataka',
+            shipping_address='Indiranagar 100ft Rd'
+        )
+
+        url = reverse('order_detail', kwargs={'order_number': guest_order.order_number})
+
+        # 1. Anonymous request without session or params -> 401 Unauthorized
+        res_anon = self.client.get(url)
+        self.assertEqual(res_anon.status_code, 401)
+
+        # 2. Anonymous request with mismatched phone -> 401 Unauthorized
+        res_bad_phone = self.client.get(url + '?phone=9999999999')
+        self.assertEqual(res_bad_phone.status_code, 401)
+
+        # 3. Anonymous request with matching phone -> 200 OK
+        res_good_phone = self.client.get(url + '?phone=9822334455')
+        self.assertEqual(res_good_phone.status_code, 200)
+        self.assertEqual(res_good_phone.json()['order']['order_number'], guest_order.order_number)
+
+        # 4. Anonymous request with active checkout session -> 200 OK
+        session = self.client.session
+        session['guest_orders'] = [guest_order.order_number]
+        session.save()
+        res_session = self.client.get(url)
+        self.assertEqual(res_session.status_code, 200)
+
+    def test_order_detail_registered_order_cannot_bypass_via_phone(self):
+        """A registered user's order cannot be accessed by unauthenticated phone query."""
+        # self.order belongs to self.customer_user (has usable password)
+        url = reverse('order_detail', kwargs={'order_number': self.order.order_number})
+        res = self.client.get(url + f"?phone={self.order.shipping_phone}")
+        self.assertEqual(res.status_code, 401)
+        self.assertIn('log in', res.json()['message'].lower())
+
+    def test_order_detail_does_not_expose_razorpay_signature(self):
+        """OrderDetailView must not serialize internal razorpay_signature tokens."""
+        self.client.force_login(self.customer_user)
+        self.order.razorpay_signature = 'secret_test_sig_123456789'
+        self.order.save()
+
+        url = reverse('order_detail', kwargs={'order_number': self.order.order_number})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        order_data = res.json()['order']
+        self.assertNotIn('razorpay_signature', order_data)
+

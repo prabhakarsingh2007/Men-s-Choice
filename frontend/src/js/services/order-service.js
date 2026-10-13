@@ -3,18 +3,14 @@
  * Interacts with Django REST Framework order & Razorpay payment endpoints.
  */
 
-const API_BASE = '/api';
+import { fetchWithAuth, API_BASE } from './api.js';
 
 /**
  * Fetch customer's saved addresses
  */
 export async function getSavedAddresses() {
   try {
-    const res = await fetch(`${API_BASE}/addresses/`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-    });
+    const res = await fetchWithAuth('/addresses/');
     if (!res.ok) return [];
     const data = await res.json();
     return data.success ? data.addresses : [];
@@ -28,10 +24,8 @@ export async function getSavedAddresses() {
  * Create a new saved address
  */
 export async function createAddress(addressData) {
-  const res = await fetch(`${API_BASE}/addresses/`, {
+  const res = await fetchWithAuth('/addresses/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify(addressData),
   });
   const data = await res.json();
@@ -49,10 +43,8 @@ export async function createAddress(addressData) {
  * Update an existing address
  */
 export async function updateAddress(addressId, addressData) {
-  const res = await fetch(`${API_BASE}/addresses/${addressId}/`, {
+  const res = await fetchWithAuth(`/addresses/${addressId}/`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify(addressData),
   });
   const data = await res.json();
@@ -67,10 +59,8 @@ export async function updateAddress(addressId, addressData) {
  * Delete a saved address
  */
 export async function deleteAddress(addressId) {
-  const res = await fetch(`${API_BASE}/addresses/${addressId}/`, {
+  const res = await fetchWithAuth(`/addresses/${addressId}/`, {
     method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
   });
   const data = await res.json();
   return { success: data.success, addresses: data.addresses || [] };
@@ -88,10 +78,8 @@ export async function createOrder({ addressId = null, addressData = null, paymen
   if (email) payload.email = email;
   if (items && items.length) payload.items = items;
 
-  const res = await fetch(`${API_BASE}/orders/create/`, {
+  const res = await fetchWithAuth('/orders/create/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify(payload),
   });
 
@@ -111,11 +99,7 @@ export async function createOrder({ addressId = null, addressData = null, paymen
  */
 export async function getCustomerOrders() {
   try {
-    const res = await fetch(`${API_BASE}/orders/`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-    });
+    const res = await fetchWithAuth('/orders/');
     if (res.status === 401) {
       return { success: false, unauthorized: true, orders: [] };
     }
@@ -135,11 +119,7 @@ export async function getCustomerOrders() {
  * Fetch single Order Details: GET /api/orders/<order_number>/
  */
 export async function getOrderDetails(orderNumber) {
-  const res = await fetch(`${API_BASE}/orders/${orderNumber}/`, {
-    method: 'GET',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-  });
+  const res = await fetchWithAuth(`/orders/${orderNumber}/`);
   const data = await res.json();
   if (res.ok && data.success) {
     return { success: true, order: data.order };
@@ -153,10 +133,8 @@ export async function getOrderDetails(orderNumber) {
  */
 export async function cancelOrder(orderNumber, reason = '') {
   try {
-    const res = await fetch(`${API_BASE}/orders/${orderNumber}/cancel/`, {
+    const res = await fetchWithAuth(`/orders/${orderNumber}/cancel/`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify({ reason }),
     });
     const data = await res.json().catch(() => ({}));
@@ -174,10 +152,8 @@ export async function cancelOrder(orderNumber, reason = '') {
  * Create Razorpay Order: POST /api/payments/create-razorpay-order/
  */
 export async function createRazorpayOrder(orderNumber) {
-  const res = await fetch(`${API_BASE}/payments/create-razorpay-order/`, {
+  const res = await fetchWithAuth('/payments/create-razorpay-order/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify({ order_number: orderNumber }),
   });
   const data = await res.json();
@@ -192,10 +168,8 @@ export async function createRazorpayOrder(orderNumber) {
  * Verify Razorpay Signature: POST /api/payments/verify-signature/
  */
 export async function verifyRazorpayPayment({ orderNumber, razorpayOrderId, razorpayPaymentId, razorpaySignature }) {
-  const res = await fetch(`${API_BASE}/payments/verify-signature/`, {
+  const res = await fetchWithAuth('/payments/verify-signature/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify({
       order_number: orderNumber,
       razorpay_order_id: razorpayOrderId,
@@ -220,11 +194,7 @@ export async function getOrderTracking(orderNumber) {
     return { success: false, message: 'No order reference provided.' };
   }
   try {
-    const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(orderNumber)}/tracking/`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-    });
+    const res = await fetchWithAuth(`/orders/${encodeURIComponent(orderNumber)}/tracking/`);
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
       return {
@@ -271,11 +241,7 @@ export async function checkShippingServiceability(pincode) {
     return { success: false, message: 'Pincode is required.' };
   }
   try {
-    const res = await fetch(`${API_BASE}/shipping/check-serviceability/?pincode=${encodeURIComponent(pincode)}`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-    });
+    const res = await fetchWithAuth(`/shipping/check-serviceability/?pincode=${encodeURIComponent(pincode)}`);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       return {

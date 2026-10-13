@@ -151,8 +151,9 @@ class MockShiprocketService(BaseShiprocketService):
             'awb_code': mock_awb,
             'courier_name': mock_courier_name,
             'courier_company_id': courier_id or '10',
-            'tracking_url': f"https://shiprocket.co/tracking/{mock_awb}",
-            'label_url': f"https://shiprocket.co/mock-label/{mock_awb}.pdf"
+            'tracking_url': f"https://mock-logistics.menschoice.in/tracking/{mock_awb}",
+            'label_url': f"https://mock-logistics.menschoice.in/mock-label/{mock_awb}.pdf",
+            'manifest_url': f"https://mock-logistics.menschoice.in/mock-manifest/{mock_awb}.pdf"
         }
 
     def track_awb(self, awb_code: str) -> dict:
@@ -337,7 +338,10 @@ class LiveShiprocketService(BaseShiprocketService):
                 'is_mock': False,
                 'awb_code': response_data.get('awb_code', ''),
                 'courier_name': response_data.get('courier_name', ''),
-                'courier_company_id': response_data.get('courier_company_id', ''),
+                'courier_company_id': str(response_data.get('courier_company_id', '')),
+                'tracking_url': response_data.get('tracking_url', ''),
+                'label_url': response_data.get('label_url', ''),
+                'manifest_url': response_data.get('manifest_url', ''),
                 'raw': data
             }
         except Exception as e:
@@ -352,15 +356,26 @@ class LiveShiprocketService(BaseShiprocketService):
             res = requests.get(url, headers=self._get_headers(), timeout=self.timeout)
             res.raise_for_status()
             data = res.json()
+            tracking_data = data.get('tracking_data', {})
+            track_scans = tracking_data.get('shipment_track_activities') or []
             return {
                 'success': True,
                 'is_mock': False,
                 'awb_code': awb_code,
+                'current_status': tracking_data.get('shipment_status', 'IN_TRANSIT'),
+                'scans': track_scans,
                 'data': data
             }
         except Exception as e:
             logger.error(f"[ShiprocketLive] Tracking error: {str(e)}")
-            return {'success': False, 'message': str(e)}
+            return {
+                'success': False,
+                'is_mock': False,
+                'awb_code': awb_code,
+                'current_status': 'UNAVAILABLE',
+                'scans': [],
+                'message': f"Live tracking information is currently unavailable from courier partner: {str(e)}"
+            }
 
     def cancel_shipment(self, shiprocket_order_id: str) -> dict:
         import requests

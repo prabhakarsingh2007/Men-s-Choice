@@ -3,7 +3,7 @@
  * Connected to live Django REST Framework backend API.
  */
 
-const API_BASE = '/api';
+import { fetchWithAuth, API_BASE } from './api.js';
 
 const authListeners = [];
 let currentSessionUser = null;
@@ -107,10 +107,8 @@ export function isStaffUser() {
  * Login user via Django session API: POST /api/auth/login/
  */
 export async function loginUser({ email, password }) {
-  const res = await fetch(`${API_BASE}/auth/login/`, {
+  const res = await fetchWithAuth('/auth/login/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify({ email, password }),
   });
 
@@ -141,10 +139,8 @@ export async function loginUser({ email, password }) {
  * Register new user via Django API: POST /api/auth/register/
  */
 export async function registerUser({ name, email, phone, password }) {
-  const res = await fetch(`${API_BASE}/auth/register/`, {
+  const res = await fetchWithAuth('/auth/register/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify({ name, email, phone, password }),
   });
 
@@ -178,10 +174,8 @@ export async function registerUser({ name, email, phone, password }) {
  * Password reset request via Django API: POST /api/auth/password-reset/
  */
 export async function requestPasswordReset(email) {
-  const res = await fetch(`${API_BASE}/auth/password-reset/`, {
+  const res = await fetchWithAuth('/auth/password-reset/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify({ email }),
   });
 
@@ -196,10 +190,8 @@ export async function requestPasswordReset(email) {
  * Update Profile via Django API: PATCH /api/auth/profile/
  */
 export async function updateProfile(updatedFields) {
-  const res = await fetch(`${API_BASE}/auth/profile/`, {
+  const res = await fetchWithAuth('/auth/profile/', {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify(updatedFields),
   });
 
@@ -226,10 +218,8 @@ export async function updateProfile(updatedFields) {
  * Change Password via Django API: POST /api/auth/change-password/
  */
 export async function changePassword({ currentPassword, newPassword }) {
-  const res = await fetch(`${API_BASE}/auth/change-password/`, {
+  const res = await fetchWithAuth('/auth/change-password/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify({
       old_password: currentPassword,
       new_password: newPassword,
@@ -257,10 +247,8 @@ export async function changePassword({ currentPassword, newPassword }) {
  */
 export async function logoutUser() {
   try {
-    await fetch(`${API_BASE}/auth/logout/`, {
+    await fetchWithAuth('/auth/logout/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
     });
   } catch (e) {
     console.error('Logout request error:', e);

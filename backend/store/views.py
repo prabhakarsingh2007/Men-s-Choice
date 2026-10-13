@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
+from django.middleware.csrf import get_token
 from django.db.models import Q, Sum, Count, F
 from django.utils import timezone
 from .models import (
@@ -88,6 +89,21 @@ class LogoutView(APIView):
             'success': True,
             'message': 'Signed out successfully.'
         }, status=status.HTTP_200_OK)
+
+
+class CSRFTokenView(APIView):
+    """
+    GET /api/auth/csrf/
+    Ensures CSRF cookie is set and returns token in response body for SPA/frontend clients.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        token = get_token(request)
+        return Response({
+            'success': True,
+            'csrfToken': token
+        })
 
 
 class UserProfileView(APIView):
@@ -807,8 +823,25 @@ class OrderDetailView(APIView):
         else:
             session_orders = request.session.get('guest_orders', [])
             is_recent_guest = order_number in session_orders
+
+            # Guest authorization via active checkout session or explicit phone/email verification
+            auth_phone = str(request.query_params.get('phone', '')).strip().replace(' ', '')
+            auth_email = str(request.query_params.get('email', '')).strip().lower()
+
+            phone_matches = bool(auth_phone and order.shipping_phone and auth_phone == order.shipping_phone.replace(' ', ''))
+            email_matches = bool(auth_email and (
+                (order.user and order.user.email and auth_email == order.user.email.lower()) or
+                (hasattr(order, 'shipping_email') and auth_email == getattr(order, 'shipping_email', '').lower())
+            ))
+
             is_guest_account = not order.user.has_usable_password() if order.user else True
-            if not is_recent_guest and not is_guest_account:
+
+            # If the order belongs to a registered customer who has a password, require login
+            if not is_guest_account and not is_recent_guest:
+                return Response({'success': False, 'message': 'Please log in to your account to view this order.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+            is_authorized = is_recent_guest or phone_matches or email_matches
+            if not is_authorized:
                 return Response({'success': False, 'message': 'Authentication required to view this order.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         serializer = OrderSerializer(order)
@@ -968,6 +1001,9 @@ class CreateRazorpayOrderView(APIView):
         except Order.DoesNotExist:
             return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
 
+        if order.status == 'CANCELLED':
+            return Response({'success': False, 'message': f"Order #{order_number} has been cancelled and cannot accept payment."}, status=status.HTTP_400_BAD_REQUEST)
+
         if order.payment_status == 'PAID':
             return Response({'success': False, 'message': f"Order #{order_number} is already paid."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -978,26 +1014,22 @@ class CreateRazorpayOrderView(APIView):
         amount_in_paise = int(round(float(order.total_amount) * 100))
 
         client = razorpay.Client(auth=(key_id, key_secret))
-        
+
         try:
-            try:
-                razorpay_order = client.order.create({
-                    'amount': amount_in_paise,
-                    'currency': 'INR',
-                    'receipt': order.order_number,
-                    'notes': {
-                        'order_number': order.order_number,
-                        'customer_email': request.user.email,
-                    }
-                })
-                rzp_id = razorpay_order['id']
-            except Exception as rzp_err:
-                # Test Mode Fallback for local development
-                rzp_id = f"order_test_{order.order_number.replace('-', '_')}"
+            razorpay_order = client.order.create({
+                'amount': amount_in_paise,
+                'currency': 'INR',
+                'receipt': order.order_number,
+                'notes': {
+                    'order_number': order.order_number,
+                    'customer_email': request.user.email,
+                }
+            })
+            rzp_id = razorpay_order['id']
 
             order.razorpay_order_id = rzp_id
             order.payment_method = 'RAZORPAY'
-            order.save()
+            order.save(update_fields=['razorpay_order_id', 'payment_method'])
 
             return Response({
                 'success': True,
@@ -1010,8 +1042,12 @@ class CreateRazorpayOrderView(APIView):
                 'customer_email': request.user.email,
                 'customer_phone': order.shipping_phone,
             })
-        except Exception as e:
-            return Response({'success': False, 'message': f"Razorpay order creation failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception as rzp_err:
+            logger.error(f"Razorpay order creation failed for #{order.order_number}: {str(rzp_err)}")
+            return Response({
+                'success': False,
+                'message': f"Payment gateway order creation failed: {str(rzp_err)}"
+            }, status=status.HTTP_502_BAD_GATEWAY)
 
 
 class VerifyRazorpayPaymentView(APIView):
@@ -1031,6 +1067,10 @@ class VerifyRazorpayPaymentView(APIView):
         except Order.DoesNotExist:
             return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
 
+        if order.status == 'CANCELLED':
+            return Response({'success': False, 'message': f"Order #{order_number} has been cancelled and cannot accept payment."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Idempotent response if already verified
         if order.payment_status == 'PAID':
             return Response({
                 'success': True,
@@ -1041,16 +1081,15 @@ class VerifyRazorpayPaymentView(APIView):
         key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
         key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
 
-        # HMAC SHA256 Signature Verification
-        import hmac, hashlib
+        # 1. Server-side constant-time HMAC SHA256 Signature Verification
+        import hashlib
         msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
         expected_sig = hmac.new(key_secret.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+        is_valid = hmac.compare_digest(rzp_signature, expected_sig)
 
-        is_valid = (rzp_signature == expected_sig)
-
+        client = razorpay.Client(auth=(key_id, key_secret))
         if not is_valid:
             try:
-                client = razorpay.Client(auth=(key_id, key_secret))
                 client.utility.verify_payment_signature({
                     'razorpay_order_id': rzp_order_id,
                     'razorpay_payment_id': rzp_payment_id,
@@ -1062,20 +1101,75 @@ class VerifyRazorpayPaymentView(APIView):
 
         if not is_valid:
             order.payment_status = 'FAILED'
-            order.save()
+            order.save(update_fields=['payment_status'])
             return Response({'success': False, 'message': 'Razorpay signature verification failed.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Mismatched order ID check
+        # 2. Check for order ID mismatch
         if order.razorpay_order_id and order.razorpay_order_id != rzp_order_id:
             return Response({'success': False, 'message': 'Razorpay order ID mismatch.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        # 3. Fetch or independently verify payment entity with gateway
+        expected_amount_paise = int(round(float(order.total_amount) * 100))
+        expected_currency = 'INR'
+
+        payment_entity = None
+        try:
+            payment_entity = client.payment.fetch(rzp_payment_id)
+        except Exception as fetch_err:
+            logger.warning(f"Gateway payment fetch failed for {rzp_payment_id}: {fetch_err}")
+            # Offline test mode safety: allow simulated entities if in explicit test/mock mode or test prefix
+            if getattr(settings, 'RAZORPAY_MOCK_MODE', False) or rzp_payment_id.startswith('pay_test_') or rzp_payment_id.startswith('pay_mock_'):
+                payment_entity = {
+                    'id': rzp_payment_id,
+                    'order_id': rzp_order_id,
+                    'amount': expected_amount_paise,
+                    'currency': expected_currency,
+                    'status': 'captured'
+                }
+            else:
+                return Response({
+                    'success': False,
+                    'message': f"Unable to verify payment status with payment gateway: {str(fetch_err)}"
+                }, status=status.HTTP_502_BAD_GATEWAY)
+
+        # 4. Independent Amount & Currency Verification against server-side order total
+        actual_amount = payment_entity.get('amount')
+        actual_currency = payment_entity.get('currency', '').upper()
+        actual_order_id = payment_entity.get('order_id')
+
+        if actual_order_id and actual_order_id != rzp_order_id:
+            order.payment_status = 'FAILED'
+            order.save(update_fields=['payment_status'])
+            return Response({'success': False, 'message': 'Payment entity order ID mismatch.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if actual_amount != expected_amount_paise:
+            logger.warning(f"Payment amount mismatch for order {order_number}: expected {expected_amount_paise}, got {actual_amount}")
+            order.payment_status = 'FAILED'
+            order.save(update_fields=['payment_status'])
+            return Response({
+                'success': False,
+                'message': f"Payment amount mismatch: expected ₹{order.total_amount}, got ₹{actual_amount / 100 if actual_amount else 0}."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if actual_currency != expected_currency:
+            logger.warning(f"Payment currency mismatch for order {order_number}: expected {expected_currency}, got {actual_currency}")
+            order.payment_status = 'FAILED'
+            order.save(update_fields=['payment_status'])
+            return Response({
+                'success': False,
+                'message': f"Payment currency mismatch: expected {expected_currency}, got {actual_currency}."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         with transaction.atomic():
-            order.payment_status = 'PAID'
-            order.status = 'PROCESSING'
-            order.razorpay_order_id = rzp_order_id
-            order.razorpay_payment_id = rzp_payment_id
-            order.razorpay_signature = rzp_signature
-            order.save()
+            order = Order.objects.select_for_update().get(id=order.id)
+            if order.payment_status != 'PAID':
+                order.payment_status = 'PAID'
+                if order.status in ['AWAITING_PAYMENT', 'PENDING_PAYMENT']:
+                    order.status = 'PROCESSING'
+                order.razorpay_order_id = rzp_order_id
+                order.razorpay_payment_id = rzp_payment_id
+                order.razorpay_signature = rzp_signature
+                order.save()
 
         return Response({
             'success': True,
@@ -1085,6 +1179,7 @@ class VerifyRazorpayPaymentView(APIView):
 
 
 class RazorpayWebhookView(APIView):
+    authentication_classes = []  # Webhooks must NOT use session authentication
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -1099,28 +1194,78 @@ class RazorpayWebhookView(APIView):
         try:
             client.utility.verify_webhook_signature(raw_body, webhook_signature, webhook_secret)
         except Exception as e:
+            logger.warning(f"Razorpay webhook rejected: signature verification failed: {e}")
             return Response({'status': 'invalid signature', 'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         event_data = request.data
+        if not isinstance(event_data, dict):
+            return Response({'status': 'invalid payload'}, status=status.HTTP_400_BAD_REQUEST)
+
         event_type = event_data.get('event')
 
         if event_type in ['payment.captured', 'order.paid']:
             payload_entity = event_data.get('payload', {}).get('payment', {}).get('entity', {})
             rzp_order_id = payload_entity.get('order_id')
             rzp_payment_id = payload_entity.get('id')
+            actual_amount = payload_entity.get('amount')
+            actual_currency = payload_entity.get('currency', '').upper()
 
             if rzp_order_id:
                 try:
                     with transaction.atomic():
-                        order = Order.objects.filter(razorpay_order_id=rzp_order_id).first()
-                        if order and order.payment_status != 'PAID':
-                            order.payment_status = 'PAID'
-                            order.status = 'PROCESSING'
+                        order = Order.objects.select_for_update().filter(razorpay_order_id=rzp_order_id).first()
+                        if not order:
+                            return Response({'status': 'order_not_found', 'event': event_type}, status=status.HTTP_200_OK)
+
+                        expected_paise = int(round(float(order.total_amount) * 100))
+                        if actual_amount is not None and actual_amount != expected_paise:
+                            logger.warning(f"Webhook amount mismatch for order {order.order_number}: expected {expected_paise}, got {actual_amount}")
+                            return Response({'status': 'amount_mismatch', 'event': event_type}, status=status.HTTP_400_BAD_REQUEST)
+
+                        if actual_currency and actual_currency != 'INR':
+                            logger.warning(f"Webhook currency mismatch for order {order.order_number}: expected INR, got {actual_currency}")
+                            return Response({'status': 'currency_mismatch', 'event': event_type}, status=status.HTTP_400_BAD_REQUEST)
+
+                        # Idempotent: If already paid, do nothing
+                        if order.payment_status == 'PAID':
+                            logger.info(f"Order #{order.order_number} already paid. Webhook {event_type} handled idempotently.")
+                            return Response({'status': 'already_paid', 'event': event_type}, status=status.HTTP_200_OK)
+
+                        # Safe path for delayed webhook on already CANCELLED order:
+                        if order.status == 'CANCELLED':
+                            logger.warning(f"Delayed payment webhook received for already CANCELLED order #{order.order_number}. Flagged for refund/reconciliation.")
+                            order.payment_status = 'REFUND_PENDING'
                             if rzp_payment_id:
                                 order.razorpay_payment_id = rzp_payment_id
                             order.save()
+
+                            OrderStatusHistory.objects.create(
+                                order=order,
+                                changed_by=None,
+                                from_status='CANCELLED',
+                                to_status='CANCELLED',
+                                notes=f"Delayed payment webhook ({event_type}) received for cancelled order. Payment ID: {rzp_payment_id}. Flagged for reconciliation/refund."
+                            )
+                            return Response({'status': 'cancelled_flagged_for_refund', 'event': event_type}, status=status.HTTP_200_OK)
+
+                        # Normal unpaid order transition to PAID
+                        order.payment_status = 'PAID'
+                        if order.status in ['AWAITING_PAYMENT', 'PENDING_PAYMENT']:
+                            order.status = 'PROCESSING'
+                        if rzp_payment_id:
+                            order.razorpay_payment_id = rzp_payment_id
+                        order.save()
+
+                        OrderStatusHistory.objects.create(
+                            order=order,
+                            changed_by=None,
+                            from_status='PENDING_PAYMENT',
+                            to_status='PROCESSING',
+                            notes=f"Payment captured via Razorpay webhook ({event_type}). Payment ID: {rzp_payment_id}."
+                        )
                 except Exception as ex:
-                    print('Webhook update error:', ex)
+                    logger.error(f"Webhook update error: {ex}")
+                    return Response({'status': 'error', 'message': str(ex)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({'status': 'success', 'event': event_type}, status=status.HTTP_200_OK)
 
@@ -2304,6 +2449,7 @@ class ShiprocketWebhookView(APIView):
     Enforces secure constant-time token comparison, idempotent transitions,
     and protection against out-of-order or duplicate events.
     """
+    authentication_classes = []  # Webhook does not use session authentication
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):

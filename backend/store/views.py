@@ -908,10 +908,7 @@ class OrderDetailView(APIView):
             auth_email = str(request.query_params.get('email', '')).strip().lower()
 
             phone_matches = bool(auth_phone and order.shipping_phone and auth_phone == order.shipping_phone.replace(' ', ''))
-            email_matches = bool(auth_email and (
-                (order.user and order.user.email and auth_email == order.user.email.lower()) or
-                (hasattr(order, 'shipping_email') and auth_email == getattr(order, 'shipping_email', '').lower())
-            ))
+            email_matches = bool(auth_email and order.user and order.user.email and auth_email == order.user.email.lower())
 
             is_guest_account = not order.user.has_usable_password() if order.user else True
 
@@ -979,7 +976,11 @@ class CancelOrderView(APIView):
                     # Check payment method and attempt refund if supported
                     if order.payment_method == 'RAZORPAY' and order.razorpay_payment_id:
                         # Attempt Razorpay refund only for live non-mock IDs
-                        if not order.razorpay_payment_id.startswith('pay_test_'):
+                        is_mock_payment = (
+                            order.razorpay_payment_id.startswith(('pay_test_', 'pay_mock_')) or
+                            getattr(settings, 'RAZORPAY_MOCK_MODE', False)
+                        )
+                        if not is_mock_payment:
                             try:
                                 key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
                                 key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
@@ -994,7 +995,7 @@ class CancelOrderView(APIView):
                             except Exception as rzp_err:
                                 refund_note = f"Payment was captured online (₹{order.total_amount}). Automatic gateway refund unavailable ({str(rzp_err)}). Flagged for staff refund processing."
                         else:
-                            refund_note = f"Payment was captured in Test Mode (₹{order.total_amount}). Refund recorded for processing."
+                            refund_note = f"Payment was captured in Test/Mock Mode (₹{order.total_amount}). Refund recorded for processing."
                     else:
                         refund_note = f"Paid order (₹{order.total_amount}). Refund queued for staff processing."
 
@@ -2115,7 +2116,15 @@ class ReviewDetailView(APIView):
 class AdminReviewListView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
-    def get(self, request):
+    def get(self, request, review_id=None):
+        if review_id:
+            try:
+                review = Review.objects.select_related('product', 'user').get(pk=review_id)
+                serializer = ReviewSerializer(review, context={'request': request})
+                return Response({'success': True, 'review': serializer.data})
+            except Review.DoesNotExist:
+                return Response({'success': False, 'message': 'Review not found.'}, status=status.HTTP_404_NOT_FOUND)
+
         status_filter = request.query_params.get('status', 'all')
         rating_filter = request.query_params.get('rating')
         search = request.query_params.get('search', '').strip()
@@ -2469,10 +2478,7 @@ class OrderTrackingView(APIView):
             auth_email = str(request.query_params.get('email', '')).strip().lower()
 
             phone_matches = bool(auth_phone and order.shipping_phone and auth_phone == order.shipping_phone.replace(' ', ''))
-            email_matches = bool(auth_email and (
-                (order.user and order.user.email and auth_email == order.user.email.lower()) or
-                (hasattr(order, 'shipping_email') and auth_email == getattr(order, 'shipping_email', '').lower())
-            ))
+            email_matches = bool(auth_email and order.user and order.user.email and auth_email == order.user.email.lower())
 
             is_authorized = is_recent_guest or phone_matches or email_matches
             if not is_authorized:

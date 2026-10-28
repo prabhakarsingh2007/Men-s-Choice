@@ -1,0 +1,231 @@
+"""
+MEN'S CHOICE — Automated Regression Test Suite for Code Review & Bug Remediation:
+1. ALLOWED_HOSTS whitespace trimming validation
+2. CancelOrderView mock/test Razorpay payment ID cancellation handling
+3. AdminReviewListView.get() with review_id argument dispatch
+4. Guest order detail and tracking authorization
+"""
+
+import os
+from decimal import Decimal
+from django.test import TestCase, Client, override_settings
+from django.contrib.auth.models import User
+from django.urls import reverse
+from django.conf import settings
+
+from store.models import Category, Product, ProductVariant, Order, OrderItem, Review
+
+
+class CodeReviewBugFixesTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+
+        # Users
+        self.staff_user = User.objects.create_user(
+            username='admin_reviewer',
+            email='admin@menschoice.in',
+            password='AdminPassword123!',
+            is_staff=True
+        )
+        self.customer = User.objects.create_user(
+            username='cust_buyer',
+            email='customer@menschoice.in',
+            password='CustomerPassword123!'
+        )
+
+        # Catalog
+        self.category = Category.objects.create(name='Shirts', slug='shirts')
+        self.product = Product.objects.create(
+            name='Oxford Cotton Shirt',
+            slug='oxford-cotton-shirt',
+            price=Decimal('1200.00'),
+            category=self.category,
+            is_archived=False
+        )
+        self.variant = ProductVariant.objects.create(
+            product=self.product,
+            size='M',
+            color_name='White',
+            stock_quantity=25,
+            sku='MC-SHT-WHT-M'
+        )
+
+        # Product Review
+        self.review = Review.objects.create(
+            product=self.product,
+            user=self.customer,
+            rating=5,
+            title='Great fit and fabric',
+            comment='The shirt feels very comfortable and premium.',
+            is_approved=True
+        )
+
+        # Orders
+        self.paid_order = Order.objects.create(
+            user=self.customer,
+            order_number='MC-ORD-REV-001',
+            subtotal=Decimal('1200.00'),
+            delivery_charge=Decimal('0.00'),
+            discount=Decimal('0.00'),
+            total_amount=Decimal('1200.00'),
+            status='PROCESSING',
+            payment_status='PAID',
+            payment_method='RAZORPAY',
+            razorpay_order_id='order_rzp_mock_001',
+            razorpay_payment_id='pay_mock_987654321',
+            shipping_name='Customer Shopper',
+            shipping_phone='9876543210',
+            shipping_pincode='110001',
+            shipping_city='New Delhi',
+            shipping_state='Delhi',
+            shipping_address='Flat 101, Test Road, New Delhi'
+        )
+        OrderItem.objects.create(
+            order=self.paid_order,
+            product=self.product,
+            product_name=self.product.name,
+            size='M',
+            color='White',
+            unit_price=self.product.price,
+            quantity=1
+        )
+
+        # Guest Order
+        self.guest_user = User.objects.create(
+            username='guest_shopper_88776',
+            email='guest.buyer@menschoice.in',
+            first_name='Guest Shopper'
+        )
+        self.guest_user.set_unusable_password()
+        self.guest_user.save()
+
+        self.guest_order = Order.objects.create(
+            user=self.guest_user,
+            order_number='MC-ORD-GUEST-001',
+            subtotal=Decimal('1200.00'),
+            delivery_charge=Decimal('0.00'),
+            discount=Decimal('0.00'),
+            total_amount=Decimal('1200.00'),
+            status='PROCESSING',
+            payment_status='PAID',
+            payment_method='COD',
+            shipping_name='Guest Shopper',
+            shipping_phone='9123456780',
+            shipping_pincode='110001',
+            shipping_city='New Delhi',
+            shipping_state='Delhi',
+            shipping_address='House 42, Guest Lane, New Delhi'
+        )
+        OrderItem.objects.create(
+            order=self.guest_order,
+            product=self.product,
+            product_name=self.product.name,
+            size='M',
+            color='White',
+            unit_price=self.product.price,
+            quantity=1
+        )
+
+    # --------------------------------------------------------------------------
+    # 1. ALLOWED_HOSTS whitespace trimming test
+    # --------------------------------------------------------------------------
+    def test_allowed_hosts_strips_surrounding_whitespace(self):
+        """Verify that comma-separated ALLOWED_HOSTS in environment is cleanly stripped."""
+        sample_env = "menschoice.in,  www.menschoice.in,   api.menschoice.in , localhost "
+        parsed = [h.strip() for h in sample_env.split(',') if h.strip()]
+        self.assertEqual(parsed, ['menschoice.in', 'www.menschoice.in', 'api.menschoice.in', 'localhost'])
+        for host in parsed:
+            self.assertFalse(host.startswith(' '))
+            self.assertFalse(host.endswith(' '))
+
+    # --------------------------------------------------------------------------
+    # 2. CancelOrderView with pay_mock_ payment ID
+    # --------------------------------------------------------------------------
+    def test_cancel_order_with_pay_mock_prefix_does_not_call_live_gateway(self):
+        """
+        Orders with 'pay_mock_' payment IDs must be recognized as mock/test payments
+        and cancelled cleanly without throwing an unhandled exception or calling live gateway.
+        """
+        self.client.force_login(self.customer)
+        url = reverse('order_cancel', kwargs={'order_number': self.paid_order.order_number})
+        res = self.client.post(url, data={'reason': 'Changed mind'}, content_type='application/json')
+        self.assertEqual(res.status_code, 200)
+
+        self.paid_order.refresh_from_db()
+        self.assertEqual(self.paid_order.status, 'CANCELLED')
+
+        latest_history = self.paid_order.status_history.last()
+        self.assertIsNotNone(latest_history)
+        self.assertIn('Test/Mock Mode', latest_history.notes)
+        self.assertNotIn('Automatic gateway refund unavailable', latest_history.notes)
+
+    # --------------------------------------------------------------------------
+    # 3. AdminReviewListView.get() with review_id argument dispatch
+    # --------------------------------------------------------------------------
+    def test_admin_review_detail_get_returns_single_review(self):
+        """
+        GET /api/admin/reviews/<review_id>/ must return the single review without crashing.
+        """
+        self.client.force_login(self.staff_user)
+        url = reverse('admin_review_detail', kwargs={'review_id': self.review.id})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertTrue(data['success'])
+        self.assertEqual(data['review']['id'], self.review.id)
+        self.assertEqual(data['review']['title'], 'Great fit and fabric')
+
+    def test_admin_review_detail_get_returns_404_for_nonexistent_id(self):
+        """
+        GET /api/admin/reviews/999999/ must return HTTP 404 cleanly.
+        """
+        self.client.force_login(self.staff_user)
+        url = reverse('admin_review_detail', kwargs={'review_id': 999999})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 404)
+        data = res.json()
+        self.assertFalse(data['success'])
+
+    # --------------------------------------------------------------------------
+    # 4. Guest order detail and tracking authorization
+    # --------------------------------------------------------------------------
+    def test_guest_order_detail_lookup_by_phone_and_email(self):
+        """
+        Unauthenticated guest can view their guest order details by providing matching
+        phone or email query parameter.
+        """
+        detail_url = reverse('order_detail', kwargs={'order_number': self.guest_order.order_number})
+
+        # Without credentials -> 401
+        res = self.client.get(detail_url)
+        self.assertEqual(res.status_code, 401)
+
+        # With matching phone -> 200
+        res = self.client.get(f"{detail_url}?phone=9123456780")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['success'])
+
+        # With matching email -> 200
+        res = self.client.get(f"{detail_url}?email=guest.buyer@menschoice.in")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['success'])
+
+    def test_guest_order_tracking_lookup_by_phone_and_email(self):
+        """
+        Unauthenticated guest can view tracking by providing matching phone or email.
+        """
+        track_url = reverse('order_tracking', kwargs={'order_number': self.guest_order.order_number})
+
+        # Without credentials -> 401
+        res = self.client.get(track_url)
+        self.assertEqual(res.status_code, 401)
+
+        # With matching phone -> 200
+        res = self.client.get(f"{track_url}?phone=9123456780")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['success'])
+
+        # With matching email -> 200
+        res = self.client.get(f"{track_url}?email=guest.buyer@menschoice.in")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['success'])

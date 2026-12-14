@@ -229,3 +229,38 @@ class CodeReviewBugFixesTests(TestCase):
         res = self.client.get(f"{track_url}?email=guest.buyer@menschoice.in")
         self.assertEqual(res.status_code, 200)
         self.assertTrue(res.json()['success'])
+
+    # --------------------------------------------------------------------------
+    # 5. Admin dashboard HTML must not expose prefilled staff credentials
+    # --------------------------------------------------------------------------
+    def test_admin_dashboard_html_has_no_prefilled_credentials(self):
+        """
+        Ensure admin-dashboard.html (source and built dist if present) keeps
+        staff login inputs functional without prefilled credential values.
+        """
+        import re
+        from pathlib import Path
+
+        repo_root = Path(settings.BASE_DIR).parent
+        candidates = [
+            repo_root / 'frontend' / 'admin-dashboard.html',
+            repo_root / 'frontend' / 'dist' / 'admin-dashboard.html',
+        ]
+        checked_any = False
+        for html_path in candidates:
+            if not html_path.exists():
+                continue
+            checked_any = True
+            html = html_path.read_text(encoding='utf-8')
+            self.assertIn('id="admin-login-form"', html)
+
+            email_match = re.search(r'<input[^>]*id=["\']login-email["\'][^>]*>', html)
+            pwd_match = re.search(r'<input[^>]*id=["\']login-password["\'][^>]*>', html)
+            self.assertIsNotNone(email_match, f"Missing #login-email input in {html_path}")
+            self.assertIsNotNone(pwd_match, f"Missing #login-password input in {html_path}")
+
+            self.assertNotRegex(email_match.group(0), r'\bvalue\s*=', f"Prefilled value found on #login-email in {html_path}")
+            self.assertNotRegex(pwd_match.group(0), r'\bvalue\s*=', f"Prefilled value found on #login-password in {html_path}")
+            self.assertNotIn('@menschoice.', email_match.group(0).lower())
+
+        self.assertTrue(checked_any, "Expected frontend/admin-dashboard.html to exist for verification.")

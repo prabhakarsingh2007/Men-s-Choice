@@ -26,14 +26,23 @@ import hashlib
 from decimal import Decimal
 from unittest.mock import patch, MagicMock
 
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.contrib.auth.models import User
 from django.urls import reverse
 
 from store.models import Category, Product, ProductVariant, Order, OrderItem, OrderStatusHistory
 from store.shiprocket import get_shiprocket_service, MockShiprocketService, LiveShiprocketService
 
+TEST_RZP_KEY_ID = 'rzp_test_unit_suite_key'
+TEST_RZP_KEY_SECRET = 'unit_suite_razorpay_secret_value'
+TEST_RZP_WEBHOOK_SECRET = 'unit_suite_webhook_secret_value'
 
+
+@override_settings(
+    RAZORPAY_KEY_ID=TEST_RZP_KEY_ID,
+    RAZORPAY_KEY_SECRET=TEST_RZP_KEY_SECRET,
+    RAZORPAY_WEBHOOK_SECRET=TEST_RZP_WEBHOOK_SECRET,
+)
 class PaymentAndSecurityTests(TestCase):
     def setUp(self):
         # 1. Create Test Users
@@ -198,7 +207,7 @@ class PaymentAndSecurityTests(TestCase):
 
     def test_verify_payment_valid_signature_and_verified_amount_succeeds(self):
         """Valid HMAC signature and matching verified entity amount transitions order to PAID."""
-        key_secret = 'menschoicesecretkey123'
+        key_secret = TEST_RZP_KEY_SECRET
         rzp_order_id = self.order.razorpay_order_id
         rzp_payment_id = 'pay_mock_valid_12345'
         msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
@@ -233,7 +242,7 @@ class PaymentAndSecurityTests(TestCase):
 
     def test_verify_payment_tampered_amount_rejected(self):
         """Gateway reporting tampered amount (e.g. ₹1 instead of ₹1500) is rejected as FAILED."""
-        key_secret = 'menschoicesecretkey123'
+        key_secret = TEST_RZP_KEY_SECRET
         rzp_order_id = self.order.razorpay_order_id
         rzp_payment_id = 'pay_mock_tampered_amount'
         msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
@@ -304,7 +313,7 @@ class PaymentAndSecurityTests(TestCase):
         self.order.payment_status = 'UNPAID'
         self.order.save()
 
-        webhook_secret = 'menschoicewebhooksecret123'
+        webhook_secret = TEST_RZP_WEBHOOK_SECRET
         raw_body = '{"event":"payment.captured","payload":{"payment":{"entity":{"order_id":"order_rzp_mock_123","id":"pay_mock_delayed_wh","amount":150000,"currency":"INR"}}}}'
         sig = hmac.new(webhook_secret.encode('utf-8'), raw_body.encode('utf-8'), hashlib.sha256).hexdigest()
 
@@ -337,7 +346,7 @@ class PaymentAndSecurityTests(TestCase):
         self.order.payment_status = 'PAID'
         self.order.save()
 
-        webhook_secret = 'menschoicewebhooksecret123'
+        webhook_secret = TEST_RZP_WEBHOOK_SECRET
         raw_body = '{"event":"payment.captured","payload":{"payment":{"entity":{"order_id":"order_rzp_mock_123","id":"pay_mock_dup","amount":150000,"currency":"INR"}}}}'
         sig = hmac.new(webhook_secret.encode('utf-8'), raw_body.encode('utf-8'), hashlib.sha256).hexdigest()
 
@@ -376,3 +385,123 @@ class PaymentAndSecurityTests(TestCase):
             self.assertFalse(track_res['is_mock'])
             self.assertEqual(track_res['current_status'], 'UNAVAILABLE')
             self.assertIn('unavailable', track_res['message'].lower())
+
+    # ==========================================================================
+    # PRIORITY 4: RAZORPAY MISSING & PRODUCTION CREDENTIAL GUARD TESTS
+    # ==========================================================================
+
+    @override_settings(RAZORPAY_KEY_ID='', RAZORPAY_KEY_SECRET='')
+    def test_create_razorpay_order_fails_safely_when_credentials_missing(self):
+        """Missing Razorpay key_id/key_secret must return 503 without falling back to dummy keys."""
+        self.client.force_login(self.user)
+        with patch('razorpay.Client') as mock_client_cls:
+            res = self.client.post(
+                reverse('create_razorpay_order'),
+                data={'order_number': self.order.order_number}
+            )
+            self.assertEqual(res.status_code, 503)
+            self.assertFalse(res.json()['success'])
+            self.assertIn('not configured', res.json()['message'].lower())
+            mock_client_cls.assert_not_called()
+
+    @override_settings(RAZORPAY_KEY_ID='', RAZORPAY_KEY_SECRET='')
+    def test_verify_payment_fails_safely_when_credentials_missing(self):
+        """Missing Razorpay credentials must return 503 and never verify against an empty secret."""
+        self.client.force_login(self.user)
+        res = self.client.post(
+            reverse('verify_razorpay_payment'),
+            data={
+                'order_number': self.order.order_number,
+                'razorpay_order_id': self.order.razorpay_order_id,
+                'razorpay_payment_id': 'pay_mock_missing_cfg',
+                'razorpay_signature': 'any_sig',
+            }
+        )
+        self.assertEqual(res.status_code, 503)
+        self.assertFalse(res.json()['success'])
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, 'UNPAID')
+
+    @override_settings(RAZORPAY_WEBHOOK_SECRET='')
+    def test_webhook_fails_safely_when_secret_missing(self):
+        """Missing RAZORPAY_WEBHOOK_SECRET must return 503 instead of using a hardcoded fallback."""
+        res = self.client.post(
+            reverse('razorpay_webhook'),
+            data='{"event":"payment.captured"}',
+            content_type='application/json',
+            HTTP_X_RAZORPAY_SIGNATURE='any_sig',
+        )
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.json()['status'], 'configuration_error')
+
+    @override_settings(
+        DEBUG=False,
+        RAZORPAY_KEY_ID='rzp_test_menschoicekey123',
+        RAZORPAY_KEY_SECRET='menschoicesecretkey123',
+        RAZORPAY_WEBHOOK_SECRET='menschoicewebhooksecret123',
+    )
+    def test_production_rejects_known_dummy_razorpay_credentials(self):
+        """When DEBUG=False, known dummy/placeholder Razorpay credentials must be rejected."""
+        self.client.force_login(self.user)
+        res_create = self.client.post(
+            reverse('create_razorpay_order'),
+            data={'order_number': self.order.order_number}
+        )
+        self.assertEqual(res_create.status_code, 503)
+
+        res_webhook = self.client.post(
+            reverse('razorpay_webhook'),
+            data='{"event":"payment.captured"}',
+            content_type='application/json',
+            HTTP_X_RAZORPAY_SIGNATURE='any_sig',
+        )
+        self.assertEqual(res_webhook.status_code, 503)
+
+    def test_verify_payment_mock_prefix_works_when_credentials_configured(self):
+        """Mock payment IDs ('pay_mock_') still verify cleanly when gateway fetch fails in mock/test flow."""
+        rzp_order_id = self.order.razorpay_order_id
+        rzp_payment_id = 'pay_mock_offline_ok_1'
+        msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
+        valid_sig = hmac.new(TEST_RZP_KEY_SECRET.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+
+        with patch('razorpay.Client') as mock_client_cls:
+            mock_client = MagicMock()
+            mock_client.payment.fetch.side_effect = Exception("Offline mock mode")
+            mock_client_cls.return_value = mock_client
+
+            self.client.force_login(self.user)
+            res = self.client.post(
+                reverse('verify_razorpay_payment'),
+                data={
+                    'order_number': self.order.order_number,
+                    'razorpay_order_id': rzp_order_id,
+                    'razorpay_payment_id': rzp_payment_id,
+                    'razorpay_signature': valid_sig,
+                }
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(res.json()['success'])
+            self.order.refresh_from_db()
+            self.assertEqual(self.order.payment_status, 'PAID')
+
+    @override_settings(RAZORPAY_KEY_ID='', RAZORPAY_KEY_SECRET='')
+    def test_cancel_live_paid_order_when_razorpay_unconfigured_does_not_crash(self):
+        """Cancelling a live-paid order with missing Razorpay credentials cancels safely and flags staff refund."""
+        self.order.status = 'PROCESSING'
+        self.order.payment_status = 'PAID'
+        self.order.razorpay_payment_id = 'pay_live_real_9999'
+        self.order.save()
+
+        self.client.force_login(self.user)
+        res = self.client.post(
+            reverse('order_cancel', kwargs={'order_number': self.order.order_number}),
+            data={'reason': 'Changed mind'},
+            content_type='application/json'
+        )
+        self.assertEqual(res.status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'CANCELLED')
+        history = OrderStatusHistory.objects.filter(order=self.order, to_status='CANCELLED').last()
+        self.assertIsNotNone(history)
+        self.assertIn('gateway not configured', history.notes.lower())
+        self.assertNotIn('rzp_', history.notes)

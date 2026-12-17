@@ -982,8 +982,7 @@ class CancelOrderView(APIView):
                         )
                         if not is_mock_payment:
                             try:
-                                key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
-                                key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+                                key_id, key_secret = _get_razorpay_credentials()
                                 client = razorpay.Client(auth=(key_id, key_secret))
                                 amount_in_paise = int(round(float(order.total_amount) * 100))
                                 rf = client.payment.refund(order.razorpay_payment_id, {'amount': amount_in_paise})
@@ -992,6 +991,9 @@ class CancelOrderView(APIView):
                                     refund_note = f"Razorpay refund processed (ID: {rf.get('id')})"
                                 else:
                                     refund_note = f"Razorpay refund initiated (Status: {rf.get('status')})"
+                            except ValueError as cfg_err:
+                                logger.error(f"Razorpay refund configuration error for #{order.order_number}: {cfg_err}")
+                                refund_note = f"Payment was captured online (₹{order.total_amount}). Automatic gateway refund unavailable (gateway not configured). Flagged for staff refund processing."
                             except Exception as rzp_err:
                                 refund_note = f"Payment was captured online (₹{order.total_amount}). Automatic gateway refund unavailable ({str(rzp_err)}). Flagged for staff refund processing."
                         else:
@@ -1068,6 +1070,50 @@ class CancelOrderView(APIView):
 # RAZORPAY PAYMENT ENDPOINTS (PHASE 8)
 # -------------------------------------------------------------------
 
+def _is_placeholder_razorpay_value(value: str) -> bool:
+    """Detect unreplaced template placeholders or legacy dummy test strings."""
+    upper = value.upper()
+    lower = value.lower()
+    return (
+        'YOUR_LIVE_' in upper
+        or 'YOUR_TEST_' in upper
+        or 'PLACEHOLDER' in upper
+        or 'CHANGE_ME' in upper
+        or ('menschoice' in lower and lower.endswith(('key123', 'secret123')))
+    )
+
+
+def _get_razorpay_credentials():
+    """
+    Retrieve (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) strictly from Django settings.
+    Fails closed when credentials are missing, or when dummy/placeholder values
+    are configured while DEBUG=False.
+    """
+    key_id = str(getattr(settings, 'RAZORPAY_KEY_ID', '') or '').strip()
+    key_secret = str(getattr(settings, 'RAZORPAY_KEY_SECRET', '') or '').strip()
+    if not key_id or not key_secret:
+        raise ValueError("Razorpay gateway credentials are not configured.")
+    if not settings.DEBUG and (
+        _is_placeholder_razorpay_value(key_id)
+        or _is_placeholder_razorpay_value(key_secret)
+    ):
+        raise ValueError("Placeholder or dummy Razorpay credentials cannot be used when DEBUG=False.")
+    return key_id, key_secret
+
+
+def _get_razorpay_webhook_secret():
+    """
+    Retrieve RAZORPAY_WEBHOOK_SECRET strictly from Django settings.
+    Fails closed when missing, or when a dummy/placeholder secret is used with DEBUG=False.
+    """
+    webhook_secret = str(getattr(settings, 'RAZORPAY_WEBHOOK_SECRET', '') or '').strip()
+    if not webhook_secret:
+        raise ValueError("Razorpay webhook secret is not configured.")
+    if not settings.DEBUG and _is_placeholder_razorpay_value(webhook_secret):
+        raise ValueError("Placeholder or dummy Razorpay webhook secret cannot be used when DEBUG=False.")
+    return webhook_secret
+
+
 class CreateRazorpayOrderView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1087,8 +1133,14 @@ class CreateRazorpayOrderView(APIView):
         if order.payment_status == 'PAID':
             return Response({'success': False, 'message': f"Order #{order_number} is already paid."}, status=status.HTTP_400_BAD_REQUEST)
 
-        key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
-        key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+        try:
+            key_id, key_secret = _get_razorpay_credentials()
+        except ValueError as cfg_err:
+            logger.error(f"Razorpay configuration error creating order for #{order.order_number}: {cfg_err}")
+            return Response({
+                'success': False,
+                'message': 'Online payment gateway is not configured on the server.'
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         # Convert amount to smallest currency unit (paise)
         amount_in_paise = int(round(float(order.total_amount) * 100))
@@ -1158,8 +1210,14 @@ class VerifyRazorpayPaymentView(APIView):
                 'order': OrderSerializer(order).data
             })
 
-        key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
-        key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+        try:
+            key_id, key_secret = _get_razorpay_credentials()
+        except ValueError as cfg_err:
+            logger.error(f"Razorpay configuration error verifying payment for #{order.order_number}: {cfg_err}")
+            return Response({
+                'success': False,
+                'message': 'Online payment gateway is not configured on the server.'
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         # 1. Server-side constant-time HMAC SHA256 Signature Verification
         import hashlib
@@ -1264,12 +1322,20 @@ class RazorpayWebhookView(APIView):
     throttle_classes = []  # Webhooks must NOT be rate throttled
 
     def post(self, request):
-        webhook_secret = os.getenv('RAZORPAY_WEBHOOK_SECRET', 'menschoicewebhooksecret123')
+        try:
+            webhook_secret = _get_razorpay_webhook_secret()
+        except ValueError as cfg_err:
+            logger.error(f"Razorpay webhook configuration error: {cfg_err}")
+            return Response({
+                'status': 'configuration_error',
+                'message': 'Payment webhook verification is not configured on the server.'
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
         webhook_signature = request.headers.get('X-Razorpay-Signature', '')
         raw_body = request.body.decode('utf-8')
 
-        key_id = os.getenv('RAZORPAY_KEY_ID', 'rzp_test_menschoicekey123')
-        key_secret = os.getenv('RAZORPAY_KEY_SECRET', 'menschoicesecretkey123')
+        key_id = str(getattr(settings, 'RAZORPAY_KEY_ID', '') or '').strip()
+        key_secret = str(getattr(settings, 'RAZORPAY_KEY_SECRET', '') or '').strip()
         client = razorpay.Client(auth=(key_id, key_secret))
 
         try:

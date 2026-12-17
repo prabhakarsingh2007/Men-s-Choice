@@ -193,6 +193,12 @@ SHIPROCKET_PASSWORD = os.getenv('SHIPROCKET_PASSWORD', '')
 SHIPROCKET_PICKUP_LOCATION = os.getenv('SHIPROCKET_PICKUP_LOCATION', 'Primary')
 SHIPROCKET_WEBHOOK_TOKEN = os.getenv('SHIPROCKET_WEBHOOK_TOKEN', '')
 
+# Razorpay Payment Gateway Settings (read solely from environment; no hardcoded fallback secrets)
+RAZORPAY_KEY_ID = os.getenv('RAZORPAY_KEY_ID', '').strip()
+RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '').strip()
+RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '').strip()
+RAZORPAY_MOCK_MODE = os.getenv('RAZORPAY_MOCK_MODE', 'False').lower() in ('true', '1', 't')
+
 # ------------------------------------------------------------------------------
 # Production Logging Configuration (Phase 2K)
 # ------------------------------------------------------------------------------

@@ -505,3 +505,159 @@ class PaymentAndSecurityTests(TestCase):
         self.assertIsNotNone(history)
         self.assertIn('gateway not configured', history.notes.lower())
         self.assertNotIn('rzp_', history.notes)
+
+    # ==========================================================================
+    # PRIORITY 5: GUEST RAZORPAY CHECKOUT & OWNERSHIP ISOLATION TESTS
+    # ==========================================================================
+
+    def test_guest_checkout_can_create_and_verify_razorpay_payment_via_session(self):
+        """Unauthenticated guest who placed an order in the active session can initiate and verify Razorpay payment."""
+        guest_client = Client()
+        order_res = guest_client.post(
+            reverse('order_create'),
+            data={
+                'email': 'guest_pay@menschoice.in',
+                'payment_method': 'RAZORPAY',
+                'address': {
+                    'full_name': 'Guest Buyer',
+                    'phone': '9876543210',
+                    'address_line1': '12 MG Road',
+                    'city': 'Bengaluru',
+                    'state': 'Karnataka',
+                    'pincode': '560001',
+                },
+                'items': [{'product_id': self.product.id, 'quantity': 1, 'size': '32'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(order_res.status_code, 201)
+        guest_order_number = order_res.json()['order']['order_number']
+
+        rzp_order_id = 'order_rzp_guest_001'
+        rzp_payment_id = 'pay_mock_guest_001'
+        msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
+        valid_sig = hmac.new(TEST_RZP_KEY_SECRET.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+
+        with patch('razorpay.Client') as mock_client_cls:
+            mock_client = MagicMock()
+            mock_client.order.create.return_value = {'id': rzp_order_id}
+            mock_client.payment.fetch.return_value = {
+                'id': rzp_payment_id,
+                'order_id': rzp_order_id,
+                'amount': 150000,
+                'currency': 'INR',
+                'status': 'captured',
+            }
+            mock_client_cls.return_value = mock_client
+
+            create_res = guest_client.post(
+                reverse('create_razorpay_order'),
+                data={'order_number': guest_order_number},
+                content_type='application/json',
+            )
+            self.assertEqual(create_res.status_code, 200)
+            create_data = create_res.json()
+            self.assertTrue(create_data['success'])
+            self.assertEqual(create_data['razorpay_order_id'], rzp_order_id)
+            self.assertEqual(create_data['customer_email'], 'guest_pay@menschoice.in')
+
+            verify_res = guest_client.post(
+                reverse('verify_razorpay_payment'),
+                data={
+                    'order_number': guest_order_number,
+                    'razorpay_order_id': rzp_order_id,
+                    'razorpay_payment_id': rzp_payment_id,
+                    'razorpay_signature': valid_sig,
+                },
+                content_type='application/json',
+            )
+            self.assertEqual(verify_res.status_code, 200)
+            self.assertTrue(verify_res.json()['success'])
+
+        guest_order = Order.objects.get(order_number=guest_order_number)
+        self.assertEqual(guest_order.payment_status, 'PAID')
+        self.assertEqual(guest_order.status, 'PROCESSING')
+        self.assertEqual(guest_order.razorpay_payment_id, rzp_payment_id)
+
+    def test_unauthenticated_without_guest_session_cannot_access_razorpay_endpoints(self):
+        """Anonymous caller without order in session['guest_orders'] must be rejected with 401."""
+        guest_user = User.objects.create_user(username='g_user_999', email='g999@menschoice.in')
+        guest_user.set_unusable_password()
+        guest_user.save()
+        guest_order = Order.objects.create(
+            user=guest_user,
+            order_number='MC-ORD-GUEST-NO-SESS',
+            subtotal=Decimal('1500.00'),
+            delivery_charge=Decimal('0.00'),
+            discount=Decimal('0.00'),
+            total_amount=Decimal('1500.00'),
+            status='AWAITING_PAYMENT',
+            payment_status='UNPAID',
+            payment_method='RAZORPAY',
+            razorpay_order_id='order_rzp_existing_999',
+            shipping_name='Hidden Guest',
+            shipping_phone='9811112222',
+            shipping_pincode='560001',
+            shipping_city='Bengaluru',
+            shipping_state='Karnataka',
+            shipping_address='Hidden Street',
+        )
+
+        anon_client = Client()
+        with patch('razorpay.Client') as mock_client_cls:
+            res_create = anon_client.post(
+                reverse('create_razorpay_order'),
+                data={'order_number': guest_order.order_number},
+                content_type='application/json',
+            )
+            self.assertEqual(res_create.status_code, 401)
+            self.assertNotIn('customer_email', res_create.json())
+
+            res_verify = anon_client.post(
+                reverse('verify_razorpay_payment'),
+                data={
+                    'order_number': guest_order.order_number,
+                    'razorpay_order_id': guest_order.razorpay_order_id,
+                    'razorpay_payment_id': 'pay_mock_hijack',
+                    'razorpay_signature': 'bad_sig',
+                },
+                content_type='application/json',
+            )
+            self.assertEqual(res_verify.status_code, 401)
+            mock_client_cls.assert_not_called()
+
+        guest_order.refresh_from_db()
+        self.assertEqual(guest_order.payment_status, 'UNPAID')
+        self.assertEqual(guest_order.razorpay_order_id, 'order_rzp_existing_999')
+
+    def test_authenticated_non_owner_cannot_initiate_or_verify_another_users_order(self):
+        """Authenticated user cannot initiate or verify Razorpay payment for another user's order."""
+        other_user = User.objects.create_user(
+            username='other_shopper_02',
+            email='other2@menschoice.in',
+            password='testpassword123',
+        )
+        self.client.force_login(other_user)
+        with patch('razorpay.Client') as mock_client_cls:
+            res_create = self.client.post(
+                reverse('create_razorpay_order'),
+                data={'order_number': self.order.order_number},
+                content_type='application/json',
+            )
+            self.assertEqual(res_create.status_code, 404)
+
+            res_verify = self.client.post(
+                reverse('verify_razorpay_payment'),
+                data={
+                    'order_number': self.order.order_number,
+                    'razorpay_order_id': self.order.razorpay_order_id,
+                    'razorpay_payment_id': 'pay_mock_other_user',
+                    'razorpay_signature': 'any_sig',
+                },
+                content_type='application/json',
+            )
+            self.assertEqual(res_verify.status_code, 404)
+            mock_client_cls.assert_not_called()
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, 'UNPAID')

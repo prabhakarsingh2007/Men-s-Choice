@@ -1117,18 +1117,42 @@ def _get_razorpay_webhook_secret():
     return webhook_secret
 
 
+def _get_authorized_payment_order(request, order_number):
+    """
+    Resolve an Order for Razorpay payment initiation/verification while enforcing ownership:
+    - Authenticated users may pay only for their own orders.
+    - Unauthenticated guests may pay only for orders created in their active checkout session.
+    """
+    normalized_order_number = str(order_number or '').strip()
+    if not normalized_order_number:
+        return None, Response({'success': False, 'message': 'order_number is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not request.user.is_authenticated:
+        session_orders = request.session.get('guest_orders', [])
+        if not isinstance(session_orders, (list, tuple, set)) or normalized_order_number not in session_orders:
+            return None, Response(
+                {'success': False, 'message': 'Authentication required to complete payment for this order.'},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        order = Order.objects.select_related('user').filter(order_number=normalized_order_number).first()
+        if not order:
+            return None, Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+        return order, None
+
+    order = Order.objects.select_related('user').filter(order_number=normalized_order_number, user=request.user).first()
+    if not order:
+        return None, Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+    return order, None
+
+
 class CreateRazorpayOrderView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        order_number = request.data.get('order_number')
-        if not order_number:
-            return Response({'success': False, 'message': 'order_number is required.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            order = Order.objects.get(order_number=order_number, user=request.user)
-        except Order.DoesNotExist:
-            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+        order, err_response = _get_authorized_payment_order(request, request.data.get('order_number'))
+        if err_response is not None:
+            return err_response
+        order_number = order.order_number
 
         if order.status == 'CANCELLED':
             return Response({'success': False, 'message': f"Order #{order_number} has been cancelled and cannot accept payment."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1147,6 +1171,7 @@ class CreateRazorpayOrderView(APIView):
 
         # Convert amount to smallest currency unit (paise)
         amount_in_paise = int(round(float(order.total_amount) * 100))
+        customer_email = order.user.email if order.user and order.user.email else (request.user.email if request.user.is_authenticated else '')
 
         client = razorpay.Client(auth=(key_id, key_secret))
 
@@ -1157,7 +1182,7 @@ class CreateRazorpayOrderView(APIView):
                 'receipt': order.order_number,
                 'notes': {
                     'order_number': order.order_number,
-                    'customer_email': request.user.email,
+                    'customer_email': customer_email,
                 }
             })
             rzp_id = razorpay_order['id']
@@ -1174,7 +1199,7 @@ class CreateRazorpayOrderView(APIView):
                 'razorpay_order_id': rzp_id,
                 'order_number': order.order_number,
                 'customer_name': order.shipping_name,
-                'customer_email': request.user.email,
+                'customer_email': customer_email,
                 'customer_phone': order.shipping_phone,
             })
         except Exception as rzp_err:
@@ -1186,7 +1211,7 @@ class CreateRazorpayOrderView(APIView):
 
 
 class VerifyRazorpayPaymentView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
 
     def post(self, request):
         order_number = request.data.get('order_number')
@@ -1197,10 +1222,10 @@ class VerifyRazorpayPaymentView(APIView):
         if not all([order_number, rzp_order_id, rzp_payment_id, rzp_signature]):
             return Response({'success': False, 'message': 'Missing required payment verification parameters.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            order = Order.objects.get(order_number=order_number, user=request.user)
-        except Order.DoesNotExist:
-            return Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
+        order, err_response = _get_authorized_payment_order(request, order_number)
+        if err_response is not None:
+            return err_response
+        order_number = order.order_number
 
         if order.status == 'CANCELLED':
             return Response({'success': False, 'message': f"Order #{order_number} has been cancelled and cannot accept payment."}, status=status.HTTP_400_BAD_REQUEST)

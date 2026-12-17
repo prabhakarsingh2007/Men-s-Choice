@@ -101,4 +101,7 @@ def get_delivery_estimate(pincode=None, order_time=None):
         'delivery_estimate_text': f"Expected delivery: {min_days}–{max_days} business days",
         'delivery_time_window': time_window,
         'rule_name': rule_name,
+        'min_days': min_days,
+        'max_days': max_days,
+        'estimated_days': max_days,
     }

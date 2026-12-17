@@ -5,6 +5,7 @@ webhook security, status transitions, and mock-mode zero-network safety.
 """
 
 from decimal import Decimal
+from unittest.mock import patch, MagicMock
 from django.test import TestCase, override_settings
 from django.contrib.auth.models import User
 from django.urls import reverse
@@ -100,6 +101,51 @@ class ShippingApiTests(TestCase):
             self.assertEqual(response.status_code, 400, f"Expected 400 for PIN: {pin}")
             data = response.json()
             self.assertFalse(data['success'])
+
+    def test_serviceability_fallback_when_no_couriers_returned(self):
+        """When Shiprocket returns no couriers, internal delivery fallback must return 200 without KeyError."""
+        mock_service = MagicMock()
+        mock_service.check_serviceability.return_value = {
+            'success': False,
+            'message': 'No couriers available',
+            'available_couriers': []
+        }
+
+        with patch('store.views.get_shiprocket_service', return_value=mock_service):
+            url = reverse('shipping_serviceability') + '?pincode=560001'
+            response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data['success'])
+        self.assertTrue(data['is_serviceable'])
+        self.assertEqual(data['pincode'], '560001')
+        self.assertIsInstance(data['estimated_days'], int)
+        self.assertGreater(data['estimated_days'], 0)
+        self.assertTrue(data['expected_delivery_range'])
+        self.assertTrue(data['delivery_estimate_text'])
+        self.assertTrue(data['estimated_delivery'])
+        self.assertEqual(len(data['available_couriers']), 1)
+
+    def test_serviceability_fallback_when_provider_raises_exception(self):
+        """When Shiprocket client raises an error, fallback must return 200 cleanly without KeyError."""
+        mock_service = MagicMock()
+        mock_service.check_serviceability.side_effect = RuntimeError("Shiprocket timeout")
+
+        with patch('store.views.get_shiprocket_service', return_value=mock_service):
+            url = reverse('shipping_serviceability') + '?pincode=110001'
+            response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data['success'])
+        self.assertTrue(data['is_serviceable'])
+        self.assertEqual(data['pincode'], '110001')
+        self.assertIsInstance(data['estimated_days'], int)
+        self.assertGreater(data['estimated_days'], 0)
+        self.assertTrue(data['expected_delivery_range'])
+        self.assertTrue(data['delivery_estimate_text'])
+        self.assertEqual(len(data['available_couriers']), 1)
 
     # --------------------------------------------------------------------------
     # 2. ADMIN SHIPMENT ENDPOINT TESTS & STATUS CORRECTNESS
@@ -249,6 +295,41 @@ class ShippingApiTests(TestCase):
     # --------------------------------------------------------------------------
     # 5. WEBHOOK ENDPOINT SECURITY & STATUS TRANSITION TESTS
     # --------------------------------------------------------------------------
+    @override_settings(SHIPROCKET_WEBHOOK_TOKEN='')
+    def test_webhook_fails_closed_when_token_unconfigured(self):
+        """Missing or empty SHIPROCKET_WEBHOOK_TOKEN must reject requests without updating orders."""
+        self.order.shiprocket_awb = 'MC-AWB-WH-UNCFG'
+        self.order.status = 'PROCESSING'
+        self.order.save()
+
+        url = reverse('shiprocket_webhook')
+        payload = {'awb': 'MC-AWB-WH-UNCFG', 'current_status': 'DELIVERED'}
+
+        res_no_hdr = self.client.post(url, data=payload, content_type='application/json')
+        self.assertEqual(res_no_hdr.status_code, 503)
+        self.assertFalse(res_no_hdr.json().get('success'))
+
+        res_with_hdr = self.client.post(
+            url,
+            data=payload,
+            content_type='application/json',
+            HTTP_X_SHIPROCKET_TOKEN='any_supplied_token'
+        )
+        self.assertEqual(res_with_hdr.status_code, 503)
+        self.assertFalse(res_with_hdr.json().get('success'))
+
+        with override_settings(SHIPROCKET_WEBHOOK_TOKEN='   '):
+            res_ws = self.client.post(
+                url,
+                data=payload,
+                content_type='application/json',
+                HTTP_X_SHIPROCKET_TOKEN='   '
+            )
+            self.assertEqual(res_ws.status_code, 503)
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'PROCESSING')
+
     @override_settings(SHIPROCKET_WEBHOOK_TOKEN='secret_webhook_token_123')
     def test_webhook_authentication(self):
         url = reverse('shiprocket_webhook')
@@ -256,8 +337,9 @@ class ShippingApiTests(TestCase):
         # 1. Missing token rejected
         res_no_tok = self.client.post(url, data={'awb': '123'}, content_type='application/json')
         self.assertEqual(res_no_tok.status_code, 401)
+        self.assertNotIn('secret_webhook_token_123', res_no_tok.content.decode('utf-8'))
 
-        # 2. Invalid token rejected
+        # 2. Invalid header token rejected
         res_bad_tok = self.client.post(
             url,
             data={'awb': '123'},
@@ -265,8 +347,18 @@ class ShippingApiTests(TestCase):
             HTTP_X_SHIPROCKET_TOKEN='wrong_token'
         )
         self.assertEqual(res_bad_tok.status_code, 401)
+        self.assertNotIn('secret_webhook_token_123', res_bad_tok.content.decode('utf-8'))
 
-        # 3. Valid token accepted
+        # 3. Invalid query token rejected
+        res_bad_query = self.client.post(
+            url + '?token=wrong_token',
+            data={'awb': '123'},
+            content_type='application/json'
+        )
+        self.assertEqual(res_bad_query.status_code, 401)
+        self.assertNotIn('secret_webhook_token_123', res_bad_query.content.decode('utf-8'))
+
+        # 4. Valid token accepted
         res_ok_tok = self.client.post(
             url,
             data={'awb': 'NON_EXISTENT_AWB', 'current_status': 'IN_TRANSIT'},

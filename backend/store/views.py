@@ -592,6 +592,15 @@ class CreateOrderView(APIView):
         if not cart_items and not payload_items:
             return Response({'success': False, 'message': 'Your shopping cart is empty.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        address_id = request.data.get('address_id')
+        payment_method = request.data.get('payment_method', 'COD')
+
+        if address_id not in (None, '', False) and not request.user.is_authenticated:
+            return Response(
+                {'success': False, 'message': 'Authentication is required to use a saved delivery address.'},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
         # 1. Resolve Customer Identity (Authenticated vs Secure Guest)
         new_address_data = request.data.get('address')
         if request.user.is_authenticated:
@@ -617,9 +626,6 @@ class CreateOrderView(APIView):
                 user.save()
                 CustomerProfile.objects.get_or_create(user=user, defaults={'phone': (new_address_data.get('phone') if isinstance(new_address_data, dict) else '')})
 
-        address_id = request.data.get('address_id')
-        payment_method = request.data.get('payment_method', 'COD')
-
         # 2. Resolve Delivery Address
         shipping_name = ''
         shipping_phone = ''
@@ -628,19 +634,16 @@ class CreateOrderView(APIView):
         shipping_state = ''
         shipping_address = ''
 
-        if address_id:
+        if address_id not in (None, '', False):
             try:
-                if user.is_authenticated:
-                    addr_obj = Address.objects.get(pk=address_id, user=user)
-                else:
-                    addr_obj = Address.objects.get(pk=address_id)
+                addr_obj = Address.objects.get(pk=address_id, user=request.user)
                 shipping_name = addr_obj.full_name
                 shipping_phone = addr_obj.phone
                 shipping_pincode = addr_obj.pincode
                 shipping_city = addr_obj.city
                 shipping_state = addr_obj.state
                 shipping_address = f"{addr_obj.address_line1}, {addr_obj.landmark + ', ' if addr_obj.landmark else ''}{addr_obj.city}, {addr_obj.state} - {addr_obj.pincode} ({addr_obj.address_type})"
-            except Address.DoesNotExist:
+            except (Address.DoesNotExist, ValueError, TypeError):
                 return Response({'success': False, 'message': 'Selected shipping address not found.'}, status=status.HTTP_404_NOT_FOUND)
         elif new_address_data and isinstance(new_address_data, dict):
             addr_serializer = AddressSerializer(data=new_address_data)
@@ -2319,6 +2322,26 @@ class ShippingServiceabilityView(APIView):
     """
     permission_classes = [permissions.AllowAny]
 
+    def _build_fallback_response(self, pincode, message):
+        fallback_est = get_delivery_estimate(pincode, timezone.now())
+        expected_range = fallback_est.get('expected_delivery_range', '3–5 Business Days')
+        return Response({
+            'success': True,
+            'is_serviceable': True,
+            'pincode': pincode,
+            'estimated_days': fallback_est.get('estimated_days', fallback_est.get('max_days', 5)),
+            'expected_delivery_range': expected_range,
+            'delivery_estimate_text': fallback_est.get('delivery_estimate_text', ''),
+            'estimated_delivery': expected_range,
+            'available_couriers': [{
+                'courier_name': "MEN'S CHOICE Standard Express",
+                'rate': 0.0,
+                'etd': expected_range,
+                'cod_supported': True
+            }],
+            'message': message
+        })
+
     def get(self, request):
         pincode = str(request.query_params.get('pincode', '')).strip()
         weight_param = request.query_params.get('weight', '0.5')
@@ -2350,22 +2373,7 @@ class ShippingServiceabilityView(APIView):
 
             # Fallback to internal delivery rule if provider has no couriers
             if not result.get('success') or not result.get('available_couriers'):
-                fallback_est = get_delivery_estimate(pincode, timezone.now())
-                return Response({
-                    'success': True,
-                    'is_serviceable': True,
-                    'pincode': pincode,
-                    'estimated_days': fallback_est['estimated_days'],
-                    'expected_delivery_range': fallback_est['expected_delivery_range'],
-                    'delivery_estimate_text': fallback_est['delivery_estimate_text'],
-                    'available_couriers': [{
-                        'courier_name': 'MEN\'S CHOICE Standard Express',
-                        'rate': 0.0,
-                        'etd': fallback_est['expected_delivery_range'],
-                        'cod_supported': True
-                    }],
-                    'message': 'Standard express delivery available.'
-                })
+                return self._build_fallback_response(pincode, 'Standard express delivery available.')
 
             couriers = result.get('available_couriers', [])
             fastest = result.get('fastest_courier') or (couriers[0] if couriers else {})
@@ -2384,22 +2392,7 @@ class ShippingServiceabilityView(APIView):
             })
         except Exception as e:
             logger.error(f"Serviceability lookup error: {str(e)}")
-            fallback_est = get_delivery_estimate(pincode, timezone.now())
-            return Response({
-                'success': True,
-                'is_serviceable': True,
-                'pincode': pincode,
-                'estimated_days': fallback_est['estimated_days'],
-                'expected_delivery_range': fallback_est['expected_delivery_range'],
-                'delivery_estimate_text': fallback_est['delivery_estimate_text'],
-                'available_couriers': [{
-                    'courier_name': 'MEN\'S CHOICE Standard Express',
-                    'rate': 0.0,
-                    'etd': fallback_est['expected_delivery_range'],
-                    'cod_supported': True
-                }],
-                'message': 'Standard delivery available.'
-            })
+            return self._build_fallback_response(pincode, 'Standard delivery available.')
 
 
 class AdminShiprocketShipView(APIView):
@@ -2606,14 +2599,26 @@ class ShiprocketWebhookView(APIView):
     throttle_classes = []  # Webhooks must NOT be rate throttled
 
     def post(self, request):
-        configured_token = getattr(settings, 'SHIPROCKET_WEBHOOK_TOKEN', '') or os.getenv('SHIPROCKET_WEBHOOK_TOKEN', '')
+        configured_token = str(getattr(settings, 'SHIPROCKET_WEBHOOK_TOKEN', '') or '').strip()
+
+        # Fail closed when webhook token is not configured on the server
+        if not configured_token:
+            logger.error("Shiprocket webhook rejected: SHIPROCKET_WEBHOOK_TOKEN is not configured.")
+            return Response(
+                {'success': False, 'message': 'Webhook authentication is not configured on the server.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
 
         # Webhook Authentication: Constant-time comparison
-        if configured_token:
-            provided_token = request.headers.get('x-shiprocket-token') or request.query_params.get('token', '') or request.headers.get('HTTP_X_SHIPROCKET_TOKEN', '')
-            if not provided_token or not hmac.compare_digest(provided_token.strip(), configured_token.strip()):
-                logger.warning("Shiprocket webhook rejected: Missing or invalid authentication token.")
-                return Response({'success': False, 'message': 'Unauthorized webhook request.'}, status=status.HTTP_401_UNAUTHORIZED)
+        provided_token = (
+            request.headers.get('x-shiprocket-token')
+            or request.query_params.get('token', '')
+            or request.headers.get('HTTP_X_SHIPROCKET_TOKEN', '')
+        )
+        provided_token = str(provided_token or '').strip()
+        if not provided_token or not hmac.compare_digest(provided_token, configured_token):
+            logger.warning("Shiprocket webhook rejected: Missing or invalid authentication token.")
+            return Response({'success': False, 'message': 'Unauthorized webhook request.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         payload = request.data
         if not isinstance(payload, dict):

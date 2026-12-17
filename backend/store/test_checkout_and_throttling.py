@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.urls import reverse
 
-from store.models import Category, Product, ProductVariant, Order, OrderItem, Cart, CartItem
+from store.models import Category, Product, ProductVariant, Address, Order, OrderItem, Cart, CartItem
 from store.views import CreateOrderView, LoginView, PasswordResetView, RazorpayWebhookView, ShiprocketWebhookView
 
 
@@ -235,6 +235,117 @@ class CheckoutValidationTests(TestCase):
         }
         res2 = self.client.post(reverse('order_create'), data=payload_sku, content_type='application/json')
         self.assertEqual(res2.status_code, 201)
+
+    def test_guest_cannot_use_saved_address_id_even_with_owner_email(self):
+        """Unauthenticated guest supplying an existing user's email and address_id must be rejected."""
+        owner = User.objects.create_user(username='owner@menschoice.in', email='owner@menschoice.in', password='pw')
+        saved_addr = Address.objects.create(
+            user=owner,
+            full_name='Owner User',
+            phone='9876543210',
+            address_line1='42 Heritage Road',
+            city='Mumbai',
+            state='Maharashtra',
+            pincode='400001',
+        )
+        payload = {
+            'email': 'owner@menschoice.in',
+            'payment_method': 'COD',
+            'address_id': saved_addr.id,
+            'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32'}],
+        }
+        res = self.client.post(reverse('order_create'), data=payload, content_type='application/json')
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_guest_address_id_with_unknown_email_creates_no_stray_user_or_order(self):
+        """Unauthenticated guest passing address_id with a new email fails closed before creating a User."""
+        owner = User.objects.create_user(username='addr_owner@menschoice.in', email='addr_owner@menschoice.in', password='pw')
+        saved_addr = Address.objects.create(
+            user=owner,
+            full_name='Addr Owner',
+            phone='9876543210',
+            address_line1='10 Park Lane',
+            city='Delhi',
+            state='Delhi',
+            pincode='110001',
+        )
+        payload = {
+            'email': 'stranger@menschoice.in',
+            'payment_method': 'COD',
+            'address_id': saved_addr.id,
+            'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32'}],
+        }
+        res = self.client.post(reverse('order_create'), data=payload, content_type='application/json')
+        self.assertEqual(res.status_code, 401)
+        self.assertFalse(User.objects.filter(email='stranger@menschoice.in').exists())
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_authenticated_user_cannot_use_other_users_or_malformed_address_id(self):
+        """Authenticated user cannot use another user's address_id or malformed address_id."""
+        owner = User.objects.create_user(username='victim@menschoice.in', email='victim@menschoice.in', password='pw')
+        other_addr = Address.objects.create(
+            user=owner,
+            full_name='Victim User',
+            phone='9876543210',
+            address_line1='99 Secret Ave',
+            city='Pune',
+            state='Maharashtra',
+            pincode='411001',
+        )
+        attacker = User.objects.create_user(username='attacker@menschoice.in', email='attacker@menschoice.in', password='pw')
+        self.client.force_login(attacker)
+
+        res_other = self.client.post(
+            reverse('order_create'),
+            data={
+                'payment_method': 'COD',
+                'address_id': other_addr.id,
+                'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res_other.status_code, 404)
+
+        res_bad = self.client.post(
+            reverse('order_create'),
+            data={
+                'payment_method': 'COD',
+                'address_id': 'not-an-int',
+                'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res_bad.status_code, 404)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_authenticated_user_can_use_own_saved_address_id(self):
+        """Authenticated user can check out using their own saved address_id."""
+        customer = User.objects.create_user(username='cust@menschoice.in', email='cust@menschoice.in', password='pw')
+        own_addr = Address.objects.create(
+            user=customer,
+            full_name='Customer One',
+            phone='9876543210',
+            address_line1='77 Main St',
+            city='Bengaluru',
+            state='Karnataka',
+            pincode='560001',
+        )
+        self.client.force_login(customer)
+        res = self.client.post(
+            reverse('order_create'),
+            data={
+                'payment_method': 'COD',
+                'address_id': own_addr.id,
+                'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(Order.objects.count(), 1)
+        order = Order.objects.first()
+        self.assertEqual(order.user, customer)
+        self.assertEqual(order.shipping_address, '77 Main St, Bengaluru, Karnataka - 560001 (HOME)')
 
 
 class ApiRateLimitingTests(TestCase):

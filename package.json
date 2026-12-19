@@ -1,0 +1,11 @@
+{
+  "name": "Men's Choice",
+  "version": "1.0.0",
+  "private": true,
+  "des": "Men's Choice",
+  "scripts": {
+    "dev": "node dev.js",
+    "dev:backend": "node dev.js backend",
+    "dev:frontend": "npm --prefix frontend run dev"
+  }
+}

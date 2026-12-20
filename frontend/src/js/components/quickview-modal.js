@@ -5,6 +5,8 @@
 
 import { getIcon } from '../icons.js';
 import { showToast } from './toast.js';
+import { addToCart } from '../services/cart-service.js';
+import { showAddedToCartBar } from './added-to-cart-bar.js';
 
 export function openQuickViewModal(product) {
   // Remove existing modal if any
@@ -134,7 +136,36 @@ export function openQuickViewModal(product) {
             </button>
           </div>
 
-          <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center;">
+          <!-- Compact Flipkart-style Delivery Details (Tailwind CSS) -->
+          <div class="mt-2 overflow-hidden rounded-lg border border-neutral-200 bg-white">
+            <div class="flex items-center gap-2.5 border-b border-neutral-100 px-3 py-2.5">
+              <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-700">
+                ${getIcon('truck', { size: 14 })}
+              </span>
+              <div class="min-w-0 flex-1 text-xs">
+                <div class="text-neutral-800">Delivery by <strong id="qv-delivery-date" class="font-bold text-neutral-900">--</strong></div>
+                <div id="qv-delivery-countdown" class="font-semibold text-orange-600">Order in --h --m --s</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 px-3 py-2 text-xs text-neutral-700">
+              <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-700">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9l1-5h16l1 5"></path>
+                  <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"></path>
+                  <path d="M9 20v-6h6v6"></path>
+                </svg>
+              </span>
+              <span>Sold By <strong class="text-neutral-900">MEN'S CHOICE</strong> &bull; 4.8★</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-medium text-neutral-700">
+            <span class="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">15-Day Return</span>
+            <span class="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">Cash on Delivery</span>
+            <span class="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">Free Delivery ₹999+</span>
+          </div>
+
+          <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center;">
             <button type="button" class="mc-btn mc-btn-ghost mc-btn-sm" id="mc-modal-view-details-btn">
               View Full Product Details
               ${getIcon('arrow-right', { size: 14 })}
@@ -207,11 +238,48 @@ export function openQuickViewModal(product) {
     });
   });
 
+  // Delivery date & countdown inside Quick View
+  const qvDateEl = modal.querySelector('#qv-delivery-date');
+  const qvCountdownEl = modal.querySelector('#qv-delivery-countdown');
+  if (qvDateEl) {
+    const dt = new Date();
+    dt.setDate(dt.getDate() + 3);
+    qvDateEl.textContent = dt.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+  }
+  if (qvCountdownEl) {
+    const updateQvCountdown = () => {
+      if (!document.body.contains(modal)) return;
+      const now = new Date();
+      const end = new Date(now);
+      end.setHours(23, 59, 59, 999);
+      const diff = Math.max(0, Math.floor((end - now) / 1000));
+      const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+      const s = String(diff % 60).padStart(2, '0');
+      qvCountdownEl.textContent = `Order in ${h}h ${m}m ${s}s`;
+    };
+    updateQvCountdown();
+    const qvTimer = setInterval(() => {
+      if (!document.body.contains(modal)) {
+        clearInterval(qvTimer);
+        return;
+      }
+      updateQvCountdown();
+    }, 1000);
+  }
+
   // Add to Cart handler
   const addCartBtn = modal.querySelector('#mc-modal-add-cart-btn');
   if (addCartBtn) {
     addCartBtn.addEventListener('click', () => {
-      showToast(`${product.name} added to your cart!`, 'success');
+      const selectedSize = sizeValDisplay?.textContent?.trim() || (product.sizes ? product.sizes[0] : '32');
+      const selectedColor = colorNameDisplay?.textContent?.trim() || (product.colors ? product.colors[0] : 'Default');
+      const added = addToCart(product.id, selectedSize, selectedColor, 1);
+      if (!added) {
+        showToast('Could not add this product to cart. Please try again.', 'error');
+        return;
+      }
+      showAddedToCartBar(product, { price: product.currentPrice });
       closeModal();
     });
   }
@@ -228,11 +296,11 @@ export function openQuickViewModal(product) {
     });
   }
 
-  // View Details handler
+  // View Details handler (navigate to real Product Details Page)
   const viewDetailsBtn = modal.querySelector('#mc-modal-view-details-btn');
   if (viewDetailsBtn) {
     viewDetailsBtn.addEventListener('click', () => {
-      showToast('Product Details Page will be built in Phase 4!', 'info');
+      window.location.href = `/product.html?id=${encodeURIComponent(product.id)}`;
     });
   }
 }

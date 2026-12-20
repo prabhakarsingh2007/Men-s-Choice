@@ -50,26 +50,26 @@ function ensureBarElement() {
   barElement.setAttribute('aria-atomic', 'true');
 
   barElement.innerHTML = `
-    <div class="mc-atc-bar-inner">
-      <div class="mc-atc-info">
-        <span class="mc-atc-check" aria-hidden="true">
+    <div class="relative flex flex-col items-stretch justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-3.5">
+      <div class="flex min-w-0 flex-1 items-center gap-3 pr-7 sm:pr-0">
+        <span class="inline-flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full bg-green-600 text-white" aria-hidden="true">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
         </span>
-        <img class="mc-atc-thumb" id="mc-atc-thumb" src="" alt="" />
-        <div class="mc-atc-meta">
-          <div class="mc-atc-status">Added to Cart!</div>
-          <div class="mc-atc-product-row">
-            <span class="mc-atc-name" id="mc-atc-name"></span>
-            <span class="mc-atc-price" id="mc-atc-price"></span>
+        <img class="h-12 w-11 shrink-0 rounded-md border border-green-200 bg-white object-cover" id="mc-atc-thumb" src="" alt="" />
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <div class="text-xs font-bold leading-tight text-green-800 sm:text-[13px]">Added to Cart!</div>
+          <div class="flex min-w-0 items-baseline gap-2">
+            <span class="truncate text-sm font-semibold text-gray-900" id="mc-atc-name"></span>
+            <span class="shrink-0 whitespace-nowrap text-sm font-bold text-green-700" id="mc-atc-price"></span>
           </div>
         </div>
       </div>
-      <div class="mc-atc-actions">
-        <a href="/cart.html" class="mc-atc-btn mc-atc-btn-cart">View Cart</a>
-        <a href="/checkout.html" class="mc-atc-btn mc-atc-btn-order">Order Now <span aria-hidden="true">&rarr;</span></a>
-        <button type="button" class="mc-atc-close" id="mc-atc-close" aria-label="Close notification">
+      <div class="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+        <a href="/cart.html" class="inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-md border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-900 transition hover:-translate-y-px hover:bg-gray-50 sm:flex-none sm:text-[13px]">View Cart</a>
+        <a href="/checkout.html" class="inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-blue-600 bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:-translate-y-px hover:bg-blue-700 sm:flex-none sm:text-[13px]">Order Now <span aria-hidden="true">&rarr;</span></a>
+        <button type="button" class="absolute -top-0.5 -right-0.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-green-800 transition hover:bg-green-600/15 sm:static" id="mc-atc-close" aria-label="Close notification">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>

@@ -372,24 +372,24 @@
           </a>
         </div>
 
-        <!-- Rating Summary Bar -->
-        <div class="mc-reviews-summary-bar">
-          <div class="mc-reviews-summary-score">
-            <span class="mc-reviews-big-num">4.8</span>
-            <div class="mc-reviews-stars-wrap">
-              <div class="mc-reviews-stars-row">
+        <!-- Rating Summary Bar (Tailwind CSS) -->
+        <div class="mb-6 flex flex-col items-start justify-between gap-3 rounded-lg border border-neutral-200 bg-brand-soft px-5 py-4 sm:mb-8 sm:flex-row sm:items-center sm:px-8 sm:py-5">
+          <div class="flex items-center gap-4">
+            <span class="font-display text-3xl font-black leading-none text-brand-primary sm:text-4xl">4.8</span>
+            <div class="flex flex-col gap-1">
+              <div class="flex gap-0.5 text-amber-500">
                 <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
               </div>
-              <span class="mc-reviews-count-label">Based on 250+ verified ratings</span>
+              <span class="text-xs text-brand-muted sm:text-sm">Based on 250+ verified ratings</span>
             </div>
           </div>
-          <div class="mc-reviews-verified-badge">
+          <div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 sm:text-sm">
             <span>✓</span> 100% Genuine Verified Buyer Feedback
           </div>
         </div>
 
-        <!-- Dynamic Reviews Grid -->
-        <div class="mc-reviews-grid" id="customer-reviews-grid">
+        <!-- Dynamic Reviews Grid (Tailwind CSS responsive grid) -->
+        <div class="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4" id="customer-reviews-grid">
           <!-- Loaded dynamically via home.js from Django API / fallback -->
         </div>
       </div>

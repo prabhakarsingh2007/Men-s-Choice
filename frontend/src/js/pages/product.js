@@ -227,32 +227,158 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </div>
 
-        <!-- PIN Code Delivery Checker -->
-        <div class="mc-pdp-pincode-card">
-          <div class="mc-pdp-pincode-label">
-            ${getIcon('truck', { size: 16 })}
-            Check Delivery Availability & Estimated Date
+        <!-- Flipkart-style Delivery Details Card (Tailwind CSS) -->
+        <div class="mt-2 border-t border-brand-border pt-4">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="font-display text-base font-bold text-brand-primary">Delivery details</h3>
+            <button type="button" id="pdp-delivery-toggle" aria-expanded="true" aria-label="Toggle delivery details"
+              class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-neutral-100 text-neutral-700 transition hover:bg-neutral-200">
+              <svg id="pdp-delivery-chevron" class="h-4 w-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="18 15 12 9 6 15"></polyline>
+              </svg>
+            </button>
           </div>
-          <div class="mc-pdp-pincode-input-row">
-            <input type="text" id="pincode-input" class="mc-pdp-pincode-input" placeholder="Enter 6-digit Pincode (e.g. 560001)" maxlength="6" />
-            <button type="button" id="pincode-check-btn" class="mc-btn mc-btn-outline mc-btn-sm">Check</button>
+
+          <div id="pdp-delivery-body" class="overflow-hidden rounded-xl border border-neutral-200 bg-white">
+            <!-- Row 1: Location / Pincode -->
+            <button type="button" id="pdp-location-row"
+              class="flex w-full cursor-pointer items-center gap-3 border-b border-neutral-100 bg-white px-4 py-3 text-left transition hover:bg-neutral-50">
+              <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+              </span>
+              <span class="min-w-0 flex-1 text-sm text-neutral-800">
+                <span id="pdp-location-text" class="font-semibold">Location not set</span>
+                <span id="pdp-location-action" class="ml-1 font-medium text-neutral-600 underline underline-offset-2">Select delivery location</span>
+              </span>
+              <svg class="h-4 w-4 shrink-0 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+
+            <!-- Expandable Inline PIN Code Checker -->
+            <div id="pdp-pincode-panel" class="hidden border-b border-neutral-100 bg-neutral-50 px-4 py-3">
+              <div class="flex gap-2">
+                <input type="text" id="pincode-input" inputmode="numeric" placeholder="Enter 6-digit Pincode (e.g. 560001)" maxlength="6"
+                  class="flex-1 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-primary" />
+                <button type="button" id="pincode-check-btn"
+                  class="cursor-pointer rounded-md border border-brand-primary bg-brand-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-secondary">
+                  Check
+                </button>
+              </div>
+              <div id="pincode-result" class="mt-2 text-xs text-neutral-600">
+                Enter pincode to check delivery timeline &amp; COD availability
+              </div>
+            </div>
+
+            <!-- Row 2: Estimated Delivery & Live Countdown -->
+            <div class="flex items-center gap-3 border-b border-neutral-100 px-4 py-3">
+              <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700">
+                ${getIcon('truck', { size: 16 })}
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm text-neutral-800">
+                  Delivery by <strong id="pdp-delivery-date" class="font-bold text-neutral-900">Checking...</strong>
+                </div>
+                <div id="pdp-delivery-countdown" class="mt-0.5 text-xs font-semibold text-orange-600">
+                  Order in --h --m --s
+                </div>
+              </div>
+              <svg class="h-4 w-4 shrink-0 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </div>
+
+            <!-- Row 3: Seller Info -->
+            <div class="flex items-center gap-3 px-4 py-3">
+              <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9l1-5h16l1 5"></path>
+                  <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"></path>
+                  <path d="M9 20v-6h6v6"></path>
+                </svg>
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm text-neutral-900">
+                  Sold By <strong class="font-semibold">MEN'S CHOICE</strong>
+                </div>
+                <div class="mt-0.5 text-xs text-neutral-500">
+                  4.8★ &bull; Authentic Brand Store &bull; Quality Checked
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="mc-pdp-pincode-result" id="pincode-result">Enter pincode to check delivery timeline & COD availability</div>
+
+          <!-- Service Assurance Pills Strip (horizontally scrollable on mobile) -->
+          <div class="mt-3 flex gap-2.5 overflow-x-auto pb-1">
+            <div class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-800">
+              <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                ${getIcon('return', { size: 14 })}
+              </span>
+              15-Day Return
+            </div>
+            <div class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-800">
+              <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                  <circle cx="12" cy="12" r="2.5"></circle>
+                </svg>
+              </span>
+              Cash on Delivery
+            </div>
+            <div class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-800">
+              <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+                ${getIcon('secure-payment', { size: 14 })}
+              </span>
+              Free Delivery ₹999+
+            </div>
+            <div class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-800">
+              <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-neutral-100 text-neutral-700">
+                ${getIcon('check', { size: 14 })}
+              </span>
+              100% Original
+            </div>
+          </div>
         </div>
 
-        <!-- Trust Badges -->
-        <div class="mc-pdp-trust-grid">
-          <div class="mc-pdp-trust-item">
-            ${getIcon('check', { size: 16 })} 100% Original Products
+        <!-- Product Highlights (Collapsible 2-column grid, Tailwind CSS) -->
+        <div class="mt-2 border-t border-brand-border pt-4">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="font-display text-base font-bold text-brand-primary">Product highlights</h3>
+            <button type="button" id="pdp-highlights-toggle" aria-expanded="true" aria-label="Toggle product highlights"
+              class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-neutral-100 text-neutral-700 transition hover:bg-neutral-200">
+              <svg id="pdp-highlights-chevron" class="h-4 w-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="18 15 12 9 6 15"></polyline>
+              </svg>
+            </button>
           </div>
-          <div class="mc-pdp-trust-item">
-            ${getIcon('return', { size: 16 })} 15-Day Doorstep Returns
-          </div>
-          <div class="mc-pdp-trust-item">
-            ${getIcon('truck', { size: 16 })} Free Shipping Above ₹999
-          </div>
-          <div class="mc-pdp-trust-item">
-            ${getIcon('secure-payment', { size: 16 })} 100% Encrypted Checkout
+          <div id="pdp-highlights-body" class="grid grid-cols-2 gap-x-6 gap-y-3.5 text-sm">
+            <div class="border-b border-neutral-100 pb-2.5">
+              <div class="text-xs text-neutral-500">Color</div>
+              <div class="mt-0.5 font-medium text-neutral-900">${product.colors ? product.colors.join(', ') : 'Standard'}</div>
+            </div>
+            <div class="border-b border-neutral-100 pb-2.5">
+              <div class="text-xs text-neutral-500">Fabric</div>
+              <div class="mt-0.5 font-medium text-neutral-900">${product.fabricDetails || 'Premium Cotton Blend'}</div>
+            </div>
+            <div class="border-b border-neutral-100 pb-2.5">
+              <div class="text-xs text-neutral-500">Fit</div>
+              <div class="mt-0.5 font-medium text-neutral-900">${product.fit || 'Regular Fit'}</div>
+            </div>
+            <div class="border-b border-neutral-100 pb-2.5">
+              <div class="text-xs text-neutral-500">Category</div>
+              <div class="mt-0.5 font-medium text-neutral-900">${product.category || 'Menswear'}</div>
+            </div>
+            <div class="pb-1">
+              <div class="text-xs text-neutral-500">SKU</div>
+              <div class="mt-0.5 font-mono text-xs font-medium text-neutral-900">${product.sku || `MC-${product.id}`}</div>
+            </div>
+            <div class="pb-1">
+              <div class="text-xs text-neutral-500">Care</div>
+              <div class="mt-0.5 font-medium text-neutral-900">Machine Wash Cold</div>
+            </div>
           </div>
         </div>
       </div>
@@ -449,18 +575,137 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // I. PIN Code Delivery Checker
+  // I. Flipkart-style Delivery Details, Collapsible Toggles, Live Countdown & PIN Code Checker
+  const deliveryToggle = document.getElementById('pdp-delivery-toggle');
+  const deliveryBody = document.getElementById('pdp-delivery-body');
+  const deliveryChevron = document.getElementById('pdp-delivery-chevron');
+  if (deliveryToggle && deliveryBody) {
+    deliveryToggle.addEventListener('click', () => {
+      const isHidden = deliveryBody.classList.toggle('hidden');
+      deliveryToggle.setAttribute('aria-expanded', String(!isHidden));
+      if (deliveryChevron) deliveryChevron.classList.toggle('rotate-180', isHidden);
+    });
+  }
+
+  const highlightsToggle = document.getElementById('pdp-highlights-toggle');
+  const highlightsBody = document.getElementById('pdp-highlights-body');
+  const highlightsChevron = document.getElementById('pdp-highlights-chevron');
+  if (highlightsToggle && highlightsBody) {
+    highlightsToggle.addEventListener('click', () => {
+      const isHidden = highlightsBody.classList.toggle('hidden');
+      highlightsToggle.setAttribute('aria-expanded', String(!isHidden));
+      if (highlightsChevron) highlightsChevron.classList.toggle('rotate-180', isHidden);
+    });
+  }
+
+  const locationRow = document.getElementById('pdp-location-row');
+  const pincodePanel = document.getElementById('pdp-pincode-panel');
+  const locationText = document.getElementById('pdp-location-text');
+  const locationAction = document.getElementById('pdp-location-action');
+  const deliveryDateEl = document.getElementById('pdp-delivery-date');
+  const countdownEl = document.getElementById('pdp-delivery-countdown');
+
+  // Default estimated delivery date (+3 days from today)
+  const formatEstDate = (daysAhead = 3) => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() + daysAhead);
+    return dt.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+  };
+  if (deliveryDateEl) deliveryDateEl.textContent = formatEstDate(3);
+
+  // Live countdown to midnight dispatch cutoff
+  if (countdownEl) {
+    const updateCountdown = () => {
+      const now = new Date();
+      const end = new Date(now);
+      end.setHours(23, 59, 59, 999);
+      const diff = Math.max(0, Math.floor((end - now) / 1000));
+      const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+      const s = String(diff % 60).padStart(2, '0');
+      countdownEl.textContent = `Order in ${h}h ${m}m ${s}s`;
+    };
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+  }
+
+  if (locationRow && pincodePanel) {
+    locationRow.addEventListener('click', () => {
+      const nowHidden = pincodePanel.classList.toggle('hidden');
+      if (!nowHidden) {
+        document.getElementById('pincode-input')?.focus();
+      }
+    });
+  }
+
   const pincodeInput = document.getElementById('pincode-input');
   const pincodeCheckBtn = document.getElementById('pincode-check-btn');
   const pincodeResult = document.getElementById('pincode-result');
 
+  const checkAndApplyPincode = async (pin) => {
+    if (!/^\d{6}$/.test(pin)) {
+      if (pincodeResult) {
+        pincodeResult.innerHTML = `<span class="font-medium text-red-600">Please enter a valid 6-digit Indian PIN code.</span>`;
+      }
+      return;
+    }
+
+    try { localStorage.setItem('mc_delivery_pincode', pin); } catch (_) {}
+    if (pincodeResult) {
+      pincodeResult.innerHTML = `<span class="text-neutral-500">Checking delivery availability for ${pin}...</span>`;
+    }
+
+    try {
+      const res = await fetch(`/api/shipping/check-serviceability/?pincode=${encodeURIComponent(pin)}`);
+      const data = await res.json();
+      if (res.ok && data.serviceable) {
+        const estText = data.estimated_delivery_date || data.delivery_estimate_text || formatEstDate(3);
+        const codText = data.cod_available === false ? 'Prepaid Only' : 'COD Available';
+        if (deliveryDateEl) deliveryDateEl.textContent = estText;
+        if (locationText) locationText.textContent = `Deliver to ${pin}`;
+        if (locationAction) locationAction.textContent = 'Change';
+        if (pincodeResult) {
+          pincodeResult.innerHTML = `<span class="font-semibold text-emerald-700">✓ Delivering to ${pin} • ${estText} • ${codText}</span>`;
+        }
+        return;
+      }
+      if (res.ok && data.serviceable === false) {
+        if (locationText) locationText.textContent = `Pincode ${pin}`;
+        if (locationAction) locationAction.textContent = 'Change';
+        if (pincodeResult) {
+          pincodeResult.innerHTML = `<span class="font-semibold text-red-600">Delivery is currently unavailable for ${pin}.</span>`;
+        }
+        return;
+      }
+    } catch (_) {}
+
+    // Safe fallback if serviceability endpoint is unavailable
+    const fallbackDate = formatEstDate(3);
+    if (deliveryDateEl) deliveryDateEl.textContent = fallbackDate;
+    if (locationText) locationText.textContent = `Deliver to ${pin}`;
+    if (locationAction) locationAction.textContent = 'Change';
+    if (pincodeResult) {
+      pincodeResult.innerHTML = `<span class="font-semibold text-emerald-700">✓ Delivering to ${pin}: Express Delivery by ${fallbackDate}. COD Available.</span>`;
+    }
+  };
+
+  // Restore previously checked pincode if saved
+  try {
+    const savedPin = localStorage.getItem('mc_delivery_pincode');
+    if (savedPin && /^\d{6}$/.test(savedPin) && pincodeInput) {
+      pincodeInput.value = savedPin;
+      if (locationText) locationText.textContent = `Deliver to ${savedPin}`;
+      if (locationAction) locationAction.textContent = 'Change';
+      checkAndApplyPincode(savedPin);
+    }
+  } catch (_) {}
+
   if (pincodeCheckBtn && pincodeInput && pincodeResult) {
-    pincodeCheckBtn.addEventListener('click', () => {
-      const pin = pincodeInput.value.trim();
-      if (/^\d{6}$/.test(pin)) {
-        pincodeResult.innerHTML = `<span style="color: var(--color-success); font-weight: 600;">✓ Delivering to ${pin}: Express Air Delivery in 2-3 business days. COD Available.</span>`;
-      } else {
-        pincodeResult.innerHTML = `<span style="color: var(--color-error);">Please enter a valid 6-digit Indian PIN code.</span>`;
+    pincodeCheckBtn.addEventListener('click', () => checkAndApplyPincode(pincodeInput.value.trim()));
+    pincodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        checkAndApplyPincode(pincodeInput.value.trim());
       }
     });
   }

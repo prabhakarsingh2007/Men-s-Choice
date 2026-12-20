@@ -663,6 +663,28 @@
 }
 
 /* Responsive Mobile Refinements */
+@media (max-width: 640px) {
+  .mc-specs-table td:first-child {
+    width: 130px;
+    padding: 0.7rem 0.65rem;
+  }
+
+  .mc-specs-table td {
+    padding: 0.7rem 0.65rem;
+    font-size: 0.8125rem;
+  }
+
+  .mc-sizeguide-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mc-pdp-trust-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 480px) {
   .mc-pdp-thumbs-row {
     gap: 0.5rem;

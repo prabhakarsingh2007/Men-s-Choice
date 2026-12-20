@@ -1101,6 +1101,30 @@
   .admin-user-meta {
     display: none;
   }
+
+  .admin-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-order-summary-box {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .admin-variant-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-modal-backdrop {
+    padding: 0.75rem;
+  }
+
+  .admin-modal-header,
+  .admin-modal-body,
+  .admin-modal-footer {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
 }
 
 /* ==========================================================================

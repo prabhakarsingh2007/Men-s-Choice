@@ -497,14 +497,14 @@
   padding-top: 0.75rem;
 }
 
-/* Wishlist Grid & Cards */
-.mc-wishlist-grid {
+/* Wishlist Grid & Cards (scoped to account page so wishlist.css grid stays intact) */
+.mc-account-content .mc-wishlist-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 1.25rem;
 }
 
-.mc-wishlist-card {
+.mc-account-content .mc-wishlist-card {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: #FFFFFF;
@@ -514,7 +514,7 @@
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.mc-wishlist-card:hover {
+.mc-account-content .mc-wishlist-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }

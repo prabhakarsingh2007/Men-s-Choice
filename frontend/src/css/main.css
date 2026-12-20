@@ -2,6 +2,26 @@
  * MEN'S CHOICE — Master Design System Stylesheet
  */
 
+/* Google Fonts (must precede all CSS rules) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+
+/* 0. Tailwind CSS v4 */
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #111111;
+  --color-brand-secondary: #2B2B2B;
+  --color-brand-soft: #F7F7F7;
+  --color-brand-subtle: #FAFAFA;
+  --color-brand-muted: #6B7280;
+  --color-brand-border: #E5E7EB;
+  --color-brand-sale: #DC2626;
+  --color-brand-success: #16A34A;
+  --color-brand-bestseller: #B45309;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
 /* 1. Base Design Tokens & Elements */
 @import './base/tokens.css';
 @import './base/typography.css';
@@ -27,36 +47,38 @@
 @import './pages/checkout.css';
 
 
-/* Universal Reset */
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+/* Universal Reset (layered so Tailwind v4 utility classes are not overridden) */
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-html {
-  font-size: 16px;
-  scroll-behavior: smooth;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-body {
-  font-family: var(--font-family-primary);
-  background-color: var(--color-bg);
-  color: var(--color-text-primary);
-  line-height: var(--line-height-normal);
-  overflow-x: hidden;
-  min-height: 100vh;
-}
+  body {
+    font-family: var(--font-family-primary);
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
+    line-height: var(--line-height-normal);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
 
-img, svg {
-  display: block;
-  max-width: 100%;
-}
+  img, svg {
+    display: block;
+    max-width: 100%;
+  }
 
-button, input, select, textarea {
-  font-family: inherit;
+  button, input, select, textarea {
+    font-family: inherit;
+  }
 }
 
 /* Container Utilities */

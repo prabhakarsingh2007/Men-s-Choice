@@ -1076,10 +1076,7 @@ function openAddCategoryModal() {
           <div class="admin-form-group">
             <label class="admin-form-label">Category Name *</label>
             <input type="text" id="cat-name" class="admin-form-input" required placeholder="e.g. Formal Trousers" />
-          </div>
-          <div class="admin-form-group">
-            <label class="admin-form-label">Slug (Optional)</label>
-            <input type="text" id="cat-slug" class="admin-form-input" placeholder="e.g. formal-trousers" />
+            <span style="font-size: 0.75rem; color: #64748b;">Slug will be auto-generated from the category name.</span>
           </div>
           <div class="admin-form-group">
             <label class="admin-form-label">Description</label>
@@ -1108,15 +1105,17 @@ function openAddCategoryModal() {
 
     try {
       const name = document.getElementById('cat-name').value.trim();
-      const slug = document.getElementById('cat-slug').value.trim();
       const description = document.getElementById('cat-desc').value.trim();
 
       const res = await fetchWithAuth('/api/admin/categories/', {
         method: 'POST',
-        body: JSON.stringify({ name, slug, description })
+        body: JSON.stringify({ name, description })
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to create category.');
+      if (!res.ok || !data.success) {
+        const errMsg = data.message || (data.errors ? Object.values(data.errors).flat().join(' ') : 'Failed to create category.');
+        throw new Error(errMsg);
+      }
 
       showToast('Category created.');
       closeModal();

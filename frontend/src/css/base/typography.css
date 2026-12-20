@@ -1,9 +1,8 @@
 /**
  * MEN'S CHOICE — Typography Scale
  * Premium fashion editorial typography with Inter & Manrope
+ * (Google Fonts @import is loaded at the top of main.css)
  */
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
 
 /* Typography Utility Classes */
 .text-display {

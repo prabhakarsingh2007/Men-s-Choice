@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import http from 'http';
@@ -31,6 +32,7 @@ export default defineConfig(async () => {
   const backendTarget = `http://127.0.0.1:${backendPort}`;
 
   return {
+    plugins: [tailwindcss()],
     server: {
       proxy: {
         '/api': {

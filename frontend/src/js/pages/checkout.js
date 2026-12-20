@@ -431,9 +431,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const paymentMethod = document.querySelector('input[name="payment-method"]:checked')?.value || 'COD';
 
-    // Build payload items from cart
+    // Build payload items from cart (always prefer the real stored productId over mock fallback product.id)
     const payloadItems = cartItems.map(item => ({
-      product_id: item.product?.id || item.productId || item.id,
+      product_id: item.productId || item.product?.id || item.id,
       size: item.size || '32',
       color: item.color || 'Standard',
       quantity: item.quantity || 1

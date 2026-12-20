@@ -2037,11 +2037,30 @@ class AdminCategoryListCreateView(APIView):
         return Response({'success': True, 'categories': serializer.data})
 
     def post(self, request):
-        serializer = CategorySerializer(data=request.data)
+        from django.utils.text import slugify
+
+        data = request.data.copy()
+        raw_name = str(data.get('name', '')).strip()
+        if not raw_name:
+            return Response(
+                {'success': False, 'message': 'Category name is required.', 'errors': {'name': ['This field is required.']}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        base_slug = slugify(raw_name) or 'category'
+        unique_slug = base_slug
+        counter = 2
+        while Category.objects.filter(slug=unique_slug).exists():
+            unique_slug = f"{base_slug}-{counter}"
+            counter += 1
+        data['slug'] = unique_slug
+
+        serializer = CategorySerializer(data=data)
         if serializer.is_valid():
             cat = serializer.save()
             return Response({'success': True, 'category': CategorySerializer(cat).data}, status=status.HTTP_201_CREATED)
-        return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        first_err = next(iter(serializer.errors.values()))[0] if serializer.errors else 'Failed to create category.'
+        return Response({'success': False, 'message': str(first_err), 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
 
 # -------------------------------------------------------------------

@@ -35,6 +35,7 @@
 @import './components/footer.css';
 @import './components/product-card.css';
 @import './components/category-card.css';
+@import './components/added-to-cart-bar.css';
 
 /* 3. Page-Specific Stylesheets */
 @import './pages/home.css';

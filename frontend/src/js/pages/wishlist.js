@@ -15,6 +15,7 @@ import {
 import { addToCart } from '../services/cart-service.js';
 import { openQuickViewModal } from '../components/quickview-modal.js';
 import { showToast } from '../components/toast.js';
+import { showAddedToCartBar } from '../components/added-to-cart-bar.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mount Top Announcement Bar, Navbar & Footer
@@ -81,9 +82,13 @@ document.addEventListener('DOMContentLoaded', () => {
           const defaultSize = product.sizes ? product.sizes[0] : '32';
           const defaultColor = product.colors ? product.colors[0] : 'Default';
 
-          addToCart(product.id, defaultSize, defaultColor, 1);
+          const added = addToCart(product.id, defaultSize, defaultColor, 1);
+          if (!added) {
+            showToast('Could not add this product to cart. Please try again.', 'error');
+            return;
+          }
           removeFromWishlist(product.id);
-          showToast(`${product.name} moved to your shopping bag!`, 'success');
+          showAddedToCartBar(product, { price: product.currentPrice });
         });
       }
 

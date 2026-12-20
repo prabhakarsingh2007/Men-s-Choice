@@ -12,6 +12,7 @@ import { addToCart } from '../services/cart-service.js';
 import { toggleWishlist, isWishlisted } from '../services/wishlist-service.js';
 import { fetchWithAuth } from '../services/api.js';
 import { showToast } from '../components/toast.js';
+import { showAddedToCartBar } from '../components/added-to-cart-bar.js';
 
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -402,8 +403,12 @@ document.addEventListener('DOMContentLoaded', () => {
     addToCartBtn.addEventListener('click', () => {
       if (!validatePurchase()) return;
 
-      addToCart(product.id, selectedSize, selectedColor, quantity);
-      showToast(`${product.name} (Size ${selectedSize}, Qty ${quantity}) added to cart!`, 'success');
+      const added = addToCart(product.id, selectedSize, selectedColor, quantity);
+      if (!added) {
+        showToast('Could not add this product to cart. Please try again.', 'error');
+        return;
+      }
+      showAddedToCartBar(product, { price: product.currentPrice });
       
       const origText = addToCartBtn.innerHTML;
       addToCartBtn.innerHTML = `${getIcon('check', { size: 18 })} Added to Cart`;

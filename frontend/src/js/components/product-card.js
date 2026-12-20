@@ -7,6 +7,7 @@ import { getIcon } from '../icons.js';
 import { addToCart } from '../services/cart-service.js';
 import { toggleWishlist, isWishlisted } from '../services/wishlist-service.js';
 import { showToast } from './toast.js';
+import { showAddedToCartBar } from './added-to-cart-bar.js';
 
 export function createProductCard(product) {
   const card = document.createElement('article');
@@ -169,8 +170,12 @@ export function createProductCard(product) {
       const defaultSize = product.sizes ? product.sizes[0] : '32';
       const defaultColor = product.colors ? product.colors[0] : 'Default';
       
-      addToCart(product.id, defaultSize, defaultColor, 1);
-      showToast(`${product.name} (Size ${defaultSize}) added to cart!`, 'success');
+      const added = addToCart(product.id, defaultSize, defaultColor, 1);
+      if (!added) {
+        showToast('Could not add this product to cart. Please try again.', 'error');
+        return;
+      }
+      showAddedToCartBar(product, { price: product.currentPrice });
 
       const originalText = addCartBtn.innerHTML;
       addCartBtn.innerHTML = `${getIcon('check', { size: 16 })} Added!`;

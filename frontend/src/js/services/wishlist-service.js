@@ -8,8 +8,8 @@ import { getProductById } from './product-service.js';
 const WISHLIST_STORAGE_KEY = 'mens_choice_wishlist';
 const wishlistListeners = [];
 
-// Default initial wishlist IDs if empty
-const DEFAULT_INITIAL_WISHLIST = ['mc-jeans-002', 'mc-jackets-001'];
+// Default initial wishlist IDs if empty (no fake mock products)
+const DEFAULT_INITIAL_WISHLIST = [];
 
 function loadRawWishlist() {
   try {
@@ -18,7 +18,13 @@ function loadRawWishlist() {
       localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(DEFAULT_INITIAL_WISHLIST));
       return DEFAULT_INITIAL_WISHLIST;
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const cleaned = parsed.filter(id => !/^mc-/i.test(String(id || '')));
+    if (cleaned.length !== parsed.length) {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(cleaned));
+    }
+    return cleaned;
   } catch (err) {
     console.error('Failed to load wishlist from localStorage:', err);
     return DEFAULT_INITIAL_WISHLIST;

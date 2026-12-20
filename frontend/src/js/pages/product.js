@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2. Parse URL Parameters
   const urlParams = new URLSearchParams(window.location.search);
-  const productId = urlParams.get('id') || urlParams.get('slug') || 'mc-jeans-001';
+  const productId = urlParams.get('id') || urlParams.get('slug') || '1';
 
   // 3. Query Product
   const product = getProductById(productId);

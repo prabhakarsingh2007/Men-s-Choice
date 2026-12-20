@@ -12,7 +12,15 @@ const cartListeners = [];
 function loadRawCart() {
   try {
     const raw = localStorage.getItem(CART_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    // Purge legacy mock product IDs (e.g. 'mc-jeans-002') that do not exist in the backend catalog
+    const cleaned = parsed.filter(item => item && item.productId && !/^mc-/i.test(String(item.productId)));
+    if (cleaned.length !== parsed.length) {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cleaned));
+    }
+    return cleaned;
   } catch (err) {
     console.error('Failed to load cart from localStorage:', err);
     return [];

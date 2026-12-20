@@ -515,21 +515,21 @@
   background-color: var(--color-bg-soft);
 }
 
-/* Reviews Section */
-.mc-reviews-grid {
+/* Reviews Section (scoped to PDP so it never overrides home.css reviews grid) */
+.mc-pdp-details-section .mc-reviews-grid {
   display: grid;
   grid-template-columns: 280px 1fr;
   gap: 3rem;
 }
 
 @media (max-width: 768px) {
-  .mc-reviews-grid {
+  .mc-pdp-details-section .mc-reviews-grid {
     grid-template-columns: 1fr;
     gap: 1.5rem;
   }
 }
 
-.mc-rating-summary-box {
+.mc-pdp-details-section .mc-rating-summary-box {
   background-color: var(--color-bg-soft);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -541,19 +541,19 @@
   gap: 0.5rem;
 }
 
-.mc-rating-big-num {
+.mc-pdp-details-section .mc-rating-big-num {
   font-size: 3rem;
   font-weight: var(--font-weight-extrabold);
   line-height: 1;
 }
 
-.mc-reviews-list {
+.mc-pdp-details-section .mc-reviews-list {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 
-.mc-review-card {
+.mc-pdp-details-section .mc-review-card {
   border-bottom: 1px solid var(--color-border);
   padding-bottom: 1.25rem;
   display: flex;
@@ -561,13 +561,13 @@
   gap: 0.5rem;
 }
 
-.mc-review-header {
+.mc-pdp-details-section .mc-review-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.mc-review-author {
+.mc-pdp-details-section .mc-review-author {
   font-size: 0.875rem;
   font-weight: var(--font-weight-bold);
   display: flex;
@@ -575,7 +575,7 @@
   gap: 0.4rem;
 }
 
-.mc-verified-badge {
+.mc-pdp-details-section .mc-verified-badge {
   font-size: 0.6875rem;
   font-weight: var(--font-weight-bold);
   color: var(--color-success);
@@ -584,17 +584,17 @@
   border-radius: 2px;
 }
 
-.mc-review-date {
+.mc-pdp-details-section .mc-review-date {
   font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
-.mc-review-title {
+.mc-pdp-details-section .mc-review-title {
   font-size: 0.9375rem;
   font-weight: var(--font-weight-bold);
 }
 
-.mc-review-content {
+.mc-pdp-details-section .mc-review-content {
   font-size: 0.875rem;
   color: var(--color-text-secondary);
   line-height: 1.5;

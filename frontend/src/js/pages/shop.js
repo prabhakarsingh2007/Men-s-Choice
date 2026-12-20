@@ -90,24 +90,11 @@ document.addEventListener('DOMContentLoaded', () => {
     searchClearBtn?.classList.add('is-visible');
   }
 
-  // 4. URL Reflection Helper
+  // 4. Keep filter/pagination state in memory without polluting the URL bar
   const syncUrlParams = () => {
-    const params = new URLSearchParams();
-    if (state.category && state.category !== 'All') params.set('category', state.category);
-    if (state.fits.length > 0) params.set('fit', state.fits.join(','));
-    if (state.sizes.length > 0) params.set('size', state.sizes.join(','));
-    if (state.colors.length > 0) params.set('color', state.colors.join(','));
-    if (state.availability) params.set('availability', state.availability);
-    if (state.maxPrice < 5000) params.set('max_price', state.maxPrice);
-    if (state.minRating > 0) params.set('rating', state.minRating);
-    if (state.badge) params.set('badge', state.badge);
-    if (state.search) params.set('search', state.search);
-    if (state.sort && state.sort !== 'recommended') params.set('sort', state.sort);
-    if (state.page > 1) params.set('page', state.page);
-
-    const newQuery = params.toString();
-    const newUrl = `${window.location.pathname}${newQuery ? '?' + newQuery : ''}`;
-    window.history.replaceState(null, '', newUrl);
+    if (window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
   };
 
   // 5. Main Render Function (Asynchronous with loading state)

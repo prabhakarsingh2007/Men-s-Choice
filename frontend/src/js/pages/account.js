@@ -142,8 +142,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
 
-    // Update URL hash without jitter
-    window.history.replaceState(null, '', `#${tabId}`);
+    // Keep tab switching out of the URL hash
 
     // Render active tab content
     if (tabId === 'orders') renderOrderHistory();

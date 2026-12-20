@@ -10,6 +10,20 @@ import { onWishlistChange } from '../services/wishlist-service.js';
 import { getCurrentUser, onAuthChange, logoutUser } from '../services/auth-service.js';
 import { searchProducts, debounce } from '../services/product-service.js';
 
+// Keep storefront pages inside the clean '/' shell so page filenames never stay in the URL bar
+if (
+  typeof window !== 'undefined' &&
+  window.top === window.self &&
+  window.location.pathname !== '/' &&
+  !window.location.pathname.endsWith('/index.html')
+) {
+  const target = window.location.pathname + window.location.search + window.location.hash;
+  try {
+    sessionStorage.setItem('mc_shell_target', target);
+  } catch (_) {}
+  window.location.replace('/');
+}
+
 export function createNavbar() {
   const header = document.createElement('header');
   header.className = 'mc-header';

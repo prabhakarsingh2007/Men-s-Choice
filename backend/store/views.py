@@ -581,6 +581,66 @@ class AddressDetailView(APIView):
         return Response({'success': True, 'addresses': AddressSerializer(addresses, many=True).data})
 
 
+def _resolve_product_variant(product, size, color, *, lock=True, allow_single_variant_fallback=False):
+    """
+    Resolve a ProductVariant by (product, size, color_name).
+    Never silently crosses over to another color when multiple colors exist for a size.
+    When `allow_single_variant_fallback=True`, falls back only if the size has a single variant.
+    """
+    qs = ProductVariant.objects.select_for_update() if lock else ProductVariant.objects
+    size_qs = qs.filter(product=product, size=size).order_by('id')
+
+    clean_color = str(color or '').strip()
+    if clean_color:
+        exact_match = size_qs.filter(color_name__iexact=clean_color).first()
+        if exact_match:
+            return exact_match
+
+    if allow_single_variant_fallback:
+        variants_for_size = list(size_qs[:2])
+        if len(variants_for_size) == 1:
+            return variants_for_size[0]
+
+    return None
+
+
+def _restore_order_variant_stock(order, *, staff_user=None, reason=''):
+    """Restore inventory once for each cancelled order item using color-aware row locking."""
+    already_restored = StockHistory.objects.filter(
+        reason__contains=f"Order #{order.order_number} cancelled"
+    ).exists()
+    if already_restored:
+        return 0
+
+    restored_count = 0
+    for item in order.items.select_related('product').order_by('id'):
+        if not item.product:
+            continue
+        variant = _resolve_product_variant(
+            item.product,
+            item.size,
+            item.color,
+            lock=True,
+            allow_single_variant_fallback=True,
+        )
+        if variant:
+            prev_stock = variant.stock_quantity
+            variant.stock_quantity += item.quantity
+            variant.save()
+
+            StockHistory.objects.create(
+                variant=variant,
+                product=variant.product,
+                staff_user=staff_user,
+                previous_quantity=prev_stock,
+                new_quantity=variant.stock_quantity,
+                change_amount=item.quantity,
+                reason=reason,
+            )
+            restored_count += 1
+    return restored_count
+
+
 class CreateOrderView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -684,14 +744,15 @@ class CreateOrderView(APIView):
 
                 # Authoritative product lookup: primary key, exact slug, or variant SKU only
                 prod = None
+                sku_variant = None
                 if isinstance(prod_id, int) or (isinstance(prod_id, str) and str(prod_id).isdigit()):
                     prod = Product.objects.filter(pk=int(prod_id)).first()
                 if not prod and isinstance(prod_id, str) and str(prod_id).strip():
                     prod = Product.objects.filter(slug=str(prod_id).strip()).first()
                 if not prod and isinstance(prod_id, str) and str(prod_id).strip():
-                    variant = ProductVariant.objects.filter(sku__iexact=str(prod_id).strip()).select_related('product').first()
-                    if variant:
-                        prod = variant.product
+                    sku_variant = ProductVariant.objects.filter(sku__iexact=str(prod_id).strip()).select_related('product').first()
+                    if sku_variant:
+                        prod = sku_variant.product
 
                 # STRICT: No fuzzy category fallback, no first available product fallback
                 if not prod:
@@ -706,13 +767,24 @@ class CreateOrderView(APIView):
                         'message': f"Product '{prod.name}' is archived and no longer available."
                     }, status=status.HTTP_400_BAD_REQUEST)
 
-                size = str(pi.get('size', '32')).strip() or '32'
-                color = str(pi.get('color', 'Standard')).strip() or 'Standard'
+                raw_size = str(pi.get('size') or '').strip()
+                raw_color = str(pi.get('color') or '').strip()
+                size = raw_size or (sku_variant.size if sku_variant else '32')
+                if raw_color:
+                    color = raw_color
+                    color_explicit = True
+                elif sku_variant:
+                    color = sku_variant.color_name or 'Standard'
+                    color_explicit = True
+                else:
+                    color = 'Standard'
+                    color_explicit = False
 
                 items_to_process.append({
                     'product': prod,
                     'size': size,
                     'color': color,
+                    'color_explicit': color_explicit,
                     'quantity': qty
                 })
         elif cart_items:
@@ -739,10 +811,12 @@ class CreateOrderView(APIView):
                         'message': f"Quantity for '{ci.product.name}' in cart must be a positive integer."
                     }, status=status.HTTP_400_BAD_REQUEST)
 
+                ci_color = str(ci.color or '').strip()
                 items_to_process.append({
                     'product': ci.product,
                     'size': ci.size or '32',
-                    'color': ci.color or 'Standard',
+                    'color': ci_color or 'Standard',
+                    'color_explicit': bool(ci_color and ci_color.lower() != 'standard'),
                     'quantity': qty
                 })
         else:
@@ -757,11 +831,13 @@ class CreateOrderView(APIView):
                 subtotal = Decimal('0.00')
                 order_items_to_create = []
                 variant_stock_updates = []
+                locked_variants_by_id = {}
 
                 for item in items_to_process:
                     product = item['product']
                     size = item['size']
                     color = item['color']
+                    color_explicit = item.get('color_explicit', True)
                     qty = item['quantity']
 
                     # Authoritative server-side price from database
@@ -769,15 +845,32 @@ class CreateOrderView(APIView):
                     item_subtotal = item_unit_price * qty
                     subtotal += item_subtotal
 
-                    # Stock Check with row-level lock (select_for_update)
-                    variant = ProductVariant.objects.select_for_update().filter(product=product, size=size).first()
-                    if variant:
+                    # Color-aware stock check with row-level lock (select_for_update)
+                    variant = _resolve_product_variant(
+                        product,
+                        size,
+                        color,
+                        lock=True,
+                        allow_single_variant_fallback=not color_explicit,
+                    )
+                    if variant is None:
+                        if ProductVariant.objects.filter(product=product).exists():
+                            raise ValueError(
+                                f"Product '{product.name}' (Size {size}, Color {color}) is unavailable or out of stock."
+                            )
+                    else:
+                        variant = locked_variants_by_id.setdefault(variant.id, variant)
                         if variant.stock_quantity < qty:
-                            raise ValueError(f"Product '{product.name}' (Size {size}) has insufficient stock ({variant.stock_quantity} available, {qty} requested).")
-                        
+                            raise ValueError(
+                                f"Product '{product.name}' (Size {size}, Color {variant.color_name}) has insufficient stock "
+                                f"({variant.stock_quantity} available, {qty} requested)."
+                            )
+
                         prev_stock = variant.stock_quantity
                         variant.stock_quantity -= qty
                         variant_stock_updates.append((variant, prev_stock, qty))
+                        if not color_explicit:
+                            color = variant.color_name
 
                     primary_img = product.images.filter(is_primary=True).first()
                     img_url = primary_img.image_url if primary_img else (product.images.first().image_url if product.images.exists() else '')
@@ -1021,33 +1114,11 @@ class CancelOrderView(APIView):
                 )
 
                 # Restore stock for ordered variants (guarded against duplicate restoration)
-                stock_restored_count = 0
-                already_restored = StockHistory.objects.filter(
-                    reason__contains=f"Order #{order.order_number} cancelled"
-                ).exists()
-
-                if not already_restored:
-                    for item in order.items.select_related('product'):
-                        if item.product:
-                            variant = ProductVariant.objects.select_for_update().filter(
-                                product=item.product,
-                                size=item.size
-                            ).first()
-                            if variant:
-                                prev_stock = variant.stock_quantity
-                                variant.stock_quantity += item.quantity
-                                variant.save()
-
-                                StockHistory.objects.create(
-                                    variant=variant,
-                                    product=variant.product,
-                                    staff_user=None if not request.user.is_staff else request.user,
-                                    previous_quantity=prev_stock,
-                                    new_quantity=variant.stock_quantity,
-                                    change_amount=item.quantity,
-                                    reason=f"Order #{order.order_number} cancelled by {'staff' if request.user.is_staff else 'customer'}"
-                                )
-                                stock_restored_count += 1
+                stock_restored_count = _restore_order_variant_stock(
+                    order,
+                    staff_user=None if not request.user.is_staff else request.user,
+                    reason=f"Order #{order.order_number} cancelled by {'staff' if request.user.is_staff else 'customer'}",
+                )
 
                 # Formulate comprehensive feedback message
                 if order.payment_status == 'REFUNDED':
@@ -1884,23 +1955,11 @@ class AdminOrderStatusUpdateView(APIView):
                 )
 
                 if new_status == 'CANCELLED':
-                    for item in order.items.all():
-                        if item.product:
-                            variant = ProductVariant.objects.filter(product=item.product, size=item.size).first()
-                            if variant:
-                                prev_stock = variant.stock_quantity
-                                variant.stock_quantity += item.quantity
-                                variant.save()
-
-                                StockHistory.objects.create(
-                                    variant=variant,
-                                    product=variant.product,
-                                    staff_user=request.user,
-                                    previous_quantity=prev_stock,
-                                    new_quantity=variant.stock_quantity,
-                                    change_amount=item.quantity,
-                                    reason=f"Order #{order.order_number} cancelled by staff"
-                                )
+                    _restore_order_variant_stock(
+                        order,
+                        staff_user=request.user,
+                        reason=f"Order #{order.order_number} cancelled by staff",
+                    )
 
                 return Response({
                     'success': True,

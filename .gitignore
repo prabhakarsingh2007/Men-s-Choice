@@ -51,3 +51,7 @@ Thumbs.db
 
 # Antigravity artifacts
 .gemini/
+
+# Local design system export (do not push)
+mens-choice-design-system/
+mens-choice-design-system.zip

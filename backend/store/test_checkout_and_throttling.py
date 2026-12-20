@@ -347,6 +347,156 @@ class CheckoutValidationTests(TestCase):
         self.assertEqual(order.user, customer)
         self.assertEqual(order.shipping_address, '77 Main St, Bengaluru, Karnataka - 560001 (HOME)')
 
+    def _create_multicolor_shirt(self, black_stock=0, blue_stock=5):
+        shirt = Product.objects.create(
+            name='Dual Color Oxford Shirt',
+            slug='dual-color-oxford-shirt',
+            price=Decimal('1200.00'),
+            category=self.category,
+            is_archived=False,
+        )
+        black_var = ProductVariant.objects.create(
+            product=shirt,
+            size='32',
+            color_name='Black',
+            stock_quantity=black_stock,
+            sku='MC-OXF-BLK-32',
+        )
+        blue_var = ProductVariant.objects.create(
+            product=shirt,
+            size='32',
+            color_name='Blue',
+            stock_quantity=blue_stock,
+            sku='MC-OXF-BLU-32',
+        )
+        return shirt, black_var, blue_var
+
+    def test_color_aware_stock_check_rejects_out_of_stock_or_missing_color(self):
+        """Out-of-stock or non-existent color variants must be rejected without cross-deducting another color."""
+        shirt, black_var, blue_var = self._create_multicolor_shirt(black_stock=0, blue_stock=5)
+
+        res_oos = self.client.post(
+            reverse('order_create'),
+            data={
+                'email': 'shopper@menschoice.in',
+                'payment_method': 'COD',
+                'address': self.valid_address_data,
+                'items': [{'product_id': shirt.id, 'quantity': 1, 'size': '32', 'color': 'Black'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res_oos.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+        res_missing = self.client.post(
+            reverse('order_create'),
+            data={
+                'email': 'shopper@menschoice.in',
+                'payment_method': 'COD',
+                'address': self.valid_address_data,
+                'items': [{'product_id': shirt.id, 'quantity': 1, 'size': '32', 'color': 'Olive'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res_missing.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+        black_var.refresh_from_db()
+        blue_var.refresh_from_db()
+        self.assertEqual(black_var.stock_quantity, 0)
+        self.assertEqual(blue_var.stock_quantity, 5)
+
+    def test_color_aware_checkout_deducts_and_customer_cancel_restores_exact_color(self):
+        """Checkout and customer cancellation must deduct and restore stock on the exact ordered color."""
+        shirt, black_var, blue_var = self._create_multicolor_shirt(black_stock=0, blue_stock=5)
+        customer = User.objects.create_user(username='c_color@menschoice.in', email='c_color@menschoice.in', password='pw')
+        self.client.force_login(customer)
+
+        res = self.client.post(
+            reverse('order_create'),
+            data={
+                'payment_method': 'COD',
+                'address': self.valid_address_data,
+                'items': [{'product_id': shirt.id, 'quantity': 2, 'size': '32', 'color': 'blue'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 201)
+        order_number = res.json()['order']['order_number']
+
+        black_var.refresh_from_db()
+        blue_var.refresh_from_db()
+        self.assertEqual(black_var.stock_quantity, 0)
+        self.assertEqual(blue_var.stock_quantity, 3)
+
+        cancel_res = self.client.post(
+            reverse('order_cancel', kwargs={'order_number': order_number}),
+            data={'reason': 'Size change'},
+            content_type='application/json',
+        )
+        self.assertEqual(cancel_res.status_code, 200)
+
+        black_var.refresh_from_db()
+        blue_var.refresh_from_db()
+        self.assertEqual(black_var.stock_quantity, 0)
+        self.assertEqual(blue_var.stock_quantity, 5)
+
+    def test_admin_cancel_restores_exact_color_variant_stock(self):
+        """Staff order cancellation must restore stock on the exact ordered color variant."""
+        shirt, black_var, blue_var = self._create_multicolor_shirt(black_stock=1, blue_stock=5)
+
+        res = self.client.post(
+            reverse('order_create'),
+            data={
+                'email': 'shopper@menschoice.in',
+                'payment_method': 'COD',
+                'address': self.valid_address_data,
+                'items': [{'product_id': shirt.id, 'quantity': 2, 'size': '32', 'color': 'Blue'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 201)
+        order_number = res.json()['order']['order_number']
+
+        blue_var.refresh_from_db()
+        self.assertEqual(blue_var.stock_quantity, 3)
+
+        staff = User.objects.create_user(username='staff_clr', email='staffclr@menschoice.in', password='pw', is_staff=True)
+        self.client.force_login(staff)
+        admin_res = self.client.patch(
+            reverse('admin_order_status_update', kwargs={'order_number': order_number}),
+            data={'status': 'CANCELLED', 'notes': 'Cancelled by staff'},
+            content_type='application/json',
+        )
+        self.assertEqual(admin_res.status_code, 200)
+
+        black_var.refresh_from_db()
+        blue_var.refresh_from_db()
+        self.assertEqual(black_var.stock_quantity, 1)
+        self.assertEqual(blue_var.stock_quantity, 5)
+
+    def test_duplicate_same_variant_lines_in_order_respect_combined_stock(self):
+        """Multiple lines targeting the same (product, size, color) must enforce combined stock atomically."""
+        shirt, black_var, blue_var = self._create_multicolor_shirt(black_stock=10, blue_stock=5)
+
+        res = self.client.post(
+            reverse('order_create'),
+            data={
+                'email': 'shopper@menschoice.in',
+                'payment_method': 'COD',
+                'address': self.valid_address_data,
+                'items': [
+                    {'product_id': shirt.id, 'quantity': 3, 'size': '32', 'color': 'Blue'},
+                    {'product_id': shirt.id, 'quantity': 3, 'size': '32', 'color': 'Blue'},
+                ],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+        blue_var.refresh_from_db()
+        self.assertEqual(blue_var.stock_quantity, 5)
+
 
 class ApiRateLimitingTests(TestCase):
     def setUp(self):

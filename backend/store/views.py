@@ -642,7 +642,7 @@ def _restore_order_variant_stock(order, *, staff_user=None, reason=''):
 
 
 class CreateOrderView(APIView):
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
         cart = get_user_cart(request)
@@ -655,36 +655,10 @@ class CreateOrderView(APIView):
         address_id = request.data.get('address_id')
         payment_method = request.data.get('payment_method', 'COD')
 
-        if address_id not in (None, '', False) and not request.user.is_authenticated:
-            return Response(
-                {'success': False, 'message': 'Authentication is required to use a saved delivery address.'},
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-
-        # 1. Resolve Customer Identity (Authenticated vs Secure Guest)
+        # 1. Resolve Customer Identity (Authenticated Users Only — Guest Checkout Disabled)
         new_address_data = request.data.get('address')
-        if request.user.is_authenticated:
-            user = request.user
-            customer_email = user.email or request.data.get('email', '')
-        else:
-            customer_email = (request.data.get('email') or (new_address_data.get('email') if isinstance(new_address_data, dict) else '') or '').strip()
-            if not customer_email:
-                return Response({'success': False, 'message': 'Customer email address is required for checkout.'}, status=status.HTTP_400_BAD_REQUEST)
-            if not re.match(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$', customer_email):
-                return Response({'success': False, 'message': 'Please provide a valid email address.'}, status=status.HTTP_400_BAD_REQUEST)
-
-            user = User.objects.filter(email__iexact=customer_email).first()
-            if not user:
-                base_username = re.sub(r'[^a-zA-Z0-9_]', '', customer_email.split('@')[0]) or 'guest'
-                rand_suffix = ''.join(random.choices(string.digits, k=5))
-                user = User.objects.create(
-                    username=f"{base_username}_{rand_suffix}",
-                    email=customer_email,
-                    first_name=(new_address_data.get('full_name') if isinstance(new_address_data, dict) else '') or 'Customer'
-                )
-                user.set_unusable_password()
-                user.save()
-                CustomerProfile.objects.get_or_create(user=user, defaults={'phone': (new_address_data.get('phone') if isinstance(new_address_data, dict) else '')})
+        user = request.user
+        customer_email = user.email or request.data.get('email', '')
 
         # 2. Resolve Delivery Address
         shipping_name = ''
@@ -943,13 +917,6 @@ class CreateOrderView(APIView):
                     notes=f"Order created with payment method {payment_method}"
                 )
 
-                # Track order in session for guest confirmation access
-                guest_orders = request.session.get('guest_orders', [])
-                if order_number not in guest_orders:
-                    guest_orders.append(order_number)
-                request.session['guest_orders'] = guest_orders
-                request.session.modified = True
-
                 # Clear DB Cart items if present
                 if cart.items.exists():
                     cart.items.all().delete()
@@ -1191,24 +1158,18 @@ def _get_razorpay_webhook_secret():
 def _get_authorized_payment_order(request, order_number):
     """
     Resolve an Order for Razorpay payment initiation/verification while enforcing ownership:
+    - Guest payment access is completely disabled; caller must be authenticated.
     - Authenticated users may pay only for their own orders.
-    - Unauthenticated guests may pay only for orders created in their active checkout session.
     """
     normalized_order_number = str(order_number or '').strip()
     if not normalized_order_number:
         return None, Response({'success': False, 'message': 'order_number is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
     if not request.user.is_authenticated:
-        session_orders = request.session.get('guest_orders', [])
-        if not isinstance(session_orders, (list, tuple, set)) or normalized_order_number not in session_orders:
-            return None, Response(
-                {'success': False, 'message': 'Authentication required to complete payment for this order.'},
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-        order = Order.objects.select_related('user').filter(order_number=normalized_order_number).first()
-        if not order:
-            return None, Response({'success': False, 'message': 'Order not found or unauthorized.'}, status=status.HTTP_404_NOT_FOUND)
-        return order, None
+        return None, Response(
+            {'success': False, 'message': 'Authentication required to complete payment for this order.'},
+            status=status.HTTP_401_UNAUTHORIZED
+        )
 
     order = Order.objects.select_related('user').filter(order_number=normalized_order_number, user=request.user).first()
     if not order:
@@ -1217,7 +1178,7 @@ def _get_authorized_payment_order(request, order_number):
 
 
 class CreateRazorpayOrderView(APIView):
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
         order, err_response = _get_authorized_payment_order(request, request.data.get('order_number'))
@@ -1282,7 +1243,7 @@ class CreateRazorpayOrderView(APIView):
 
 
 class VerifyRazorpayPaymentView(APIView):
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
         order_number = request.data.get('order_number')

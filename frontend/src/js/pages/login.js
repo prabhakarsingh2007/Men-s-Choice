@@ -19,7 +19,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkAuthStatus();
 
   const searchParams = new URLSearchParams(window.location.search);
-  const redirectTarget = searchParams.get('redirect') ? decodeURIComponent(searchParams.get('redirect')) : '/account.html';
+  const rawRedirect = searchParams.get('redirect') || '';
+  const safeRedirect = (() => {
+    try {
+      const decoded = decodeURIComponent(rawRedirect).trim();
+      if (decoded.startsWith('/') && !decoded.startsWith('//') && !decoded.includes('://')) {
+        return decoded;
+      }
+    } catch (_) {}
+    return '/account.html';
+  })();
+  const redirectTarget = safeRedirect;
 
   // Redirect if already logged in
   if (isAuthenticated()) {

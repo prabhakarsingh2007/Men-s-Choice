@@ -60,8 +60,8 @@
         <a href="/shop.html" class="mc-btn mc-btn-primary">Browse Collection</a>
       </div>
 
-      <!-- Main Two-Column Layout -->
-      <div id="checkout-main-grid" class="mc-checkout-main-grid">
+      <!-- Main Two-Column Layout (shown only after backend auth is confirmed) -->
+      <div id="checkout-main-grid" class="mc-checkout-main-grid" style="display: none;">
         
         <!-- LEFT COLUMN: Contact, Delivery Address & Payment Method -->
         <div class="mc-checkout-left">
@@ -74,13 +74,6 @@
                 Customer Contact Details
               </h2>
               <div id="auth-status-badge"></div>
-            </div>
-
-            <!-- Guest / Sign In Banner -->
-            <div id="guest-signin-prompt" style="display: none; background: var(--color-bg-soft); border: 1px solid var(--color-border); border-radius: var(--radius-xs); padding: 0.75rem 1rem; margin-bottom: var(--space-4); font-size: 0.875rem; color: var(--color-text-secondary);">
-              <span>Checking out as Guest. Already have an account? </span>
-              <a href="/login.html?redirect=/checkout.html" style="color: var(--color-primary); font-weight: 600; text-decoration: underline;">Sign In</a>
-              <span> to use saved addresses.</span>
             </div>
 
             <!-- Customer Details Form Fields -->

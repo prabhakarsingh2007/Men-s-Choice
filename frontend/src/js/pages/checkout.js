@@ -6,7 +6,7 @@
 
 import { createNavbar } from '../components/navbar.js';
 import { createFooter } from '../components/footer.js';
-import { getCurrentUser, checkAuthStatus } from '../services/auth-service.js';
+import { getCurrentUser, isAuthenticated, checkAuthStatus } from '../services/auth-service.js';
 import { getCartItems, clearCart } from '../services/cart-service.js';
 import { getSavedAddresses, createOrder, createRazorpayOrder, verifyRazorpayPayment } from '../services/order-service.js';
 import { showToast } from '../components/toast.js';
@@ -19,15 +19,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   const footerRoot = document.getElementById('footer-root');
   if (footerRoot) footerRoot.replaceWith(createFooter());
 
-  // Await verified session status
-  await checkAuthStatus();
+  // Await verified backend session status before rendering checkout
+  const verifiedUser = await checkAuthStatus(true);
+  if (!verifiedUser || !isAuthenticated()) {
+    const returnUrl = encodeURIComponent('/checkout.html');
+    window.location.replace(`/login.html?redirect=${returnUrl}`);
+    return;
+  }
 
   // 2. DOM Elements
   const emptyNotice = document.getElementById('checkout-empty-notice');
   const mainGrid = document.getElementById('checkout-main-grid');
 
   const authBadge = document.getElementById('auth-status-badge');
-  const guestPrompt = document.getElementById('guest-signin-prompt');
 
   const nameInput = document.getElementById('chk-name');
   const emailInput = document.getElementById('chk-email');
@@ -72,6 +76,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       mainGrid.style.display = 'none';
     }
     return;
+  }
+
+  // Auth confirmed and cart non-empty: reveal checkout layout
+  if (mainGrid) {
+    mainGrid.style.display = '';
   }
 
   // 4. Render Cart Order Summary
@@ -160,7 +169,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           </span>
         `;
       }
-      if (guestPrompt) guestPrompt.style.display = 'none';
 
       // Pre-fill profile fields
       if (emailInput && !emailInput.value) emailInput.value = currentUser.email || '';
@@ -198,14 +206,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (newAddrWrapper) newAddrWrapper.style.display = 'block';
       }
     } else {
-      // Guest Customer
-      if (authBadge) authBadge.innerHTML = '';
-      if (guestPrompt) guestPrompt.style.display = 'block';
-      if (savedWrapper) savedWrapper.style.display = 'none';
-      if (toggleNewAddrBtn) toggleNewAddrBtn.style.display = 'none';
-      if (newAddrWrapper) newAddrWrapper.style.display = 'block';
-      if (saveAddrWrap) saveAddrWrap.style.display = 'none';
-      isNewAddressActive = true;
+      window.location.replace(`/login.html?redirect=${encodeURIComponent('/checkout.html')}`);
+      return;
     }
 
     // Toggle button listener

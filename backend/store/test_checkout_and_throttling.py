@@ -18,6 +18,12 @@ class CheckoutValidationTests(TestCase):
     def setUp(self):
         cache.clear()
         self.client = Client()
+        self.shopper = User.objects.create_user(
+            username='checkout_shopper@menschoice.in',
+            email='checkout_shopper@menschoice.in',
+            password='strongpassword123',
+        )
+        self.client.force_login(self.shopper)
 
         # 1. Create Catalog
         self.category = Category.objects.create(name='Denim Jeans', slug='denim-jeans')
@@ -236,8 +242,23 @@ class CheckoutValidationTests(TestCase):
         res2 = self.client.post(reverse('order_create'), data=payload_sku, content_type='application/json')
         self.assertEqual(res2.status_code, 201)
 
+    def test_guest_cannot_create_order_returns_401(self):
+        """Unauthenticated visitors must be rejected with 401 when attempting to place an order."""
+        guest_client = Client()
+        payload = {
+            'email': 'guest_blocked@menschoice.in',
+            'payment_method': 'COD',
+            'address': self.valid_address_data,
+            'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32', 'color': 'Indigo'}],
+        }
+        res = guest_client.post(reverse('order_create'), data=payload, content_type='application/json')
+        self.assertEqual(res.status_code, 401)
+        self.assertFalse(User.objects.filter(email='guest_blocked@menschoice.in').exists())
+        self.assertEqual(Order.objects.count(), 0)
+
     def test_guest_cannot_use_saved_address_id_even_with_owner_email(self):
         """Unauthenticated guest supplying an existing user's email and address_id must be rejected."""
+        guest_client = Client()
         owner = User.objects.create_user(username='owner@menschoice.in', email='owner@menschoice.in', password='pw')
         saved_addr = Address.objects.create(
             user=owner,
@@ -254,12 +275,13 @@ class CheckoutValidationTests(TestCase):
             'address_id': saved_addr.id,
             'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32'}],
         }
-        res = self.client.post(reverse('order_create'), data=payload, content_type='application/json')
+        res = guest_client.post(reverse('order_create'), data=payload, content_type='application/json')
         self.assertEqual(res.status_code, 401)
         self.assertEqual(Order.objects.count(), 0)
 
     def test_guest_address_id_with_unknown_email_creates_no_stray_user_or_order(self):
         """Unauthenticated guest passing address_id with a new email fails closed before creating a User."""
+        guest_client = Client()
         owner = User.objects.create_user(username='addr_owner@menschoice.in', email='addr_owner@menschoice.in', password='pw')
         saved_addr = Address.objects.create(
             user=owner,
@@ -276,7 +298,7 @@ class CheckoutValidationTests(TestCase):
             'address_id': saved_addr.id,
             'items': [{'product_id': self.valid_product.id, 'quantity': 1, 'size': '32'}],
         }
-        res = self.client.post(reverse('order_create'), data=payload, content_type='application/json')
+        res = guest_client.post(reverse('order_create'), data=payload, content_type='application/json')
         self.assertEqual(res.status_code, 401)
         self.assertFalse(User.objects.filter(email='stranger@menschoice.in').exists())
         self.assertEqual(Order.objects.count(), 0)

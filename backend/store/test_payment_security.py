@@ -510,8 +510,8 @@ class PaymentAndSecurityTests(TestCase):
     # PRIORITY 5: GUEST RAZORPAY CHECKOUT & OWNERSHIP ISOLATION TESTS
     # ==========================================================================
 
-    def test_guest_checkout_can_create_and_verify_razorpay_payment_via_session(self):
-        """Unauthenticated guest who placed an order in the active session can initiate and verify Razorpay payment."""
+    def test_guest_cannot_create_order_or_access_razorpay_even_with_session(self):
+        """Unauthenticated guests cannot create orders or initiate/verify Razorpay payments even with session['guest_orders']."""
         guest_client = Client()
         order_res = guest_client.post(
             reverse('order_create'),
@@ -530,54 +530,37 @@ class PaymentAndSecurityTests(TestCase):
             },
             content_type='application/json',
         )
-        self.assertEqual(order_res.status_code, 201)
-        guest_order_number = order_res.json()['order']['order_number']
+        self.assertEqual(order_res.status_code, 401)
+        self.assertFalse(User.objects.filter(email='guest_pay@menschoice.in').exists())
 
-        rzp_order_id = 'order_rzp_guest_001'
-        rzp_payment_id = 'pay_mock_guest_001'
-        msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
-        valid_sig = hmac.new(TEST_RZP_KEY_SECRET.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+        # Even if a legacy guest order number is placed in session['guest_orders'], payment endpoints return 401
+        session = guest_client.session
+        session['guest_orders'] = [self.order.order_number]
+        session.save()
 
         with patch('razorpay.Client') as mock_client_cls:
-            mock_client = MagicMock()
-            mock_client.order.create.return_value = {'id': rzp_order_id}
-            mock_client.payment.fetch.return_value = {
-                'id': rzp_payment_id,
-                'order_id': rzp_order_id,
-                'amount': 150000,
-                'currency': 'INR',
-                'status': 'captured',
-            }
-            mock_client_cls.return_value = mock_client
-
             create_res = guest_client.post(
                 reverse('create_razorpay_order'),
-                data={'order_number': guest_order_number},
+                data={'order_number': self.order.order_number},
                 content_type='application/json',
             )
-            self.assertEqual(create_res.status_code, 200)
-            create_data = create_res.json()
-            self.assertTrue(create_data['success'])
-            self.assertEqual(create_data['razorpay_order_id'], rzp_order_id)
-            self.assertEqual(create_data['customer_email'], 'guest_pay@menschoice.in')
+            self.assertEqual(create_res.status_code, 401)
 
             verify_res = guest_client.post(
                 reverse('verify_razorpay_payment'),
                 data={
-                    'order_number': guest_order_number,
-                    'razorpay_order_id': rzp_order_id,
-                    'razorpay_payment_id': rzp_payment_id,
-                    'razorpay_signature': valid_sig,
+                    'order_number': self.order.order_number,
+                    'razorpay_order_id': self.order.razorpay_order_id,
+                    'razorpay_payment_id': 'pay_mock_guest_001',
+                    'razorpay_signature': 'sig',
                 },
                 content_type='application/json',
             )
-            self.assertEqual(verify_res.status_code, 200)
-            self.assertTrue(verify_res.json()['success'])
+            self.assertEqual(verify_res.status_code, 401)
+            mock_client_cls.assert_not_called()
 
-        guest_order = Order.objects.get(order_number=guest_order_number)
-        self.assertEqual(guest_order.payment_status, 'PAID')
-        self.assertEqual(guest_order.status, 'PROCESSING')
-        self.assertEqual(guest_order.razorpay_payment_id, rzp_payment_id)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, 'UNPAID')
 
     def test_unauthenticated_without_guest_session_cannot_access_razorpay_endpoints(self):
         """Anonymous caller without order in session['guest_orders'] must be rejected with 401."""

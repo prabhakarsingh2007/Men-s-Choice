@@ -153,22 +153,46 @@ class UserProfileView(APIView):
         })
 
     def patch(self, request):
+        from django.core.validators import validate_email
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
         user = request.user
         data = request.data
 
+        if 'email' in data and data['email'] is not None:
+            new_email = str(data['email']).strip().lower()
+            if not new_email:
+                return Response({'success': False, 'message': 'Email address cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                validate_email(new_email)
+            except DjangoValidationError:
+                return Response({'success': False, 'message': 'Please enter a valid email address.'}, status=status.HTTP_400_BAD_REQUEST)
+            if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
+                return Response({'success': False, 'message': 'An account with this email address already exists.'}, status=status.HTTP_400_BAD_REQUEST)
+            if user.email.lower() != new_email:
+                user.email = new_email
+                if not User.objects.filter(username__iexact=new_email).exclude(pk=user.pk).exists():
+                    user.username = new_email
+
+        if 'phone' in data and data['phone'] is not None:
+            raw_phone = str(data['phone']).strip()
+            if raw_phone:
+                clean_phone = re.sub(r'[\s+-]', '', raw_phone)
+                if len(clean_phone) > 10 and clean_phone.startswith('91'):
+                    clean_phone = clean_phone[2:]
+                if not re.match(r'^[6-9]\d{9}$', clean_phone):
+                    return Response({'success': False, 'message': 'Please enter a valid 10-digit Indian mobile number.'}, status=status.HTTP_400_BAD_REQUEST)
+
         if 'name' in data and data['name']:
-            parts = data['name'].strip().split(' ', 1)
+            parts = str(data['name']).strip().split(' ', 1)
             user.first_name = parts[0]
             user.last_name = parts[1] if len(parts) > 1 else ''
-
-        if 'email' in data and data['email']:
-            user.email = data['email']
 
         user.save()
 
         profile, _ = CustomerProfile.objects.get_or_create(user=user)
-        if 'phone' in data:
-            profile.phone = data['phone']
+        if 'phone' in data and data['phone'] is not None:
+            profile.phone = str(data['phone']).strip()
         if 'category' in data:
             profile.preferred_category = data['category']
         profile.save()
@@ -904,7 +928,7 @@ class CreateOrderView(APIView):
                         product=var.product,
                         staff_user=None,
                         previous_quantity=prev_stock,
-                        new_quantity=var.stock_quantity,
+                        new_quantity=prev_stock - qty_deducted,
                         change_amount=-qty_deducted,
                         reason=f"Order placement #{order.order_number}"
                     )

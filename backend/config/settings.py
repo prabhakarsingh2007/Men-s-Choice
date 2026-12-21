@@ -167,7 +167,6 @@ DRF_THROTTLE_REGISTER_RATE = os.getenv('DRF_THROTTLE_REGISTER_RATE', '10/minute'
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'store.authentication.SafeSessionAuthentication',
-        'rest_framework.authentication.BasicAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',

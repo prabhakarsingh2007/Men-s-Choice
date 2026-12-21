@@ -3,6 +3,8 @@ import zoneinfo
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
     Address, Cart, CartItem, Wishlist, Order, OrderItem, Review,
@@ -42,8 +44,16 @@ class RegisterSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, min_length=8)
 
     def validate_email(self, value):
-        if User.objects.filter(email__iexact=value).exists():
+        normalized = str(value).strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
             raise serializers.ValidationError("A user with this email address already exists.")
+        return normalized
+
+    def validate_password(self, value):
+        try:
+            validate_password(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
         return value
 
     def validate_phone(self, value):
@@ -79,17 +89,15 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
 
     def validate(self, data):
-        email = data.get('email')
+        email = str(data.get('email') or '').strip().lower()
         password = data.get('password')
 
         if email and password:
-            try:
-                user_obj = User.objects.get(email__iexact=email)
-                username = user_obj.username
-            except User.DoesNotExist:
+            user_obj = User.objects.filter(email__iexact=email).order_by('id').first()
+            if not user_obj:
                 raise serializers.ValidationError("Invalid email or password.")
 
-            user = authenticate(username=username, password=password)
+            user = authenticate(username=user_obj.username, password=password)
             if not user:
                 raise serializers.ValidationError("Invalid email or password.")
             if not user.is_active:
@@ -109,6 +117,14 @@ class ChangePasswordSerializer(serializers.Serializer):
         user = self.context['request'].user
         if not user.check_password(value):
             raise serializers.ValidationError("Current password is incorrect.")
+        return value
+
+    def validate_new_password(self, value):
+        user = self.context['request'].user
+        try:
+            validate_password(value, user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
         return value
 
 

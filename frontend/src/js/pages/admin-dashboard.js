@@ -128,6 +128,10 @@ function setupLoginForm() {
       // Check staff privileges from returned user
       const user = data.user;
       if (!user.is_staff && !user.is_superuser) {
+        try {
+          await fetchWithAuth('/api/auth/logout/', { method: 'POST' });
+        } catch (_) {}
+        try { sessionStorage.removeItem('mc_session_user'); } catch (_) {}
         throw new Error(`Access Denied: Account '${user.email || user.username}' does not possess staff privileges.`);
       }
 
@@ -190,6 +194,7 @@ function setupGlobalLayoutEvents() {
       try {
         await fetchWithAuth('/api/auth/logout/', { method: 'POST' });
       } catch (_) {}
+      try { sessionStorage.removeItem('mc_session_user'); } catch (_) {}
       currentUser = null;
       logoutBtn.disabled = false;
       showToast('Signed out of executive console.');

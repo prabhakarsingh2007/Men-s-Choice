@@ -7,7 +7,7 @@ import { createNavbar } from '../components/navbar.js';
 import { createFooter } from '../components/footer.js';
 import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutUser, checkAuthStatus } from '../services/auth-service.js';
 import { getWishlist, removeFromWishlist } from '../services/wishlist-service.js';
-import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder } from '../services/order-service.js';
+import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder, downloadOrderInvoice } from '../services/order-service.js';
 import { addToCart } from '../services/cart-service.js';
 import { fetchProductByIdOrSlug } from '../services/product-service.js';
 import { renderOrderTrackingTimeline } from '../components/order-timeline.js';
@@ -342,6 +342,9 @@ document.addEventListener('DOMContentLoaded', async () => {
               <span class="mc-order-payment-info">(${order.payment_method} · ${order.payment_status})</span>
             </div>
             <div class="mc-order-actions">
+              <button type="button" class="mc-btn mc-btn-primary mc-btn-sm download-invoice-pdf-btn" data-ordernumber="${order.order_number}">
+                Download Bill (PDF)
+              </button>
               <a href="/order-confirmation.html?order_number=${order.order_number}" class="mc-btn mc-btn-secondary mc-btn-sm">
                 View Receipt
               </a>
@@ -378,6 +381,24 @@ document.addEventListener('DOMContentLoaded', async () => {
           return;
         }
         showToast(`Added ${productName} (${size}) to your bag!`, 'success');
+      });
+    });
+
+    // Attach Download Bill (PDF) listeners
+    container.querySelectorAll('.download-invoice-pdf-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const num = btn.getAttribute('data-ordernumber');
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Generating PDF...';
+        const dlRes = await downloadOrderInvoice(num);
+        if (!dlRes.success) {
+          showToast(dlRes.message || 'Could not download PDF bill.', 'error');
+        } else {
+          showToast(`Invoice PDF downloaded for Order #${num}.`, 'success');
+        }
+        btn.disabled = false;
+        btn.textContent = origText;
       });
     });
 

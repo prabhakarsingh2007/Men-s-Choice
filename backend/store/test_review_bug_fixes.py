@@ -294,3 +294,102 @@ class CodeReviewBugFixesTests(TestCase):
         profile_res = client.get(reverse('auth_profile'))
         self.assertEqual(profile_res.status_code, 200)
         self.assertEqual(profile_res.json()['user']['profile']['phone'], '9876543210')
+
+
+class OrderInvoicePDFTests(TestCase):
+    """Regression suite for downloadable PDF order bills (/api/orders/<order_number>/invoice/)."""
+
+    def setUp(self):
+        self.staff_user = User.objects.create_user(
+            username='pdf_staff',
+            email='pdfstaff@menschoice.in',
+            password='StaffPassword123!',
+            is_staff=True,
+        )
+        self.owner = User.objects.create_user(
+            username='pdf_owner',
+            email='owner@menschoice.in',
+            password='OwnerPassword123!',
+        )
+        self.other_user = User.objects.create_user(
+            username='pdf_other',
+            email='other@menschoice.in',
+            password='OtherPassword123!',
+        )
+        self.category = Category.objects.create(name='Denim', slug='denim-pdf')
+        self.product = Product.objects.create(
+            name='Japanese Selvedge Raw Denim',
+            slug='japanese-selvedge-raw-denim-pdf',
+            price=Decimal('2499.00'),
+            category=self.category,
+            is_archived=False,
+        )
+        self.order = Order.objects.create(
+            user=self.owner,
+            order_number='MC-PDF-9001',
+            subtotal=Decimal('2499.00'),
+            delivery_charge=Decimal('0.00'),
+            discount=Decimal('200.00'),
+            total_amount=Decimal('2299.00'),
+            status='PROCESSING',
+            payment_method='RAZORPAY',
+            payment_status='PAID',
+            razorpay_order_id='order_test_pdf_1',
+            razorpay_payment_id='pay_test_pdf_1',
+            shipping_name='Prabhakar Singh',
+            shipping_phone='9876543210',
+            shipping_pincode='854334',
+            shipping_city='Araria',
+            shipping_state='Bihar',
+            shipping_address='AT-Paikpar PO-Paikpar PS-Bhargama',
+        )
+        OrderItem.objects.create(
+            order=self.order,
+            product=self.product,
+            product_name=self.product.name,
+            size='32',
+            color='Indigo',
+            unit_price=Decimal('2499.00'),
+            quantity=1,
+        )
+
+    def test_owner_can_download_valid_pdf_invoice(self):
+        client = Client()
+        client.force_login(self.owner)
+        res = client.get(reverse('order_invoice_pdf', kwargs={'order_number': self.order.order_number}))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res['Content-Type'], 'application/pdf')
+        self.assertIn('invoice_MC-PDF-9001.pdf', res['Content-Disposition'])
+
+        pdf_bytes = res.content
+        self.assertTrue(pdf_bytes.startswith(b'%PDF-1.4'))
+        self.assertTrue(pdf_bytes.rstrip().endswith(b'%%EOF'))
+        self.assertIn(b'MC-PDF-9001', pdf_bytes)
+        self.assertIn(b'Japanese Selvedge Raw Denim', pdf_bytes)
+        self.assertIn(b'pay_test_pdf_1', pdf_bytes)
+        self.assertIn(b'Rs. 2,299.00', pdf_bytes)
+
+    def test_staff_can_download_any_order_invoice(self):
+        client = Client()
+        client.force_login(self.staff_user)
+        res = client.get(reverse('order_invoice_pdf', kwargs={'order_number': self.order.order_number}))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res['Content-Type'], 'application/pdf')
+        self.assertTrue(res.content.startswith(b'%PDF-1.4'))
+
+    def test_other_customer_forbidden_from_downloading_invoice(self):
+        client = Client()
+        client.force_login(self.other_user)
+        res = client.get(reverse('order_invoice_pdf', kwargs={'order_number': self.order.order_number}))
+        self.assertEqual(res.status_code, 403)
+
+    def test_unauthenticated_cannot_download_registered_customer_invoice(self):
+        client = Client()
+        res = client.get(reverse('order_invoice_pdf', kwargs={'order_number': self.order.order_number}))
+        self.assertEqual(res.status_code, 401)
+
+    def test_missing_order_returns_404(self):
+        client = Client()
+        client.force_login(self.owner)
+        res = client.get(reverse('order_invoice_pdf', kwargs={'order_number': 'MC-DOES-NOT-EXIST'}))
+        self.assertEqual(res.status_code, 404)

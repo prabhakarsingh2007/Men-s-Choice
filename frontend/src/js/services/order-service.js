@@ -258,3 +258,37 @@ export async function checkShippingServiceability(pincode) {
     };
   }
 }
+
+/**
+ * Download Order Invoice PDF: GET /api/orders/<order_number>/invoice/
+ */
+export async function downloadOrderInvoice(orderNumber) {
+  if (!orderNumber) {
+    return { success: false, message: 'No order reference provided.' };
+  }
+  try {
+    const res = await fetchWithAuth(`/orders/${encodeURIComponent(orderNumber)}/invoice/`, {
+      method: 'GET',
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return {
+        success: false,
+        message: data.message || `Unable to download PDF bill (status ${res.status}).`,
+      };
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `invoice_${orderNumber}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    return { success: true };
+  } catch (err) {
+    console.error('Failed to download PDF invoice:', err);
+    return { success: false, message: 'Network error downloading PDF invoice.' };
+  }
+}

@@ -5,7 +5,7 @@ from .views import (
     CategoryListView, ProductListView, ProductDetailView,
     CartView, AddToCartView, UpdateCartItemView, ClearCartView,
     WishlistView, ToggleWishlistView, AddressListCreateView, AddressDetailView,
-    OrderListView, OrderDetailView, CreateOrderView, CancelOrderView,
+    OrderListView, OrderDetailView, OrderInvoicePDFView, CreateOrderView, CancelOrderView,
     CreateRazorpayOrderView, VerifyRazorpayPaymentView, RazorpayWebhookView,
     AdminDashboardStatsView, AdminProductListCreateView, AdminProductDetailView,
     AdminProductImageUploadView, AdminInventoryListView, AdminStockAdjustView,
@@ -60,6 +60,7 @@ urlpatterns = [
     path('orders/', OrderListView.as_view(), name='order_list'),
     path('orders/create/', CreateOrderView.as_view(), name='order_create'),
     path('orders/<str:order_number>/', OrderDetailView.as_view(), name='order_detail'),
+    path('orders/<str:order_number>/invoice/', OrderInvoicePDFView.as_view(), name='order_invoice_pdf'),
     path('orders/<str:order_number>/cancel/', CancelOrderView.as_view(), name='order_cancel'),
 
     # Razorpay Payments (Phase 8)

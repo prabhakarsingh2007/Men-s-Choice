@@ -6,7 +6,7 @@ import { createNavbar } from '../components/navbar.js';
 import { createFooter } from '../components/footer.js';
 import { checkAuthStatus } from '../services/auth-service.js';
 import { clearCart } from '../services/cart-service.js';
-import { getOrderDetails, createRazorpayOrder, verifyRazorpayPayment } from '../services/order-service.js';
+import { getOrderDetails, createRazorpayOrder, verifyRazorpayPayment, downloadOrderInvoice } from '../services/order-service.js';
 import { renderOrderTrackingTimeline } from '../components/order-timeline.js';
 import { openCancelOrderModal } from '../components/cancel-order-modal.js';
 import { showToast } from '../components/toast.js';
@@ -214,7 +214,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Render Actions with Cancel Order button if eligible
     if (actionsContainer) {
       actionsContainer.innerHTML = `
-        <a href="/account.html?tab=orders" class="mc-btn mc-btn-primary">
+        <button type="button" class="mc-btn mc-btn-primary" id="conf-download-pdf-btn">
+          Download Bill (PDF)
+        </button>
+        <a href="/account.html?tab=orders" class="mc-btn mc-btn-secondary">
           View My Orders
         </a>
         <a href="/shop.html" class="mc-btn mc-btn-secondary">
@@ -226,6 +229,23 @@ document.addEventListener('DOMContentLoaded', async () => {
           </button>
         ` : ''}
       `;
+
+      const pdfBtn = document.getElementById('conf-download-pdf-btn');
+      if (pdfBtn) {
+        pdfBtn.addEventListener('click', async () => {
+          const origText = pdfBtn.textContent;
+          pdfBtn.disabled = true;
+          pdfBtn.textContent = 'Generating PDF...';
+          const dlRes = await downloadOrderInvoice(order.order_number);
+          if (!dlRes.success) {
+            showToast(dlRes.message || 'Could not download PDF bill.', 'error');
+          } else {
+            showToast(`Invoice PDF downloaded for Order #${order.order_number}.`, 'success');
+          }
+          pdfBtn.disabled = false;
+          pdfBtn.textContent = origText;
+        });
+      }
 
       const cancelBtn = document.getElementById('conf-cancel-order-btn');
       if (cancelBtn) {

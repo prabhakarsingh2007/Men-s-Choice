@@ -4,6 +4,7 @@
  */
 
 import { fetchWithAuth } from '../services/api.js';
+import { downloadOrderInvoice } from '../services/order-service.js';
 
 let currentUser = null;
 let currentTab = 'overview';
@@ -1583,6 +1584,7 @@ async function openOrderDetailModal(orderNumber) {
         </div>
 
         <div class="admin-modal-footer">
+          <button type="button" class="admin-btn admin-btn-secondary" id="btn-admin-download-pdf">Download Bill (PDF)</button>
           <button type="button" class="admin-btn admin-btn-secondary" id="modal-order-done">Close</button>
           ${o.status !== 'CANCELLED' && o.status !== 'DELIVERED' ? `
             <button type="button" class="admin-btn admin-btn-primary" id="btn-save-order-status">Save Status Update</button>
@@ -1595,6 +1597,23 @@ async function openOrderDetailModal(orderNumber) {
   const closeModal = () => { mount.innerHTML = ''; };
   document.getElementById('modal-order-close')?.addEventListener('click', closeModal);
   document.getElementById('modal-order-done')?.addEventListener('click', closeModal);
+
+  const btnAdminDownloadPdf = document.getElementById('btn-admin-download-pdf');
+  if (btnAdminDownloadPdf) {
+    btnAdminDownloadPdf.addEventListener('click', async () => {
+      const origText = btnAdminDownloadPdf.textContent;
+      btnAdminDownloadPdf.disabled = true;
+      btnAdminDownloadPdf.textContent = 'Generating PDF...';
+      const dlRes = await downloadOrderInvoice(o.order_number);
+      if (!dlRes.success) {
+        showToast(dlRes.message || 'Could not download PDF bill.');
+      } else {
+        showToast(`Invoice PDF downloaded for Order #${o.order_number}.`);
+      }
+      btnAdminDownloadPdf.disabled = false;
+      btnAdminDownloadPdf.textContent = origText;
+    });
+  }
 
   // Shiprocket Console Handlers (Phase 2D)
   const btnCopyAwb = document.getElementById('btn-copy-awb');

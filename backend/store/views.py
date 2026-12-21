@@ -28,6 +28,7 @@ from .models import (
 import hmac
 import logging
 from .delivery_service import get_delivery_estimate
+from .invoice_pdf import build_order_invoice_pdf
 from .shiprocket import get_shiprocket_service
 
 logger = logging.getLogger(__name__)
@@ -1000,6 +1001,44 @@ class OrderListView(APIView):
         return Response({'success': True, 'orders': serializer.data})
 
 
+def _authorize_order_read(request, order):
+    """
+    Validate customer/staff/guest read authorization for an order.
+    Returns None when authorized, or a DRF error Response otherwise.
+    """
+    if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
+        return None
+    if request.user.is_authenticated and order.user_id == request.user.id:
+        return None
+    if request.user.is_authenticated and order.user_id != request.user.id:
+        return Response(
+            {'success': False, 'message': 'Access denied: You do not have permission to view this order.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    session_orders = request.session.get('guest_orders', [])
+    is_recent_guest = order.order_number in session_orders
+
+    auth_phone = str(request.query_params.get('phone', '')).strip().replace(' ', '')
+    auth_email = str(request.query_params.get('email', '')).strip().lower()
+    phone_matches = bool(auth_phone and order.shipping_phone and auth_phone == order.shipping_phone.replace(' ', ''))
+    email_matches = bool(auth_email and order.user and order.user.email and auth_email == order.user.email.lower())
+
+    is_guest_account = not order.user.has_usable_password() if order.user else True
+    if not is_guest_account and not is_recent_guest:
+        return Response(
+            {'success': False, 'message': 'Please log in to your account to view this order.'},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    if not (is_recent_guest or phone_matches or email_matches):
+        return Response(
+            {'success': False, 'message': 'Authentication required to view this order.'},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+    return None
+
+
 class OrderDetailView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -1009,40 +1048,37 @@ class OrderDetailView(APIView):
         except Order.DoesNotExist:
             return Response({'success': False, 'message': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Customer Order Isolation Security:
-        # 1. Staff or superuser can view any order
-        if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
-            pass
-        # 2. Authenticated user who owns the order can view it
-        elif request.user.is_authenticated and order.user_id == request.user.id:
-            pass
-        # 3. Authenticated user who does NOT own the order is strictly forbidden
-        elif request.user.is_authenticated and order.user_id != request.user.id:
-            return Response({'success': False, 'message': 'Access denied: You do not have permission to view this order.'}, status=status.HTTP_403_FORBIDDEN)
-        # 4. Unauthenticated requester:
-        else:
-            session_orders = request.session.get('guest_orders', [])
-            is_recent_guest = order_number in session_orders
-
-            # Guest authorization via active checkout session or explicit phone/email verification
-            auth_phone = str(request.query_params.get('phone', '')).strip().replace(' ', '')
-            auth_email = str(request.query_params.get('email', '')).strip().lower()
-
-            phone_matches = bool(auth_phone and order.shipping_phone and auth_phone == order.shipping_phone.replace(' ', ''))
-            email_matches = bool(auth_email and order.user and order.user.email and auth_email == order.user.email.lower())
-
-            is_guest_account = not order.user.has_usable_password() if order.user else True
-
-            # If the order belongs to a registered customer who has a password, require login
-            if not is_guest_account and not is_recent_guest:
-                return Response({'success': False, 'message': 'Please log in to your account to view this order.'}, status=status.HTTP_401_UNAUTHORIZED)
-
-            is_authorized = is_recent_guest or phone_matches or email_matches
-            if not is_authorized:
-                return Response({'success': False, 'message': 'Authentication required to view this order.'}, status=status.HTTP_401_UNAUTHORIZED)
+        auth_error = _authorize_order_read(request, order)
+        if auth_error is not None:
+            return auth_error
 
         serializer = OrderSerializer(order)
         return Response({'success': True, 'order': serializer.data})
+
+
+class OrderInvoicePDFView(APIView):
+    """
+    GET /api/orders/<order_number>/invoice/
+    Streams a downloadable PDF bill/invoice for an authorized order.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, order_number):
+        try:
+            order = Order.objects.select_related('user').prefetch_related('items').get(order_number=order_number)
+        except Order.DoesNotExist:
+            return Response({'success': False, 'message': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        auth_error = _authorize_order_read(request, order)
+        if auth_error is not None:
+            return auth_error
+
+        pdf_bytes = build_order_invoice_pdf(order)
+        safe_order_num = re.sub(r'[^A-Za-z0-9_-]', '', order.order_number) or 'order'
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="invoice_{safe_order_num}.pdf"'
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
 
 class CancelOrderView(APIView):

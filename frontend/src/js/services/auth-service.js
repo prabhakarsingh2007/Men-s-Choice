@@ -144,8 +144,18 @@ export async function registerUser({ name, email, phone, password }) {
     body: JSON.stringify({ name, email, phone, password }),
   });
 
-  const data = await res.json();
-  if (res.ok && data.success) {
+  let data = null;
+  try {
+    data = await res.json();
+  } catch (_) {
+    return {
+      success: false,
+      message: res.status >= 500
+        ? `Server unavailable (HTTP ${res.status}). Please make sure the backend server is running.`
+        : `Registration failed (HTTP ${res.status}).`,
+    };
+  }
+  if (res.ok && data?.success) {
     currentSessionUser = {
       id: data.user.id,
       name: data.user.full_name || data.user.username,
@@ -158,11 +168,12 @@ export async function registerUser({ name, email, phone, password }) {
     notifyAuthListeners();
     return { success: true, user: currentSessionUser };
   } else {
-    let msg = data.message || 'Registration failed.';
-    if (data.errors) {
+    let msg = data?.message || 'Registration failed.';
+    if (data?.errors) {
       const errList = [];
       for (const key in data.errors) {
-        errList.push(`${key}: ${data.errors[key].join(', ')}`);
+        const val = Array.isArray(data.errors[key]) ? data.errors[key].join(', ') : data.errors[key];
+        errList.push(`${key}: ${val}`);
       }
       msg = errList.join('\n');
     }

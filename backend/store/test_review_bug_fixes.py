@@ -264,3 +264,33 @@ class CodeReviewBugFixesTests(TestCase):
             self.assertNotIn('@menschoice.', email_match.group(0).lower())
 
         self.assertTrue(checked_any, "Expected frontend/admin-dashboard.html to exist for verification.")
+
+    # --------------------------------------------------------------------------
+    # 6. Registration endpoint creates user, logs in, and persists profile phone
+    # --------------------------------------------------------------------------
+    def test_register_creates_user_logs_in_and_persists_profile_phone(self):
+        """POST /api/auth/register/ must persist phone on CustomerProfile across post_save login signal."""
+        client = Client(enforce_csrf_checks=True)
+        csrf_res = client.get(reverse('auth_csrf'))
+        self.assertEqual(csrf_res.status_code, 200)
+        csrf_token = csrf_res.cookies['csrftoken'].value
+
+        res = client.post(
+            reverse('auth_register'),
+            data={
+                'name': 'Rahul Sharma',
+                'email': 'rahul.new@menschoice.in',
+                'phone': '9876543210',
+                'password': 'StrongPassword123!',
+            },
+            content_type='application/json',
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertEqual(res.status_code, 201)
+        data = res.json()
+        self.assertTrue(data['success'])
+        self.assertEqual(data['user']['profile']['phone'], '9876543210')
+
+        profile_res = client.get(reverse('auth_profile'))
+        self.assertEqual(profile_res.status_code, 200)
+        self.assertEqual(profile_res.json()['user']['profile']['phone'], '9876543210')

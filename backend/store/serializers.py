@@ -77,7 +77,10 @@ class RegisterSerializer(serializers.Serializer):
             last_name=last_name
         )
 
-        profile, _ = CustomerProfile.objects.get_or_create(user=user)
+        profile = getattr(user, 'profile', None)
+        if profile is None:
+            profile, _ = CustomerProfile.objects.get_or_create(user=user)
+            user.profile = profile
         profile.phone = validated_data['phone']
         profile.save()
 

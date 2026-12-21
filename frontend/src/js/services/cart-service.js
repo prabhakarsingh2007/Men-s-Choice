@@ -4,11 +4,10 @@
  * Can be swapped with Django REST API cart endpoints later.
  */
 
-import { getProductById, cacheProduct } from './product-service.js';
+import { getProductById, fetchProductByIdOrSlug, cacheProduct } from './product-service.js';
 
 const CART_STORAGE_KEY = 'mens_choice_cart';
 const cartListeners = [];
-const LEGACY_MOCK_ID_RE = /^mc-(jeans|shirt|shirts|tee|tees|jacket|jackets|trouser|trousers|shoe|shoes)-\d+$/i;
 
 function buildProductSnapshot(product) {
   if (!product) return null;
@@ -36,8 +35,7 @@ function loadRawCart() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    // Purge legacy offline-only mock IDs (e.g. 'mc-jeans-002') that do not exist in the backend catalog
-    const cleaned = parsed.filter(item => item && (item.slug || item.productId) && !LEGACY_MOCK_ID_RE.test(String(item.productId || '')));
+    const cleaned = parsed.filter(item => item && (item.slug || item.productId || item.snapshot));
     if (cleaned.length !== parsed.length) {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cleaned));
     }
@@ -183,6 +181,44 @@ export function removeFromCart(itemId) {
  */
 export function clearCart() {
   saveRawCart([]);
+}
+
+/**
+ * Hydrate any raw cart entries that lack cached product data or snapshot (e.g. legacy numeric IDs).
+ */
+export async function hydrateCartItems() {
+  const rawItems = loadRawCart();
+  let updated = false;
+
+  for (const item of rawItems) {
+    const existing = getProductById(item.slug) || getProductById(item.productId);
+    if (existing) {
+      if (!item.snapshot || !item.slug) {
+        item.slug = existing.slug || item.slug || String(item.productId);
+        item.snapshot = buildProductSnapshot(existing);
+        updated = true;
+      }
+      continue;
+    }
+
+    const identifier = item.slug || item.productId;
+    if (!identifier) continue;
+
+    const fetched = await fetchProductByIdOrSlug(identifier);
+    if (fetched) {
+      item.slug = fetched.slug || item.slug || String(fetched.id);
+      item.productId = String(fetched.id || item.productId);
+      item.snapshot = buildProductSnapshot(fetched);
+      updated = true;
+    } else if (item.snapshot) {
+      cacheProduct(item.snapshot);
+    }
+  }
+
+  if (updated) {
+    saveRawCart(rawItems);
+  }
+  return getCartItems();
 }
 
 /**

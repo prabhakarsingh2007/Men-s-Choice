@@ -703,7 +703,15 @@ class CreateOrderView(APIView):
             return Response({'success': False, 'message': 'Your shopping cart is empty.'}, status=status.HTTP_400_BAD_REQUEST)
 
         address_id = request.data.get('address_id')
-        payment_method = request.data.get('payment_method', 'COD')
+        raw_payment_method = str(request.data.get('payment_method', 'COD') or 'COD').strip().upper()
+        if raw_payment_method == 'UPI':
+            raw_payment_method = 'RAZORPAY'
+        if raw_payment_method not in ('COD', 'RAZORPAY'):
+            return Response(
+                {'success': False, 'message': 'Unsupported payment method. Choose COD or RAZORPAY.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        payment_method = raw_payment_method
 
         # 1. Resolve Customer Identity (Authenticated Users Only — Guest Checkout Disabled)
         new_address_data = request.data.get('address')
@@ -1168,6 +1176,7 @@ def _is_placeholder_razorpay_value(value: str) -> bool:
     return (
         'YOUR_LIVE_' in upper
         or 'YOUR_TEST_' in upper
+        or 'YOUR_NEW_TEST_' in upper
         or 'PLACEHOLDER' in upper
         or 'CHANGE_ME' in upper
         or ('menschoice' in lower and lower.endswith(('key123', 'secret123')))
@@ -1177,13 +1186,15 @@ def _is_placeholder_razorpay_value(value: str) -> bool:
 def _get_razorpay_credentials():
     """
     Retrieve (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) strictly from Django settings.
-    Fails closed when credentials are missing, or when dummy/placeholder values
-    are configured while DEBUG=False.
+    Fails closed when credentials are missing, when live keys are supplied while
+    RAZORPAY_TEST_MODE_ONLY=True, or when dummy/placeholder values are used with DEBUG=False.
     """
     key_id = str(getattr(settings, 'RAZORPAY_KEY_ID', '') or '').strip()
     key_secret = str(getattr(settings, 'RAZORPAY_KEY_SECRET', '') or '').strip()
     if not key_id or not key_secret:
         raise ValueError("Razorpay gateway credentials are not configured.")
+    if getattr(settings, 'RAZORPAY_TEST_MODE_ONLY', True) and key_id.startswith('rzp_live_'):
+        raise ValueError("Live Razorpay keys are blocked while TEST MODE ONLY is enabled.")
     if not settings.DEBUG and (
         _is_placeholder_razorpay_value(key_id)
         or _is_placeholder_razorpay_value(key_secret)
@@ -1380,10 +1391,20 @@ class VerifyRazorpayPaymentView(APIView):
                     'message': f"Unable to verify payment status with payment gateway: {str(fetch_err)}"
                 }, status=status.HTTP_502_BAD_GATEWAY)
 
-        # 4. Independent Amount & Currency Verification against server-side order total
+        # 4. Independent Status, Amount & Currency Verification against server-side order total
+        actual_status = str(payment_entity.get('status') or '').lower()
         actual_amount = payment_entity.get('amount')
         actual_currency = payment_entity.get('currency', '').upper()
         actual_order_id = payment_entity.get('order_id')
+
+        if actual_status not in ('captured', 'authorized'):
+            logger.warning(f"Payment gateway status not captured for order {order_number}: {actual_status}")
+            order.payment_status = 'FAILED'
+            order.save(update_fields=['payment_status'])
+            return Response(
+                {'success': False, 'message': f"Payment failed or was not captured (status: {actual_status or 'unknown'})."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         if actual_order_id and actual_order_id != rzp_order_id:
             order.payment_status = 'FAILED'
@@ -1411,6 +1432,7 @@ class VerifyRazorpayPaymentView(APIView):
         with transaction.atomic():
             order = Order.objects.select_for_update().get(id=order.id)
             if order.payment_status != 'PAID':
+                old_status = order.status
                 order.payment_status = 'PAID'
                 if order.status in ['AWAITING_PAYMENT', 'PENDING_PAYMENT']:
                     order.status = 'PROCESSING'
@@ -1418,6 +1440,14 @@ class VerifyRazorpayPaymentView(APIView):
                 order.razorpay_payment_id = rzp_payment_id
                 order.razorpay_signature = rzp_signature
                 order.save()
+
+                OrderStatusHistory.objects.create(
+                    order=order,
+                    changed_by=request.user if request.user.is_authenticated else None,
+                    from_status=old_status,
+                    to_status=order.status,
+                    notes=f"Payment verified via Razorpay Test/Gateway Checkout (Payment ID: {rzp_payment_id})."
+                )
 
         return Response({
             'success': True,
@@ -1506,6 +1536,7 @@ class RazorpayWebhookView(APIView):
                             return Response({'status': 'cancelled_flagged_for_refund', 'event': event_type}, status=status.HTTP_200_OK)
 
                         # Normal unpaid order transition to PAID
+                        old_status = order.status
                         order.payment_status = 'PAID'
                         if order.status in ['AWAITING_PAYMENT', 'PENDING_PAYMENT']:
                             order.status = 'PROCESSING'
@@ -1516,12 +1547,45 @@ class RazorpayWebhookView(APIView):
                         OrderStatusHistory.objects.create(
                             order=order,
                             changed_by=None,
-                            from_status='PENDING_PAYMENT',
-                            to_status='PROCESSING',
+                            from_status=old_status,
+                            to_status=order.status,
                             notes=f"Payment captured via Razorpay webhook ({event_type}). Payment ID: {rzp_payment_id}."
                         )
                 except Exception as ex:
                     logger.error(f"Webhook update error: {ex}")
+                    return Response({'status': 'error', 'message': str(ex)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        elif event_type == 'payment.failed':
+            payload_entity = event_data.get('payload', {}).get('payment', {}).get('entity', {})
+            rzp_order_id = payload_entity.get('order_id')
+            rzp_payment_id = payload_entity.get('id')
+            err_desc = str(payload_entity.get('error_description') or payload_entity.get('error_reason') or 'Payment failed at gateway.')
+
+            if rzp_order_id:
+                try:
+                    with transaction.atomic():
+                        order = Order.objects.select_for_update().filter(razorpay_order_id=rzp_order_id).first()
+                        if not order:
+                            return Response({'status': 'order_not_found', 'event': event_type}, status=status.HTTP_200_OK)
+
+                        if order.payment_status == 'PAID' or order.status == 'CANCELLED':
+                            return Response({'status': 'ignored_terminal_or_paid', 'event': event_type}, status=status.HTTP_200_OK)
+
+                        if order.payment_status != 'FAILED':
+                            order.payment_status = 'FAILED'
+                            if rzp_payment_id and not order.razorpay_payment_id:
+                                order.razorpay_payment_id = rzp_payment_id
+                            order.save()
+
+                            OrderStatusHistory.objects.create(
+                                order=order,
+                                changed_by=None,
+                                from_status=order.status,
+                                to_status=order.status,
+                                notes=f"Payment failed via Razorpay webhook ({err_desc}). Payment ID: {rzp_payment_id or 'N/A'}."
+                            )
+                except Exception as ex:
+                    logger.error(f"Webhook payment.failed update error: {ex}")
                     return Response({'status': 'error', 'message': str(ex)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({'status': 'success', 'event': event_type}, status=status.HTTP_200_OK)

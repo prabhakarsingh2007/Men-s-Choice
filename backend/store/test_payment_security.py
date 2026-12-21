@@ -644,3 +644,166 @@ class PaymentAndSecurityTests(TestCase):
 
         self.order.refresh_from_db()
         self.assertEqual(self.order.payment_status, 'UNPAID')
+
+    # ==========================================================================
+    # PRIORITY 6: RAZORPAY TEST MODE ENFORCEMENT & FAILURE/RETRY SYNC TESTS
+    # ==========================================================================
+
+    @override_settings(
+        RAZORPAY_TEST_MODE_ONLY=True,
+        RAZORPAY_KEY_ID='rzp_live_blocked_key_123',
+        RAZORPAY_KEY_SECRET='live_secret_blocked_123',
+    )
+    def test_live_razorpay_keys_are_blocked_in_test_mode_only(self):
+        """Live rzp_live_ credentials must fail closed (503) when RAZORPAY_TEST_MODE_ONLY is enabled."""
+        self.client.force_login(self.user)
+        with patch('razorpay.Client') as mock_client_cls:
+            res = self.client.post(
+                reverse('create_razorpay_order'),
+                data={'order_number': self.order.order_number},
+                content_type='application/json',
+            )
+            self.assertEqual(res.status_code, 503)
+            self.assertFalse(res.json()['success'])
+            mock_client_cls.assert_not_called()
+
+    def test_verify_payment_rejects_failed_gateway_status_and_marks_failed(self):
+        """If Razorpay payment entity reports status='failed', backend must reject and mark FAILED."""
+        rzp_order_id = self.order.razorpay_order_id
+        rzp_payment_id = 'pay_mock_failed_card_01'
+        msg = f"{rzp_order_id}|{rzp_payment_id}".encode('utf-8')
+        valid_sig = hmac.new(TEST_RZP_KEY_SECRET.encode('utf-8'), msg, hashlib.sha256).hexdigest()
+
+        with patch('razorpay.Client') as mock_client_cls:
+            mock_client = MagicMock()
+            mock_client.payment.fetch.return_value = {
+                'id': rzp_payment_id,
+                'order_id': rzp_order_id,
+                'amount': 150000,
+                'currency': 'INR',
+                'status': 'failed',
+            }
+            mock_client_cls.return_value = mock_client
+
+            self.client.force_login(self.user)
+            res = self.client.post(
+                reverse('verify_razorpay_payment'),
+                data={
+                    'order_number': self.order.order_number,
+                    'razorpay_order_id': rzp_order_id,
+                    'razorpay_payment_id': rzp_payment_id,
+                    'razorpay_signature': valid_sig,
+                },
+                content_type='application/json',
+            )
+            self.assertEqual(res.status_code, 400)
+            self.assertFalse(res.json()['success'])
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, 'FAILED')
+        self.assertEqual(self.order.status, 'PENDING_PAYMENT')
+
+    def test_verify_payment_logs_status_history_and_rejects_order_id_mismatch(self):
+        """Mismatched razorpay_order_id is rejected; valid verification logs OrderStatusHistory."""
+        self.client.force_login(self.user)
+
+        # Mismatched razorpay_order_id
+        bad_order_id = 'order_rzp_wrong_999'
+        bad_pay_id = 'pay_mock_mismatch_01'
+        bad_sig = hmac.new(
+            TEST_RZP_KEY_SECRET.encode('utf-8'),
+            f"{bad_order_id}|{bad_pay_id}".encode('utf-8'),
+            hashlib.sha256,
+        ).hexdigest()
+        res_bad = self.client.post(
+            reverse('verify_razorpay_payment'),
+            data={
+                'order_number': self.order.order_number,
+                'razorpay_order_id': bad_order_id,
+                'razorpay_payment_id': bad_pay_id,
+                'razorpay_signature': bad_sig,
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res_bad.status_code, 400)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, 'UNPAID')
+
+        # Valid retry payment after mismatch succeeds and logs history
+        good_order_id = self.order.razorpay_order_id
+        good_pay_id = 'pay_mock_retry_ok_01'
+        good_sig = hmac.new(
+            TEST_RZP_KEY_SECRET.encode('utf-8'),
+            f"{good_order_id}|{good_pay_id}".encode('utf-8'),
+            hashlib.sha256,
+        ).hexdigest()
+        with patch('razorpay.Client') as mock_client_cls:
+            mock_client = MagicMock()
+            mock_client.payment.fetch.return_value = {
+                'id': good_pay_id,
+                'order_id': good_order_id,
+                'amount': 150000,
+                'currency': 'INR',
+                'status': 'captured',
+            }
+            mock_client_cls.return_value = mock_client
+            res_ok = self.client.post(
+                reverse('verify_razorpay_payment'),
+                data={
+                    'order_number': self.order.order_number,
+                    'razorpay_order_id': good_order_id,
+                    'razorpay_payment_id': good_pay_id,
+                    'razorpay_signature': good_sig,
+                },
+                content_type='application/json',
+            )
+            self.assertEqual(res_ok.status_code, 200)
+            self.assertTrue(res_ok.json()['success'])
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_status, 'PAID')
+        self.assertEqual(self.order.status, 'PROCESSING')
+        history = OrderStatusHistory.objects.filter(order=self.order, to_status='PROCESSING').last()
+        self.assertIsNotNone(history)
+        self.assertEqual(history.from_status, 'PENDING_PAYMENT')
+
+    def test_webhook_payment_failed_marks_unpaid_order_failed_without_downgrading_paid(self):
+        """payment.failed webhook updates UNPAID orders to FAILED but never downgrades PAID orders."""
+        webhook_secret = TEST_RZP_WEBHOOK_SECRET
+        raw_body = (
+            '{"event":"payment.failed","payload":{"payment":{"entity":'
+            '{"order_id":"order_rzp_mock_123","id":"pay_mock_fail_wh","amount":150000,'
+            '"currency":"INR","error_description":"Card declined in test mode"}}}}'
+        )
+        sig = hmac.new(webhook_secret.encode('utf-8'), raw_body.encode('utf-8'), hashlib.sha256).hexdigest()
+
+        with patch('razorpay.Client') as mock_client_cls:
+            mock_client = MagicMock()
+            mock_client_cls.return_value = mock_client
+
+            res = self.client.post(
+                reverse('razorpay_webhook'),
+                data=raw_body,
+                content_type='application/json',
+                HTTP_X_RAZORPAY_SIGNATURE=sig,
+            )
+            self.assertEqual(res.status_code, 200)
+            self.order.refresh_from_db()
+            self.assertEqual(self.order.payment_status, 'FAILED')
+            self.assertEqual(self.order.status, 'PENDING_PAYMENT')
+
+            # Already PAID order must ignore delayed payment.failed event
+            self.order.payment_status = 'PAID'
+            self.order.status = 'PROCESSING'
+            self.order.save()
+
+            res_paid = self.client.post(
+                reverse('razorpay_webhook'),
+                data=raw_body,
+                content_type='application/json',
+                HTTP_X_RAZORPAY_SIGNATURE=sig,
+            )
+            self.assertEqual(res_paid.status_code, 200)
+            self.order.refresh_from_db()
+            self.assertEqual(self.order.payment_status, 'PAID')
+            self.assertEqual(self.order.status, 'PROCESSING')

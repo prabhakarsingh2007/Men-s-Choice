@@ -9,6 +9,7 @@ import { createFooter } from '../components/footer.js';
 import { 
   getCartItems, 
   getCartTotals, 
+  hydrateCartItems,
   updateCartQuantity, 
   removeFromCart, 
   clearCart, 
@@ -16,7 +17,7 @@ import {
 } from '../services/cart-service.js';
 import { showToast } from '../components/toast.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   // 1. Mount Top Announcement Bar, Navbar & Footer
   const announcementMount = document.getElementById('announcement-mount');
   if (announcementMount) announcementMount.appendChild(createAnnouncementBar());
@@ -276,6 +277,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Subscribe to Cart Changes
   onCartChange(() => renderCart());
 
-  // Initial render
+  // Initial render & async hydration for any uncached backend items
   renderCart();
+  await hydrateCartItems();
 });

@@ -197,6 +197,7 @@ RAZORPAY_KEY_ID = os.getenv('RAZORPAY_KEY_ID', '').strip()
 RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '').strip()
 RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '').strip()
 RAZORPAY_MOCK_MODE = os.getenv('RAZORPAY_MOCK_MODE', 'False').lower() in ('true', '1', 't')
+RAZORPAY_TEST_MODE_ONLY = os.getenv('RAZORPAY_TEST_MODE_ONLY', 'True').lower() in ('true', '1', 't')
 
 # ------------------------------------------------------------------------------
 # Production Logging Configuration (Phase 2K)

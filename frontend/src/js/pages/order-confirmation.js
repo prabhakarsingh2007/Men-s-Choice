@@ -5,6 +5,7 @@
 import { createNavbar } from '../components/navbar.js';
 import { createFooter } from '../components/footer.js';
 import { checkAuthStatus } from '../services/auth-service.js';
+import { clearCart } from '../services/cart-service.js';
 import { getOrderDetails, createRazorpayOrder, verifyRazorpayPayment } from '../services/order-service.js';
 import { renderOrderTrackingTimeline } from '../components/order-timeline.js';
 import { openCancelOrderModal } from '../components/cancel-order-modal.js';
@@ -25,6 +26,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const orderNumber = searchParams.get('order_number');
 
   const confOrderNumEl = document.getElementById('conf-order-number');
+  const confStatusIcon = document.getElementById('conf-status-icon');
+  const confStatusTitle = document.getElementById('conf-status-title');
+  const confStatusSubtitle = document.getElementById('conf-status-subtitle');
   const detailsContainer = document.getElementById('confirmation-details-container');
   const actionsContainer = document.getElementById('confirmation-actions-container');
 
@@ -56,8 +60,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
+  function updateHeaderBanner(order) {
+    if (!confStatusTitle || !confStatusSubtitle || !confStatusIcon) return;
+
+    if (order.status === 'CANCELLED') {
+      confStatusIcon.style.background = 'rgba(220, 38, 38, 0.1)';
+      confStatusIcon.style.color = '#DC2626';
+      confStatusIcon.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+      confStatusTitle.textContent = 'Order Cancelled';
+      confStatusSubtitle.textContent = 'This order has been cancelled. See order timeline and refund details below.';
+    } else if (order.payment_status === 'PAID') {
+      confStatusIcon.style.background = 'rgba(22, 163, 74, 0.1)';
+      confStatusIcon.style.color = 'var(--color-success)';
+      confStatusIcon.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+      confStatusTitle.textContent = order.payment_method === 'RAZORPAY' ? 'Payment Successful!' : 'Order Placed Successfully!';
+      confStatusSubtitle.textContent = 'Thank you for choosing MEN\'S CHOICE. Your order details are confirmed below.';
+    } else if (order.payment_status === 'FAILED') {
+      confStatusIcon.style.background = 'rgba(220, 38, 38, 0.1)';
+      confStatusIcon.style.color = '#DC2626';
+      confStatusIcon.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+      confStatusTitle.textContent = 'Payment Failed';
+      confStatusSubtitle.textContent = 'Your online payment could not be completed. Click Retry Payment below to complete your order.';
+    } else if (order.payment_method === 'COD') {
+      confStatusIcon.style.background = 'rgba(22, 163, 74, 0.1)';
+      confStatusIcon.style.color = 'var(--color-success)';
+      confStatusIcon.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+      confStatusTitle.textContent = 'Order Placed Successfully!';
+      confStatusSubtitle.textContent = 'Cash on Delivery selected. Thank you for choosing MEN\'S CHOICE.';
+    } else {
+      confStatusIcon.style.background = 'rgba(217, 119, 6, 0.12)';
+      confStatusIcon.style.color = '#B45309';
+      confStatusIcon.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`;
+      confStatusTitle.textContent = 'Payment Pending';
+      confStatusSubtitle.textContent = 'Your order is reserved. Pay Online using Razorpay below to confirm processing.';
+    }
+  }
+
   function renderOrderConfirmation(order) {
-    const isUnpaid = order.payment_status === 'UNPAID' && order.status !== 'CANCELLED';
+    updateHeaderBanner(order);
+    const isUnpaidOnline = ['UNPAID', 'FAILED'].includes(order.payment_status) && order.payment_method !== 'COD' && order.status !== 'CANCELLED';
+    const isFailed = order.payment_status === 'FAILED';
 
     detailsContainer.innerHTML = `
       <!-- Summary Header Card -->
@@ -107,15 +149,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         <!-- Live Order Tracking Stepper -->
         ${renderOrderTrackingTimeline(order)}
 
-        ${isUnpaid ? `
-          <!-- Pay Now Action Bar for Unpaid Orders -->
-          <div style="background: #FFFBEB; border: 1px solid #FCD34D; padding: var(--space-4); border-radius: var(--radius-xs); margin-bottom: var(--space-6); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        ${isUnpaidOnline ? `
+          <!-- Pay Online / Retry Payment Action Bar -->
+          <div id="conf-payment-action-bar" style="background: ${isFailed ? '#FEF2F2' : '#FFFBEB'}; border: 1px solid ${isFailed ? '#FECACA' : '#FCD34D'}; padding: var(--space-4); border-radius: var(--radius-xs); margin-bottom: var(--space-6); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
             <div>
-              <div style="font-weight: 700; font-size: 0.95rem; color: #92400E;">Payment Pending</div>
-              <div style="font-size: 0.8125rem; color: #B45309;">Complete payment via Razorpay Test Mode to confirm order processing.</div>
+              <div id="conf-payment-bar-title" style="font-weight: 700; font-size: 0.95rem; color: ${isFailed ? '#991B1B' : '#92400E'};">
+                ${isFailed ? 'Payment Failed' : 'Pay Online using Razorpay'}
+              </div>
+              <div id="conf-payment-bar-desc" style="font-size: 0.8125rem; color: ${isFailed ? '#B91C1C' : '#B45309'};">
+                ${isFailed
+                  ? 'Your previous payment attempt failed or was cancelled. Retry payment in Razorpay Test Mode below.'
+                  : 'Complete payment via Razorpay Test Mode to confirm order processing.'}
+              </div>
             </div>
-            <button type="button" class="mc-btn mc-btn-primary" id="retry-pay-btn" style="padding: 0.5rem 1.25rem; font-size: 0.875rem;">
-              Pay Now (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})
+            <button type="button" class="mc-btn mc-btn-primary" id="retry-pay-btn" style="padding: 0.55rem 1.25rem; font-size: 0.875rem;">
+              ${isFailed ? `Retry Payment (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})` : `Pay Online using Razorpay (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})`}
             </button>
           </div>
         ` : ''}
@@ -191,24 +239,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Attach Retry Payment Event
     const retryBtn = document.getElementById('retry-pay-btn');
+    const barTitle = document.getElementById('conf-payment-bar-title');
+    const barDesc = document.getElementById('conf-payment-bar-desc');
+    const defaultRetryText = `Retry Payment (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})`;
+
     if (retryBtn) {
       retryBtn.addEventListener('click', async () => {
         retryBtn.disabled = true;
-        retryBtn.innerHTML = `<span class="mc-spinner"></span> Initializing...`;
+        retryBtn.innerHTML = `<span class="mc-spinner"></span> Processing Payment...`;
+        if (barTitle) barTitle.textContent = 'Processing Payment';
+        if (barDesc) barDesc.textContent = 'Initializing Razorpay Test Mode Checkout...';
 
         const rzpRes = await createRazorpayOrder(order.order_number);
         if (!rzpRes.success || !rzpRes.data) {
-          showToast(rzpRes.message || 'Could not initialize Razorpay checkout.', 'error');
+          if (barTitle) barTitle.textContent = 'Payment Failed';
+          if (barDesc) barDesc.textContent = rzpRes.message || 'Could not initialize Razorpay checkout.';
+          showToast(rzpRes.message || 'Payment Failed.', 'error');
           retryBtn.disabled = false;
-          retryBtn.innerHTML = `Pay Now (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})`;
+          retryBtn.textContent = defaultRetryText;
           return;
         }
 
         const rzpData = rzpRes.data;
 
         if (typeof window.Razorpay !== 'function') {
+          if (barTitle) barTitle.textContent = 'Payment Failed';
+          if (barDesc) barDesc.textContent = 'Razorpay Checkout SDK is unavailable.';
           showToast('Razorpay Checkout SDK not available.', 'error');
           retryBtn.disabled = false;
+          retryBtn.textContent = defaultRetryText;
           return;
         }
 
@@ -217,7 +276,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           amount: rzpData.amount,
           currency: rzpData.currency,
           name: "MEN'S CHOICE",
-          description: `Order #${rzpData.order_number}`,
+          description: `Order #${rzpData.order_number} (Test Mode)`,
           order_id: rzpData.razorpay_order_id,
           prefill: {
             name: rzpData.customer_name,
@@ -226,7 +285,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           },
           theme: { color: "#111111" },
           handler: async function (response) {
-            showToast('Verifying payment signature...', 'info');
+            if (barTitle) barTitle.textContent = 'Processing Payment';
+            if (barDesc) barDesc.textContent = 'Verifying payment signature with server...';
+            showToast('Processing Payment...', 'info');
             const verifyRes = await verifyRazorpayPayment({
               orderNumber: rzpData.order_number,
               razorpayOrderId: response.razorpay_order_id,
@@ -235,26 +296,41 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
 
             if (verifyRes.success) {
-              showToast('Payment verified successfully!', 'success');
+              clearCart();
+              showToast('Payment Successful!', 'success');
               if (verifyRes.order) {
                 renderOrderConfirmation(verifyRes.order);
               } else {
                 window.location.reload();
               }
             } else {
-              showToast(verifyRes.message || 'Payment verification failed.', 'error');
+              if (barTitle) barTitle.textContent = 'Payment Failed';
+              if (barDesc) barDesc.textContent = verifyRes.message || 'Payment verification failed.';
+              showToast(verifyRes.message || 'Payment Failed.', 'error');
+              retryBtn.disabled = false;
+              retryBtn.textContent = defaultRetryText;
             }
           },
           modal: {
             ondismiss: function () {
+              if (barTitle) barTitle.textContent = 'Payment Failed';
+              if (barDesc) barDesc.textContent = 'Payment window closed. Click Retry Payment to complete your order.';
               showToast('Payment window closed.', 'info');
               retryBtn.disabled = false;
-              retryBtn.innerHTML = `Pay Now (₹${parseFloat(order.total_amount).toLocaleString('en-IN')})`;
+              retryBtn.textContent = defaultRetryText;
             }
           }
         };
 
         const rzpInstance = new window.Razorpay(options);
+        rzpInstance.on('payment.failed', function (resp) {
+          const desc = resp?.error?.description || 'Transaction failed.';
+          if (barTitle) barTitle.textContent = 'Payment Failed';
+          if (barDesc) barDesc.textContent = desc;
+          showToast(`Payment Failed: ${desc}`, 'error');
+          retryBtn.disabled = false;
+          retryBtn.textContent = defaultRetryText;
+        });
         rzpInstance.open();
       });
     }

@@ -3,11 +3,10 @@
  * Manages wishlist state in localStorage and notifies subscribers of changes.
  */
 
-import { getProductById, cacheProduct } from './product-service.js';
+import { getProductById, fetchProductByIdOrSlug, cacheProduct } from './product-service.js';
 
 const WISHLIST_STORAGE_KEY = 'mens_choice_wishlist';
 const wishlistListeners = [];
-const LEGACY_MOCK_ID_RE = /^mc-(jeans|shirt|shirts|tee|tees|jacket|jackets|trouser|trousers|shoe|shoes)-\d+$/i;
 
 // Default initial wishlist IDs if empty (no fake mock products)
 const DEFAULT_INITIAL_WISHLIST = [];
@@ -16,14 +15,14 @@ function normalizeWishlistEntry(entry) {
   if (!entry) return null;
   if (typeof entry === 'string' || typeof entry === 'number') {
     const val = String(entry).trim();
-    if (!val || LEGACY_MOCK_ID_RE.test(val)) return null;
+    if (!val) return null;
     return { key: val.toLowerCase(), id: val, slug: val, snapshot: null };
   }
   if (typeof entry === 'object') {
     const slug = String(entry.slug || '').trim();
     const id = String(entry.id || '').trim();
     const rawKey = slug || id;
-    if (!rawKey || LEGACY_MOCK_ID_RE.test(rawKey)) return null;
+    if (!rawKey) return null;
     return { key: rawKey.toLowerCase(), id: id || slug, slug: slug || id, snapshot: entry.snapshot || null };
   }
   return null;
@@ -163,6 +162,23 @@ export function toggleWishlist(productOrId) {
 export function removeFromWishlist(productOrId) {
   const entries = loadRawWishlist().filter(entry => !entryMatchesProduct(entry, productOrId));
   saveRawWishlist(entries);
+}
+
+export async function hydrateWishlistItems() {
+  const entries = loadRawWishlist();
+  let updated = false;
+  for (const entry of entries) {
+    if (getProductById(entry.slug) || getProductById(entry.id) || entry.snapshot) continue;
+    const fetched = await fetchProductByIdOrSlug(entry.slug || entry.id);
+    if (fetched) {
+      entry.slug = fetched.slug || entry.slug;
+      entry.id = String(fetched.id || entry.id);
+      entry.snapshot = fetched;
+      updated = true;
+    }
+  }
+  if (updated) saveRawWishlist(entries);
+  return getWishlistItems();
 }
 
 export function getWishlistTotals() {

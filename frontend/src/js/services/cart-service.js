@@ -204,6 +204,14 @@ export async function hydrateCartItems() {
         item.snapshot = buildProductSnapshot(existing);
         updated = true;
       }
+      if (
+        Array.isArray(existing.colors) &&
+        existing.colors.length === 1 &&
+        !existing.colors.some(c => c.toLowerCase() === String(item.color || '').toLowerCase())
+      ) {
+        item.color = existing.colors[0];
+        updated = true;
+      }
       continue;
     }
 
@@ -215,6 +223,13 @@ export async function hydrateCartItems() {
       item.slug = fetched.slug || canonicalSlug;
       item.productId = String(fetched.id || item.productId);
       item.snapshot = buildProductSnapshot(fetched);
+      if (
+        Array.isArray(fetched.colors) &&
+        fetched.colors.length === 1 &&
+        !fetched.colors.some(c => c.toLowerCase() === String(item.color || '').toLowerCase())
+      ) {
+        item.color = fetched.colors[0];
+      }
       updated = true;
     } else if (item.snapshot) {
       cacheProduct(item.snapshot);

@@ -603,14 +603,25 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    // Build payload items from cart (always resolve canonical DB slug)
+    // Build payload items from cart (always resolve canonical DB slug and valid single-color default)
     const latestCartItems = getCartItems();
-    const payloadItems = (latestCartItems.length ? latestCartItems : cartItems).map(item => ({
-      product_id: resolveCanonicalSlug(item.slug || item.product?.slug || item.productId || item.id),
-      size: item.size || '32',
-      color: item.color || 'Standard',
-      quantity: item.quantity || 1
-    }));
+    const payloadItems = (latestCartItems.length ? latestCartItems : cartItems).map(item => {
+      const prodColors = item.product?.colors;
+      let resolvedColor = item.color || 'Standard';
+      if (
+        Array.isArray(prodColors) &&
+        prodColors.length === 1 &&
+        !prodColors.some(c => c.toLowerCase() === String(resolvedColor).toLowerCase())
+      ) {
+        resolvedColor = prodColors[0];
+      }
+      return {
+        product_id: resolveCanonicalSlug(item.slug || item.product?.slug || item.productId || item.id),
+        size: item.size || '32',
+        color: resolvedColor,
+        quantity: item.quantity || 1
+      };
+    });
 
     // Disable button & show spinner
     placeOrderBtn.disabled = true;

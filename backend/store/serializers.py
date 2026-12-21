@@ -270,11 +270,15 @@ class ReviewSerializer(serializers.ModelSerializer):
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    product_slug = serializers.SerializerMethodField()
     subtotal = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
 
     class Meta:
         model = OrderItem
-        fields = ['id', 'product_name', 'product_image', 'size', 'color', 'unit_price', 'quantity', 'subtotal']
+        fields = ['id', 'product', 'product_slug', 'product_name', 'product_image', 'size', 'color', 'unit_price', 'quantity', 'subtotal']
+
+    def get_product_slug(self, obj):
+        return obj.product.slug if obj.product else ''
 
 
 class OrderStatusHistorySerializer(serializers.ModelSerializer):

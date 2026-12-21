@@ -70,8 +70,8 @@ urlpatterns = [
     # Admin & Inventory Management (Phase 9)
     path('admin/dashboard-stats/', AdminDashboardStatsView.as_view(), name='admin_dashboard_stats'),
     path('admin/products/', AdminProductListCreateView.as_view(), name='admin_product_list_create'),
-    path('admin/products/<int:product_id>/', AdminProductDetailView.as_view(), name='admin_product_detail'),
-    path('admin/products/<int:product_id>/images/', AdminProductImageUploadView.as_view(), name='admin_product_image_upload'),
+    path('admin/products/<str:pk_or_slug>/', AdminProductDetailView.as_view(), name='admin_product_detail'),
+    path('admin/products/<str:pk_or_slug>/images/', AdminProductImageUploadView.as_view(), name='admin_product_image_upload'),
     path('admin/inventory/', AdminInventoryListView.as_view(), name='admin_inventory_list'),
     path('admin/inventory/adjust/', AdminStockAdjustView.as_view(), name='admin_stock_adjust'),
     path('admin/inventory/history/', AdminStockHistoryListView.as_view(), name='admin_stock_history'),

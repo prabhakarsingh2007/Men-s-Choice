@@ -6,6 +6,7 @@
 import { getIcon } from '../icons.js';
 import { showToast } from './toast.js';
 import { addToCart } from '../services/cart-service.js';
+import { toggleWishlist, isWishlisted } from '../services/wishlist-service.js';
 import { showAddedToCartBar } from './added-to-cart-bar.js';
 
 export function openQuickViewModal(product) {
@@ -132,7 +133,7 @@ export function openQuickViewModal(product) {
             `}
 
             <button type="button" class="mc-btn mc-btn-outline mc-btn-lg" id="mc-modal-wishlist-btn" title="Add to Wishlist">
-              ${product.isWishlisted ? getIcon('heart-filled', { size: 18 }) : getIcon('heart', { size: 18 })}
+              ${isWishlisted(product) ? getIcon('heart-filled', { size: 18 }) : getIcon('heart', { size: 18 })}
             </button>
           </div>
 
@@ -273,8 +274,8 @@ export function openQuickViewModal(product) {
   if (addCartBtn) {
     addCartBtn.addEventListener('click', () => {
       const selectedSize = sizeValDisplay?.textContent?.trim() || (product.sizes ? product.sizes[0] : '32');
-      const selectedColor = colorNameDisplay?.textContent?.trim() || (product.colors ? product.colors[0] : 'Default');
-      const added = addToCart(product.id, selectedSize, selectedColor, 1);
+      const selectedColor = colorNameDisplay?.textContent?.trim() || (product.colors ? product.colors[0] : 'Standard');
+      const added = addToCart(product, selectedSize, selectedColor, 1);
       if (!added) {
         showToast('Could not add this product to cart. Please try again.', 'error');
         return;
@@ -288,11 +289,12 @@ export function openQuickViewModal(product) {
   const wishlistBtn = modal.querySelector('#mc-modal-wishlist-btn');
   if (wishlistBtn) {
     wishlistBtn.addEventListener('click', () => {
-      product.isWishlisted = !product.isWishlisted;
-      wishlistBtn.innerHTML = product.isWishlisted 
+      const isNowWishlisted = toggleWishlist(product);
+      product.isWishlisted = isNowWishlisted;
+      wishlistBtn.innerHTML = isNowWishlisted 
         ? getIcon('heart-filled', { size: 18 }) 
         : getIcon('heart', { size: 18 });
-      showToast(product.isWishlisted ? 'Added to Wishlist' : 'Removed from Wishlist', 'info');
+      showToast(isNowWishlisted ? 'Added to Wishlist' : 'Removed from Wishlist', 'info');
     });
   }
 
@@ -300,7 +302,7 @@ export function openQuickViewModal(product) {
   const viewDetailsBtn = modal.querySelector('#mc-modal-view-details-btn');
   if (viewDetailsBtn) {
     viewDetailsBtn.addEventListener('click', () => {
-      window.location.href = `/product.html?id=${encodeURIComponent(product.id)}`;
+      window.location.href = `/product.html?slug=${encodeURIComponent(product.slug || product.id)}`;
     });
   }
 }

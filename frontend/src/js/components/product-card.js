@@ -58,8 +58,8 @@ export function createProductCard(product) {
     </button>
   `).join('');
 
-  const productUrl = `/product.html?id=${encodeURIComponent(product.id)}`;
-  const wishlistedState = isWishlisted(product.id);
+  const productUrl = `/product.html?slug=${encodeURIComponent(product.slug || product.id)}`;
+  const wishlistedState = isWishlisted(product);
 
   card.innerHTML = `
     <div class="mc-card-media">
@@ -152,7 +152,7 @@ export function createProductCard(product) {
   wishlistBtn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const isNowWishlisted = toggleWishlist(product.id);
+    const isNowWishlisted = toggleWishlist(product);
     wishlistBtn.classList.toggle('is-active', isNowWishlisted);
     wishlistBtn.innerHTML = isNowWishlisted 
       ? getIcon('heart-filled', { size: 18 }) 
@@ -170,7 +170,7 @@ export function createProductCard(product) {
       const defaultSize = product.sizes ? product.sizes[0] : '32';
       const defaultColor = product.colors ? product.colors[0] : 'Default';
       
-      const added = addToCart(product.id, defaultSize, defaultColor, 1);
+      const added = addToCart(product, defaultSize, defaultColor, 1);
       if (!added) {
         showToast('Could not add this product to cart. Please try again.', 'error');
         return;

@@ -4,10 +4,31 @@
  * Can be swapped with Django REST API cart endpoints later.
  */
 
-import { getProductById } from './product-service.js';
+import { getProductById, cacheProduct } from './product-service.js';
 
 const CART_STORAGE_KEY = 'mens_choice_cart';
 const cartListeners = [];
+const LEGACY_MOCK_ID_RE = /^mc-(jeans|shirt|shirts|tee|tees|jacket|jackets|trouser|trousers|shoe|shoes)-\d+$/i;
+
+function buildProductSnapshot(product) {
+  if (!product) return null;
+  return {
+    id: String(product.id || product.slug || ''),
+    slug: product.slug || String(product.id || ''),
+    name: product.name,
+    category: product.category || 'Menswear',
+    sku: product.sku || '',
+    fit: product.fit || '',
+    currentPrice: Number(product.currentPrice) || 0,
+    originalPrice: Number(product.originalPrice) || Number(product.currentPrice) || 0,
+    discountPercentage: Number(product.discountPercentage) || 0,
+    badge: product.badge || '',
+    inStock: product.inStock !== false,
+    sizes: Array.isArray(product.sizes) ? product.sizes : ['32'],
+    colors: Array.isArray(product.colors) ? product.colors : ['Standard'],
+    images: product.images || { front: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80' },
+  };
+}
 
 function loadRawCart() {
   try {
@@ -15,8 +36,8 @@ function loadRawCart() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    // Purge legacy mock product IDs (e.g. 'mc-jeans-002') that do not exist in the backend catalog
-    const cleaned = parsed.filter(item => item && item.productId && !/^mc-/i.test(String(item.productId)));
+    // Purge legacy offline-only mock IDs (e.g. 'mc-jeans-002') that do not exist in the backend catalog
+    const cleaned = parsed.filter(item => item && (item.slug || item.productId) && !LEGACY_MOCK_ID_RE.test(String(item.productId || '')));
     if (cleaned.length !== parsed.length) {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cleaned));
     }
@@ -63,13 +84,19 @@ export function getCartItems() {
   const resolvedItems = [];
 
   rawItems.forEach(item => {
-    const product = getProductById(item.productId);
+    const product =
+      getProductById(item.slug) ||
+      getProductById(item.productId) ||
+      (item.snapshot ? cacheProduct(item.snapshot) : null);
+
     if (product) {
+      const slug = product.slug || item.slug || String(item.productId);
       resolvedItems.push({
         id: item.id,
-        productId: item.productId,
+        productId: product.id || item.productId,
+        slug,
         size: item.size || '32',
-        color: item.color || product.colors[0] || 'Default',
+        color: item.color || product.colors?.[0] || 'Standard',
         quantity: item.quantity || 1,
         product,
         subtotal: (product.currentPrice || 0) * (item.quantity || 1)
@@ -81,28 +108,42 @@ export function getCartItems() {
 }
 
 /**
- * Add product variant to cart
+ * Add product variant to cart (accepts normalized Product object, slug, or ID)
  */
-export function addToCart(productId, size = '32', color = 'Default', quantity = 1) {
-  const product = getProductById(productId);
+export function addToCart(productOrId, size = '32', color = 'Standard', quantity = 1) {
+  let product = null;
+  if (productOrId && typeof productOrId === 'object') {
+    product = cacheProduct(productOrId);
+  } else {
+    product = getProductById(productOrId);
+  }
   if (!product) return false;
 
   const rawItems = loadRawCart();
-  const selectedSize = size || (product.sizes ? product.sizes[0] : 'Free Size');
-  const selectedColor = color || (product.colors ? product.colors[0] : 'Default');
-  const itemId = `${productId}-${selectedSize}-${selectedColor}`.replace(/\s+/g, '-').toLowerCase();
+  const canonicalSlug = String(product.slug || product.id || productOrId).trim();
+  const productId = String(product.id || canonicalSlug).trim();
+  const selectedSize = size || (product.sizes ? product.sizes[0] : '32');
+  const selectedColor = color && color !== 'Default' ? color : (product.colors ? product.colors[0] : 'Standard');
+  const itemId = `${canonicalSlug}-${selectedSize}-${selectedColor}`.replace(/\s+/g, '-').toLowerCase();
+  const qtyNum = Math.max(1, parseInt(quantity, 10) || 1);
+  const snapshot = buildProductSnapshot(product);
 
   const existingIndex = rawItems.findIndex(i => i.id === itemId);
 
   if (existingIndex > -1) {
-    rawItems[existingIndex].quantity += quantity;
+    rawItems[existingIndex].quantity += qtyNum;
+    rawItems[existingIndex].slug = canonicalSlug;
+    rawItems[existingIndex].productId = productId;
+    rawItems[existingIndex].snapshot = snapshot;
   } else {
     rawItems.push({
       id: itemId,
       productId,
+      slug: canonicalSlug,
       size: selectedSize,
       color: selectedColor,
-      quantity
+      quantity: qtyNum,
+      snapshot,
     });
   }
 

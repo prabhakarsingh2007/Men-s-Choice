@@ -9,6 +9,7 @@ import { getCurrentUser, isAuthenticated, updateProfile, changePassword, logoutU
 import { getWishlist, removeFromWishlist } from '../services/wishlist-service.js';
 import { getCustomerOrders, getSavedAddresses, createAddress, updateAddress, deleteAddress, cancelOrder } from '../services/order-service.js';
 import { addToCart } from '../services/cart-service.js';
+import { fetchProductByIdOrSlug } from '../services/product-service.js';
 import { renderOrderTrackingTimeline } from '../components/order-timeline.js';
 import { openCancelOrderModal } from '../components/cancel-order-modal.js';
 import { showToast } from '../components/toast.js';
@@ -319,8 +320,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div class="mc-order-item-price-col">
                   <div class="mc-order-item-unit-price">₹${parseFloat(item.unit_price).toLocaleString('en-IN')}</div>
                   <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm buy-again-item-btn" 
-                    data-product-id="${item.product_id || item.product || ''}" 
+                    data-product-slug="${item.product_slug || ''}"
+                    data-product-id="${item.product || item.product_id || ''}" 
                     data-product-name="${item.product_name}"
+                    data-product-price="${item.unit_price}"
+                    data-product-image="${item.product_image || ''}"
                     data-size="${item.size}" 
                     data-color="${item.color || 'Standard'}" 
                     style="font-size: 0.725rem; padding: 0.25rem 0.6rem; margin-top: 0.35rem;">
@@ -354,18 +358,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Attach Buy Again listeners
     container.querySelectorAll('.buy-again-item-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
+        const productSlug = btn.getAttribute('data-product-slug');
         const productId = btn.getAttribute('data-product-id');
+        const productIdentifier = productSlug || productId;
         const productName = btn.getAttribute('data-product-name');
         const size = btn.getAttribute('data-size');
         const color = btn.getAttribute('data-color');
 
-        if (!productId) {
+        if (!productIdentifier) {
           showToast('Product cannot be re-ordered at this moment.', 'error');
           return;
         }
 
-        addToCart(productId, size, color, 1);
+        const resolvedProd = await fetchProductByIdOrSlug(productIdentifier);
+        const added = addToCart(resolvedProd || productIdentifier, size, color, 1);
+        if (!added) {
+          showToast('Product is no longer available to add to bag.', 'error');
+          return;
+        }
         showToast(`Added ${productName} (${size}) to your bag!`, 'success');
       });
     });
@@ -697,11 +708,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="mc-wishlist-card-title">${item.name}</div>
             <div class="mc-wishlist-card-price">₹${Math.round(itemPrice).toLocaleString('en-IN')}</div>
             <div class="mc-wishlist-actions" style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
-              <a href="/product.html?id=${item.id}" class="mc-btn mc-btn-secondary mc-btn-sm" style="flex: 1; text-align: center; text-decoration: none; font-size: 0.75rem; padding: 0.35rem 0.5rem;">
+              <a href="/product.html?slug=${encodeURIComponent(item.slug || item.id)}" class="mc-btn mc-btn-secondary mc-btn-sm" style="flex: 1; text-align: center; text-decoration: none; font-size: 0.75rem; padding: 0.35rem 0.5rem;">
                 View
               </a>
               <button type="button" class="mc-btn mc-btn-primary mc-btn-sm add-wishlist-to-cart-btn" 
-                data-id="${item.id}" 
+                data-id="${item.slug || item.id}" 
                 data-name="${item.name}"
                 data-size="${itemSize}"
                 data-color="${itemColor}"

@@ -3,13 +3,31 @@
  * Manages wishlist state in localStorage and notifies subscribers of changes.
  */
 
-import { getProductById } from './product-service.js';
+import { getProductById, cacheProduct } from './product-service.js';
 
 const WISHLIST_STORAGE_KEY = 'mens_choice_wishlist';
 const wishlistListeners = [];
+const LEGACY_MOCK_ID_RE = /^mc-(jeans|shirt|shirts|tee|tees|jacket|jackets|trouser|trousers|shoe|shoes)-\d+$/i;
 
 // Default initial wishlist IDs if empty (no fake mock products)
 const DEFAULT_INITIAL_WISHLIST = [];
+
+function normalizeWishlistEntry(entry) {
+  if (!entry) return null;
+  if (typeof entry === 'string' || typeof entry === 'number') {
+    const val = String(entry).trim();
+    if (!val || LEGACY_MOCK_ID_RE.test(val)) return null;
+    return { key: val.toLowerCase(), id: val, slug: val, snapshot: null };
+  }
+  if (typeof entry === 'object') {
+    const slug = String(entry.slug || '').trim();
+    const id = String(entry.id || '').trim();
+    const rawKey = slug || id;
+    if (!rawKey || LEGACY_MOCK_ID_RE.test(rawKey)) return null;
+    return { key: rawKey.toLowerCase(), id: id || slug, slug: slug || id, snapshot: entry.snapshot || null };
+  }
+  return null;
+}
 
 function loadRawWishlist() {
   try {
@@ -20,7 +38,7 @@ function loadRawWishlist() {
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const cleaned = parsed.filter(id => !/^mc-/i.test(String(id || '')));
+    const cleaned = parsed.map(normalizeWishlistEntry).filter(Boolean);
     if (cleaned.length !== parsed.length) {
       localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(cleaned));
     }
@@ -31,9 +49,9 @@ function loadRawWishlist() {
   }
 }
 
-function saveRawWishlist(wishlistIds) {
+function saveRawWishlist(wishlistEntries) {
   try {
-    localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
+    localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistEntries));
   } catch (err) {
     console.error('Failed to save wishlist to localStorage:', err);
   }
@@ -58,11 +76,28 @@ export function onWishlistChange(callback) {
   }
 }
 
+function entryMatchesProduct(entry, productOrId) {
+  if (!entry || !productOrId) return false;
+  if (typeof productOrId === 'object') {
+    const pid = String(productOrId.id || '').trim().toLowerCase();
+    const pslug = String(productOrId.slug || '').trim().toLowerCase();
+    return (
+      (pslug && (entry.key === pslug || entry.slug.toLowerCase() === pslug || entry.id.toLowerCase() === pslug)) ||
+      (pid && (entry.key === pid || entry.id.toLowerCase() === pid || entry.slug.toLowerCase() === pid))
+    );
+  }
+  const target = String(productOrId).trim().toLowerCase();
+  return entry.key === target || entry.slug.toLowerCase() === target || entry.id.toLowerCase() === target;
+}
+
 export function getWishlistItems() {
-  const ids = loadRawWishlist();
+  const entries = loadRawWishlist();
   const products = [];
-  ids.forEach(id => {
-    const prod = getProductById(id);
+  entries.forEach(entry => {
+    const prod =
+      getProductById(entry.slug) ||
+      getProductById(entry.id) ||
+      (entry.snapshot ? cacheProduct(entry.snapshot) : null);
     if (prod) {
       products.push({ ...prod, isWishlisted: true });
     }
@@ -74,32 +109,60 @@ export function getWishlist() {
   return getWishlistItems();
 }
 
-
-export function isWishlisted(productId) {
-  const ids = loadRawWishlist();
-  return ids.includes(productId);
+export function isWishlisted(productOrId) {
+  const entries = loadRawWishlist();
+  return entries.some(entry => entryMatchesProduct(entry, productOrId));
 }
 
-export function toggleWishlist(productId) {
-  const ids = loadRawWishlist();
-  const index = ids.indexOf(productId);
+export function toggleWishlist(productOrId) {
+  const entries = loadRawWishlist();
+  const index = entries.findIndex(entry => entryMatchesProduct(entry, productOrId));
   let status = false;
 
   if (index > -1) {
-    ids.splice(index, 1);
+    entries.splice(index, 1);
     status = false;
   } else {
-    ids.push(productId);
+    let product = null;
+    if (productOrId && typeof productOrId === 'object') {
+      product = cacheProduct(productOrId);
+    } else {
+      product = getProductById(productOrId);
+    }
+    const slug = String(product?.slug || (typeof productOrId === 'string' ? productOrId : product?.id || '')).trim();
+    const id = String(product?.id || slug).trim();
+    if (!slug && !id) return false;
+    entries.push({
+      key: (slug || id).toLowerCase(),
+      id,
+      slug: slug || id,
+      snapshot: product ? {
+        id,
+        slug: slug || id,
+        name: product.name,
+        category: product.category,
+        currentPrice: product.currentPrice,
+        originalPrice: product.originalPrice,
+        discountPercentage: product.discountPercentage,
+        rating: product.rating || 4.5,
+        reviewCount: product.reviewCount || 0,
+        badge: product.badge || '',
+        inStock: product.inStock !== false,
+        sizes: product.sizes || ['32'],
+        colors: product.colors || ['Standard'],
+        images: product.images,
+      } : null,
+    });
     status = true;
   }
 
-  saveRawWishlist(ids);
+  saveRawWishlist(entries);
   return status;
 }
 
-export function removeFromWishlist(productId) {
-  const ids = loadRawWishlist().filter(id => id !== productId);
-  saveRawWishlist(ids);
+export function removeFromWishlist(productOrId) {
+  const entries = loadRawWishlist().filter(entry => !entryMatchesProduct(entry, productOrId));
+  saveRawWishlist(entries);
 }
 
 export function getWishlistTotals() {

@@ -346,7 +346,7 @@ export function createNavbar() {
           : '';
 
         return `
-          <a href="/product.html?id=${encodeURIComponent(p.id)}" class="mc-search-result-item">
+          <a href="/product.html?slug=${encodeURIComponent(p.slug || p.id)}" class="mc-search-result-item">
             <img src="${thumb}" alt="${p.name}" class="mc-search-result-thumb" loading="lazy" />
             <div class="mc-search-result-info">
               <span class="mc-search-result-name">${p.name}</span>

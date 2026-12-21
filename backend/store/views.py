@@ -431,6 +431,26 @@ def get_user_cart(request):
     return cart
 
 
+def _resolve_product(identifier, *, prefetch_related=None):
+    """Resolve a Product by integer primary key, numeric string ID, or exact slug."""
+    if identifier in (None, '', False):
+        return None
+
+    qs = Product.objects
+    if prefetch_related:
+        qs = qs.prefetch_related(*prefetch_related)
+
+    if isinstance(identifier, int) or (isinstance(identifier, str) and identifier.strip().isdigit()):
+        prod = qs.filter(pk=int(str(identifier).strip())).first()
+        if prod:
+            return prod
+
+    if isinstance(identifier, str) and identifier.strip():
+        return qs.filter(slug=identifier.strip()).first()
+
+    return None
+
+
 class CartView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -444,15 +464,22 @@ class AddToCartView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        product_id = request.data.get('product_id')
-        size = str(request.data.get('size', '32'))
-        color = str(request.data.get('color', 'Standard'))
-        quantity = int(request.data.get('quantity', 1))
+        identifier = request.data.get('product_id') or request.data.get('slug') or request.data.get('product_slug')
+        size = str(request.data.get('size', '32')).strip() or '32'
+        color = str(request.data.get('color', 'Standard')).strip() or 'Standard'
 
         try:
-            product = Product.objects.get(pk=product_id)
-        except Product.DoesNotExist:
+            quantity = int(request.data.get('quantity', 1))
+            if quantity <= 0:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return Response({'success': False, 'message': 'Quantity must be a positive integer.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        product = _resolve_product(identifier)
+        if not product:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if product.is_archived:
+            return Response({'success': False, 'message': f"Product '{product.name}' is archived and unavailable."}, status=status.HTTP_400_BAD_REQUEST)
 
         cart = get_user_cart(request)
         item, created = CartItem.objects.get_or_create(
@@ -529,10 +556,9 @@ class ToggleWishlistView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        product_id = request.data.get('product_id')
-        try:
-            product = Product.objects.get(pk=product_id)
-        except Product.DoesNotExist:
+        identifier = request.data.get('product_id') or request.data.get('slug') or request.data.get('product_slug')
+        product = _resolve_product(identifier)
+        if not product:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         item, created = Wishlist.objects.get_or_create(user=request.user, product=product)
@@ -1668,18 +1694,16 @@ class AdminProductListCreateView(APIView):
 class AdminProductDetailView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
-    def get(self, request, product_id):
-        try:
-            product = Product.objects.prefetch_related('variants', 'images').get(pk=product_id)
-        except Product.DoesNotExist:
+    def get(self, request, pk_or_slug):
+        product = _resolve_product(pk_or_slug, prefetch_related=('variants', 'images'))
+        if not product:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         return Response({'success': True, 'product': ProductSerializer(product).data})
 
-    def patch(self, request, product_id):
-        try:
-            product = Product.objects.get(pk=product_id)
-        except Product.DoesNotExist:
+    def patch(self, request, pk_or_slug):
+        product = _resolve_product(pk_or_slug)
+        if not product:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
@@ -1702,24 +1726,22 @@ class AdminProductDetailView(APIView):
             })
         return Response({'success': False, 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
-    def delete(self, request, product_id):
-        try:
-            product = Product.objects.get(pk=product_id)
-            product.is_archived = True
-            product.save()
-            return Response({'success': True, 'message': f"Product '{product.name}' archived."})
-        except Product.DoesNotExist:
+    def delete(self, request, pk_or_slug):
+        product = _resolve_product(pk_or_slug)
+        if not product:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
+        product.is_archived = True
+        product.save()
+        return Response({'success': True, 'message': f"Product '{product.name}' archived."})
 
 
 class AdminProductImageUploadView(APIView):
     permission_classes = [permissions.IsAdminUser]
     parser_classes = [MultiPartParser, FormParser]
 
-    def post(self, request, product_id):
-        try:
-            product = Product.objects.get(pk=product_id)
-        except Product.DoesNotExist:
+    def post(self, request, pk_or_slug):
+        product = _resolve_product(pk_or_slug)
+        if not product:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
 
         image_file = request.FILES.get('image')

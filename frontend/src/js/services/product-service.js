@@ -8,7 +8,15 @@ import { SAMPLE_PRODUCTS } from '../data/products.js';
 
 // Cache to prevent duplicate API requests and optimize performance
 const apiCache = new Map();
+const runtimeProductCache = new Map();
 const CACHE_TTL_MS = 60000; // 60 seconds TTL
+
+export function cacheProduct(product) {
+  if (!product) return null;
+  if (product.id) runtimeProductCache.set(String(product.id).trim().toLowerCase(), product);
+  if (product.slug) runtimeProductCache.set(String(product.slug).trim().toLowerCase(), product);
+  return product;
+}
 
 /**
  * Normalizes a product object whether it originates from Django DRF or local SAMPLE_PRODUCTS.
@@ -38,9 +46,9 @@ export function normalizeProduct(apiProduct) {
   const origPrice = apiProduct.original_price ? parseFloat(apiProduct.original_price) : price;
   const discount = apiProduct.discount_percent || (origPrice > price ? Math.round(((origPrice - price) / origPrice) * 100) : 0);
 
-  return {
+  const result = {
     id: String(apiProduct.id || apiProduct.slug),
-    slug: apiProduct.slug || '',
+    slug: apiProduct.slug || String(apiProduct.id || ''),
     name: apiProduct.name,
     category: apiProduct.category_name || (typeof apiProduct.category === 'string' ? apiProduct.category : 'Jeans'),
     sku: sku,
@@ -73,6 +81,10 @@ export function normalizeProduct(apiProduct) {
       { type: 'back', label: 'Back View', url: imgBack }
     ]
   };
+}
+
+function finalizeNormalizedProduct(apiProduct) {
+  return cacheProduct(normalizeProduct(apiProduct));
 }
 
 /**
@@ -133,7 +145,7 @@ export async function fetchProducts(params = {}) {
 
     const data = await response.json();
     if (data.success && Array.isArray(data.products)) {
-      const normalizedList = data.products.map(normalizeProduct);
+      const normalizedList = data.products.map(finalizeNormalizedProduct);
       const result = {
         products: normalizedList,
         total: data.count,
@@ -180,7 +192,7 @@ export async function searchProducts(searchTerm, limit = 6) {
     if (response.ok) {
       const data = await response.json();
       if (data.success && Array.isArray(data.products)) {
-        const results = data.products.map(normalizeProduct);
+        const results = data.products.map(finalizeNormalizedProduct);
         apiCache.set(cacheKey, { timestamp: Date.now(), data: results });
         return results;
       }
@@ -344,23 +356,80 @@ export function queryProducts(params = {}) {
   };
 }
 
+export async function fetchProductByIdOrSlug(idOrSlug) {
+  if (!idOrSlug) return null;
+  const key = String(idOrSlug).trim();
+  const cacheKey = `detail:${key.toLowerCase()}`;
+  const now = Date.now();
+
+  if (apiCache.has(cacheKey)) {
+    const cached = apiCache.get(cacheKey);
+    if (now - cached.timestamp < CACHE_TTL_MS) {
+      return cached.data;
+    }
+  }
+
+  try {
+    const response = await fetch(`/api/products/${encodeURIComponent(key)}/`, {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`API responded with status ${response.status}`);
+    }
+    const data = await response.json();
+    if (data.success && data.product) {
+      const normalized = finalizeNormalizedProduct(data.product);
+      apiCache.set(cacheKey, { timestamp: now, data: normalized });
+      return normalized;
+    }
+  } catch (err) {
+    console.warn('Product detail API fetch failed; falling back to cache/local data:', err);
+  }
+
+  return getProductById(key);
+}
+
+export async function fetchRelatedProducts(currentProduct, limit = 4) {
+  if (!currentProduct) return [];
+  try {
+    const categoryQuery = currentProduct.category ? `&category=${encodeURIComponent(currentProduct.category)}` : '';
+    const response = await fetch(`/api/products/?page_size=${limit + 2}${categoryQuery}`, {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (response.ok) {
+      const data = await response.json();
+      if (data.success && Array.isArray(data.products)) {
+        const filtered = data.products
+          .map(finalizeNormalizedProduct)
+          .filter(p => p && p.slug !== currentProduct.slug && String(p.id) !== String(currentProduct.id))
+          .slice(0, limit);
+        if (filtered.length > 0) return filtered;
+      }
+    }
+  } catch (err) {
+    console.warn('Related products API fetch failed; using local fallback:', err);
+  }
+  return getRelatedProducts(currentProduct, limit);
+}
+
 export function getProductById(id) {
   if (!id) return null;
   const targetId = String(id).trim().toLowerCase();
-  const directMatch = SAMPLE_PRODUCTS.find(p => p.id.toLowerCase() === targetId || p.slug.toLowerCase() === targetId);
-  if (directMatch) return directMatch;
+  const cachedMatch = runtimeProductCache.get(targetId);
+  if (cachedMatch) return cachedMatch;
 
-  const numericId = parseInt(targetId, 10);
-  if (!isNaN(numericId) && numericId >= 1) {
-    const idx = (numericId - 1) % SAMPLE_PRODUCTS.length;
-    return SAMPLE_PRODUCTS[idx];
-  }
-  return null;
+  return SAMPLE_PRODUCTS.find(p => p.id.toLowerCase() === targetId || p.slug.toLowerCase() === targetId) || null;
 }
 
 export function getProductBySlug(slug) {
   if (!slug) return null;
   const targetSlug = String(slug).trim().toLowerCase();
+  const cachedMatch = runtimeProductCache.get(targetSlug);
+  if (cachedMatch) return cachedMatch;
+
   return SAMPLE_PRODUCTS.find(p => p.slug.toLowerCase() === targetSlug) || null;
 }
 

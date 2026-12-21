@@ -82,12 +82,12 @@ document.addEventListener('DOMContentLoaded', () => {
           const defaultSize = product.sizes ? product.sizes[0] : '32';
           const defaultColor = product.colors ? product.colors[0] : 'Default';
 
-          const added = addToCart(product.id, defaultSize, defaultColor, 1);
+          const added = addToCart(product, defaultSize, defaultColor, 1);
           if (!added) {
             showToast('Could not add this product to cart. Please try again.', 'error');
             return;
           }
-          removeFromWishlist(product.id);
+          removeFromWishlist(product);
           showAddedToCartBar(product, { price: product.currentPrice });
         });
       }

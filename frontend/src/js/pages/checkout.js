@@ -109,14 +109,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (itemsListContainer) {
       itemsListContainer.innerHTML = items.map(item => {
         const prod = item.product || {};
-        const imgUrl = prod.primary_image || (prod.images && prod.images[0]?.image_url) || '/src/assets/products/jeans-1.jpg';
+        const imgUrl = prod.images?.front || prod.primary_image || (prod.images && prod.images[0]?.image_url) || 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80';
         const itemPrice = prod.currentPrice || prod.price || 0;
         const lineTotal = itemPrice * (item.quantity || 1);
 
         return `
           <div style="display: flex; gap: 0.75rem; align-items: center; padding-bottom: 0.5rem; border-bottom: 1px solid var(--color-border-light, #f0f0f0);">
             <div style="width: 52px; height: 64px; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-bg-soft); flex-shrink: 0; border: 1px solid var(--color-border);">
-              <img src="${imgUrl}" alt="${prod.name || 'Product'}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='/src/assets/products/jeans-1.jpg';" />
+              <img src="${imgUrl}" alt="${prod.name || 'Product'}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80';" />
             </div>
             <div style="flex: 1; min-width: 0;">
               <div style="font-size: 0.8125rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-primary);">${prod.name || 'Men\'s Denim'}</div>
@@ -431,9 +431,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const paymentMethod = document.querySelector('input[name="payment-method"]:checked')?.value || 'COD';
 
-    // Build payload items from cart (always prefer the real stored productId over mock fallback product.id)
+    // Build payload items from cart (prefer authoritative slug)
     const payloadItems = cartItems.map(item => ({
-      product_id: item.productId || item.product?.id || item.id,
+      product_id: item.product?.slug || item.slug || item.productId || item.id,
       size: item.size || '32',
       color: item.color || 'Standard',
       quantity: item.quantity || 1
@@ -473,11 +473,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const order = orderRes.order;
 
-      // Clear Cart state upon verified order creation
-      clearCart();
-
       // Step B1: Cash on Delivery Flow
       if (paymentMethod === 'COD') {
+        clearCart();
         showToast('Order placed successfully with Cash on Delivery!', 'success');
         setTimeout(() => {
           window.location.href = `/order-confirmation.html?order_number=${order.order_number}`;
@@ -534,6 +532,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+            clearCart();
             showToast('Payment verified successfully!', 'success');
           } catch (e) {
             console.warn('Payment verification notice:', e);

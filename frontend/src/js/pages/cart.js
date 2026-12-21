@@ -83,11 +83,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="mc-cart-item-row" data-cart-id="${item.id}">
                   <!-- Product Info -->
                   <div class="mc-cart-item-info">
-                    <a href="/product.html?id=${encodeURIComponent(item.productId)}" class="mc-cart-item-img-link">
+                    <a href="/product.html?slug=${encodeURIComponent(item.product?.slug || item.slug || item.productId)}" class="mc-cart-item-img-link">
                       <img src="${item.product.images.front}" alt="${item.product.name}" class="mc-cart-item-img" />
                     </a>
                     <div class="mc-cart-item-details">
-                      <a href="/product.html?id=${encodeURIComponent(item.productId)}" class="mc-cart-item-title">
+                      <a href="/product.html?slug=${encodeURIComponent(item.product?.slug || item.slug || item.productId)}" class="mc-cart-item-title">
                         ${item.product.name}
                       </a>
                       <div class="mc-cart-item-variant">

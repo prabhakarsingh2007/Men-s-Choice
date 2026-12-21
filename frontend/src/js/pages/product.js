@@ -7,7 +7,7 @@ import { createAnnouncementBar } from '../components/announcement-bar.js';
 import { createNavbar } from '../components/navbar.js';
 import { createFooter } from '../components/footer.js';
 import { createProductCard } from '../components/product-card.js';
-import { getProductById, getRelatedProducts } from '../services/product-service.js';
+import { fetchProductByIdOrSlug, fetchRelatedProducts } from '../services/product-service.js';
 import { addToCart } from '../services/cart-service.js';
 import { toggleWishlist, isWishlisted } from '../services/wishlist-service.js';
 import { fetchWithAuth } from '../services/api.js';
@@ -15,7 +15,7 @@ import { showToast } from '../components/toast.js';
 import { showAddedToCartBar } from '../components/added-to-cart-bar.js';
 
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   // 1. Mount Top Announcement Bar, Navbar & Footer
   const announcementMount = document.getElementById('announcement-mount');
   if (announcementMount) announcementMount.appendChild(createAnnouncementBar());
@@ -26,15 +26,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const footerMount = document.getElementById('footer-mount');
   if (footerMount) footerMount.appendChild(createFooter());
 
-  // 2. Parse URL Parameters
+  // 2. Parse URL Parameters (prefer slug, fallback to id)
   const urlParams = new URLSearchParams(window.location.search);
-  const productId = urlParams.get('id') || urlParams.get('slug') || '1';
-
-  // 3. Query Product
-  const product = getProductById(productId);
+  const productSlugOrId = urlParams.get('slug') || urlParams.get('id') || 'slim-fit-dark-indigo-jeans';
 
   const pdpMainContent = document.getElementById('pdp-main-content');
   const pdpLayoutMount = document.getElementById('pdp-layout-mount');
+
+  if (pdpLayoutMount) {
+    pdpLayoutMount.innerHTML = `<div style="padding: 4rem 1rem; text-align: center; color: var(--color-text-secondary);">Loading product details...</div>`;
+  }
+
+  // 3. Query Product from Django API (with local fallback)
+  const product = await fetchProductByIdOrSlug(productSlugOrId);
 
   // Handle Missing / Unknown Product State
   if (!product) {
@@ -529,7 +533,7 @@ document.addEventListener('DOMContentLoaded', () => {
     addToCartBtn.addEventListener('click', () => {
       if (!validatePurchase()) return;
 
-      const added = addToCart(product.id, selectedSize, selectedColor, quantity);
+      const added = addToCart(product, selectedSize, selectedColor, quantity);
       if (!added) {
         showToast('Could not add this product to cart. Please try again.', 'error');
         return;
@@ -551,7 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (buyNowBtn) {
     buyNowBtn.addEventListener('click', () => {
       if (!validatePurchase()) return;
-      addToCart(product.id, selectedSize, selectedColor, quantity);
+      addToCart(product, selectedSize, selectedColor, quantity);
       window.location.href = '/cart.html';
     });
   }
@@ -559,14 +563,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // H. Wishlist Handler
   const wishlistBtn = document.getElementById('pdp-wishlist-btn');
   if (wishlistBtn) {
-    const isW = isWishlisted(product.id);
+    const isW = isWishlisted(product);
     wishlistBtn.classList.toggle('is-active', isW);
     wishlistBtn.innerHTML = isW 
       ? getIcon('heart-filled', { size: 20 }) 
       : getIcon('heart', { size: 20 });
 
     wishlistBtn.addEventListener('click', () => {
-      const isNowW = toggleWishlist(product.id);
+      const isNowW = toggleWishlist(product);
       wishlistBtn.classList.toggle('is-active', isNowW);
       wishlistBtn.innerHTML = isNowW 
         ? getIcon('heart-filled', { size: 20 }) 
@@ -658,9 +662,11 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(`/api/shipping/check-serviceability/?pincode=${encodeURIComponent(pin)}`);
       const data = await res.json();
-      if (res.ok && data.serviceable) {
-        const estText = data.estimated_delivery_date || data.delivery_estimate_text || formatEstDate(3);
-        const codText = data.cod_available === false ? 'Prepaid Only' : 'COD Available';
+      const serviceable = data.is_serviceable ?? data.serviceable;
+      if (res.ok && serviceable) {
+        const estText = data.expected_delivery_range || data.estimated_delivery || data.delivery_estimate_text || data.estimated_delivery_date || formatEstDate(3);
+        const codFlag = data.available_couriers?.[0]?.cod_supported ?? data.cod_available;
+        const codText = codFlag === false ? 'Prepaid Only' : 'COD Available';
         if (deliveryDateEl) deliveryDateEl.textContent = estText;
         if (locationText) locationText.textContent = `Deliver to ${pin}`;
         if (locationAction) locationAction.textContent = 'Change';
@@ -669,7 +675,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return;
       }
-      if (res.ok && data.serviceable === false) {
+      if (res.ok && serviceable === false) {
         if (locationText) locationText.textContent = `Pincode ${pin}`;
         if (locationAction) locationAction.textContent = 'Change';
         if (pincodeResult) {
@@ -774,7 +780,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const relatedGrid = document.getElementById('pdp-related-grid');
 
   if (relatedSection && relatedGrid) {
-    const relatedProducts = getRelatedProducts(product, 4);
+    const relatedProducts = await fetchRelatedProducts(product, 4);
     if (relatedProducts.length > 0) {
       relatedSection.style.display = 'block';
       relatedGrid.innerHTML = '';

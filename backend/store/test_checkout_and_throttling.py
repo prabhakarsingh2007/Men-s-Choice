@@ -519,6 +519,56 @@ class CheckoutValidationTests(TestCase):
         blue_var.refresh_from_db()
         self.assertEqual(blue_var.stock_quantity, 5)
 
+    def test_slug_supported_across_cart_wishlist_admin_and_order_serializer(self):
+        """Cart, wishlist, admin product endpoints, and OrderItemSerializer must support product slugs."""
+        # 1. Cart add via slug (invalid qty cleanly returns 400, valid slug succeeds)
+        bad_qty = self.client.post(
+            reverse('cart_add'),
+            data={'product_id': self.valid_product.slug, 'quantity': 'abc'},
+            content_type='application/json',
+        )
+        self.assertEqual(bad_qty.status_code, 400)
+
+        cart_res = self.client.post(
+            reverse('cart_add'),
+            data={'product_id': self.valid_product.slug, 'size': '32', 'color': 'Standard', 'quantity': 1},
+            content_type='application/json',
+        )
+        self.assertEqual(cart_res.status_code, 200)
+        self.assertEqual(cart_res.json()['cart']['total_items'], 1)
+
+        # 2. Wishlist toggle via slug + OrderItemSerializer includes product & product_slug
+        customer = User.objects.create_user(username='slug_cust', email='slugcust@menschoice.in', password='pw')
+        self.client.force_login(customer)
+        wl_res = self.client.post(
+            reverse('wishlist_toggle'),
+            data={'product_id': self.valid_product.slug},
+            content_type='application/json',
+        )
+        self.assertEqual(wl_res.status_code, 200)
+        self.assertTrue(wl_res.json()['is_in_wishlist'])
+
+        order_res = self.client.post(
+            reverse('order_create'),
+            data={
+                'payment_method': 'COD',
+                'address': self.valid_address_data,
+                'items': [{'product_id': self.valid_product.slug, 'quantity': 1, 'size': '32'}],
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(order_res.status_code, 201)
+        order_item = order_res.json()['order']['items'][0]
+        self.assertEqual(order_item['product'], self.valid_product.id)
+        self.assertEqual(order_item['product_slug'], self.valid_product.slug)
+
+        # 3. Admin product detail accepts slug
+        staff = User.objects.create_user(username='slug_staff', email='slugstaff@menschoice.in', password='pw', is_staff=True)
+        self.client.force_login(staff)
+        admin_res = self.client.get(reverse('admin_product_detail', kwargs={'pk_or_slug': self.valid_product.slug}))
+        self.assertEqual(admin_res.status_code, 200)
+        self.assertEqual(admin_res.json()['product']['slug'], self.valid_product.slug)
+
 
 class ApiRateLimitingTests(TestCase):
     def setUp(self):

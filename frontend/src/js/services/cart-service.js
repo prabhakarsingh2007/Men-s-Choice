@@ -4,7 +4,7 @@
  * Can be swapped with Django REST API cart endpoints later.
  */
 
-import { getProductById, fetchProductByIdOrSlug, cacheProduct } from './product-service.js';
+import { getProductById, fetchProductByIdOrSlug, cacheProduct, resolveCanonicalSlug } from './product-service.js';
 
 const CART_STORAGE_KEY = 'mens_choice_cart';
 const cartListeners = [];
@@ -88,7 +88,7 @@ export function getCartItems() {
       (item.snapshot ? cacheProduct(item.snapshot) : null);
 
     if (product) {
-      const slug = product.slug || item.slug || String(item.productId);
+      const slug = resolveCanonicalSlug(product.slug || item.slug || String(item.productId));
       resolvedItems.push({
         id: item.id,
         productId: product.id || item.productId,
@@ -191,22 +191,28 @@ export async function hydrateCartItems() {
   let updated = false;
 
   for (const item of rawItems) {
-    const existing = getProductById(item.slug) || getProductById(item.productId);
+    const canonicalSlug = resolveCanonicalSlug(item.slug || item.snapshot?.slug || item.productId);
+    const hasLegacySlugOrMockId =
+      canonicalSlug !== String(item.slug || '').trim() ||
+      (item.snapshot?.slug && canonicalSlug !== String(item.snapshot.slug).trim()) ||
+      /^mc-/i.test(String(item.productId || ''));
+
+    const existing = hasLegacySlugOrMockId ? null : (getProductById(canonicalSlug) || getProductById(item.productId));
     if (existing) {
-      if (!item.snapshot || !item.slug) {
-        item.slug = existing.slug || item.slug || String(item.productId);
+      if (!item.snapshot || !item.slug || item.slug !== existing.slug) {
+        item.slug = existing.slug || canonicalSlug;
         item.snapshot = buildProductSnapshot(existing);
         updated = true;
       }
       continue;
     }
 
-    const identifier = item.slug || item.productId;
+    const identifier = canonicalSlug || item.productId;
     if (!identifier) continue;
 
     const fetched = await fetchProductByIdOrSlug(identifier);
     if (fetched) {
-      item.slug = fetched.slug || item.slug || String(fetched.id);
+      item.slug = fetched.slug || canonicalSlug;
       item.productId = String(fetched.id || item.productId);
       item.snapshot = buildProductSnapshot(fetched);
       updated = true;

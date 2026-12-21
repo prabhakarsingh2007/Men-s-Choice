@@ -802,12 +802,12 @@ class CreateOrderView(APIView):
                 raw_size = str(pi.get('size') or '').strip()
                 raw_color = str(pi.get('color') or '').strip()
                 size = raw_size or (sku_variant.size if sku_variant else '32')
-                if raw_color:
+                if raw_color and raw_color.lower() != 'standard':
                     color = raw_color
                     color_explicit = True
                 elif sku_variant:
                     color = sku_variant.color_name or 'Standard'
-                    color_explicit = True
+                    color_explicit = bool(sku_variant.color_name and sku_variant.color_name.lower() != 'standard')
                 else:
                     color = 'Standard'
                     color_explicit = False

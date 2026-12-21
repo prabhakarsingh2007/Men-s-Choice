@@ -11,6 +11,24 @@ const apiCache = new Map();
 const runtimeProductCache = new Map();
 const CACHE_TTL_MS = 60000; // 60 seconds TTL
 
+const LEGACY_SLUG_MAP = {
+  'slim-fit-vintage-indigo-jeans': 'slim-fit-dark-indigo-jeans',
+  'regular-fit-jet-black-denim': 'classic-black-stretch-slim-jeans',
+  'straight-fit-japanese-selvedge-jeans': 'japanese-selvedge-raw-denim',
+  'relaxed-fit-light-wash-jeans': 'relaxed-tapered-light-wash-jeans',
+  'raw-selvedge-denim-jacket': 'trucker-heavyweight-denim-jacket',
+  'tailored-linen-oxford-shirt': 'oxford-cotton-button-down-shirt',
+  'heavyweight-supima-cotton-crewneck-tee': 'heavyweight-crewneck-t-shirt',
+  'pleated-wool-blend-trousers': 'tailored-stretch-chino-trousers',
+};
+
+export function resolveCanonicalSlug(identifier) {
+  if (!identifier) return '';
+  const trimmed = String(identifier).trim();
+  const mapped = LEGACY_SLUG_MAP[trimmed.toLowerCase()];
+  return mapped || trimmed;
+}
+
 export function cacheProduct(product) {
   if (!product) return null;
   if (product.id) runtimeProductCache.set(String(product.id).trim().toLowerCase(), product);
@@ -358,7 +376,7 @@ export function queryProducts(params = {}) {
 
 export async function fetchProductByIdOrSlug(idOrSlug) {
   if (!idOrSlug) return null;
-  const key = String(idOrSlug).trim();
+  const key = resolveCanonicalSlug(idOrSlug);
   const cacheKey = `detail:${key.toLowerCase()}`;
   const now = Date.now();
 
@@ -417,7 +435,7 @@ export async function fetchRelatedProducts(currentProduct, limit = 4) {
 
 export function getProductById(id) {
   if (!id) return null;
-  const targetId = String(id).trim().toLowerCase();
+  const targetId = resolveCanonicalSlug(id).toLowerCase();
   const cachedMatch = runtimeProductCache.get(targetId);
   if (cachedMatch) return cachedMatch;
 
@@ -426,7 +444,7 @@ export function getProductById(id) {
 
 export function getProductBySlug(slug) {
   if (!slug) return null;
-  const targetSlug = String(slug).trim().toLowerCase();
+  const targetSlug = resolveCanonicalSlug(slug).toLowerCase();
   const cachedMatch = runtimeProductCache.get(targetSlug);
   if (cachedMatch) return cachedMatch;
 

@@ -273,8 +273,8 @@ async function loadCustomerReviews() {
         title: 'Outstanding Fit & Fabric Structure',
         comment: 'The denim quality exceeded my expectations. Heavy enough to hold clean structure all day but stretches comfortably around the waist and knees. Fits true to size.',
         is_verified_purchase: true,
-        product_name: 'Slim Fit Vintage Indigo Jeans',
-        product_slug: 'slim-fit-vintage-indigo-jeans',
+        product_name: 'Slim Fit Dark Indigo Jeans',
+        product_slug: 'slim-fit-dark-indigo-jeans',
         created_at: '2026-09-18T10:30:00Z'
       },
       {
@@ -284,8 +284,8 @@ async function loadCustomerReviews() {
         title: 'Best Slim Fit Denim Under ₹2500',
         comment: 'Color stays dark and rich even after 4 washes. Stitching is clean and the slim cut tapers perfectly without being restrictive. Hardware feels solid.',
         is_verified_purchase: true,
-        product_name: 'Regular Fit Jet Black Denim',
-        product_slug: 'regular-fit-jet-black-denim',
+        product_name: 'Classic Black Stretch Slim Jeans',
+        product_slug: 'classic-black-stretch-slim-jeans',
         created_at: '2026-09-24T14:15:00Z'
       },
       {
@@ -295,8 +295,8 @@ async function loadCustomerReviews() {
         title: 'Pure Selvedge Craftsmanship',
         comment: 'Authentic heavyweight shuttle-loomed denim with an impressive redline selvedge ID. Worth every rupee for denim purists. Delivered in 2 days.',
         is_verified_purchase: true,
-        product_name: 'Straight Fit Japanese Selvedge Jeans',
-        product_slug: 'straight-fit-japanese-selvedge-jeans',
+        product_name: 'Japanese Selvedge Raw Denim',
+        product_slug: 'japanese-selvedge-raw-denim',
         created_at: '2026-10-02T08:45:00Z'
       }
     ];

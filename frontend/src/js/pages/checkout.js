@@ -8,6 +8,7 @@ import { createNavbar } from '../components/navbar.js';
 import { createFooter } from '../components/footer.js';
 import { getCurrentUser, isAuthenticated, checkAuthStatus } from '../services/auth-service.js';
 import { getCartItems, hydrateCartItems, clearCart } from '../services/cart-service.js';
+import { resolveCanonicalSlug } from '../services/product-service.js';
 import { getSavedAddresses, createOrder, createRazorpayOrder, verifyRazorpayPayment } from '../services/order-service.js';
 import { showToast } from '../components/toast.js';
 
@@ -602,9 +603,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    // Build payload items from cart (prefer authoritative slug)
-    const payloadItems = cartItems.map(item => ({
-      product_id: item.product?.slug || item.slug || item.productId || item.id,
+    // Build payload items from cart (always resolve canonical DB slug)
+    const latestCartItems = getCartItems();
+    const payloadItems = (latestCartItems.length ? latestCartItems : cartItems).map(item => ({
+      product_id: resolveCanonicalSlug(item.slug || item.product?.slug || item.productId || item.id),
       size: item.size || '32',
       color: item.color || 'Standard',
       quantity: item.quantity || 1

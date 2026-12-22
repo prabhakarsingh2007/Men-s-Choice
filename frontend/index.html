@@ -5,57 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MEN'S CHOICE — Premium Men's Fashion &amp; Denim</title>
   <meta name="description" content="Discover premium men's jeans, shirts, jackets and essentials. Hand-finished denim crafted for modern gentlemen with uncompromised comfort." />
-  <link rel="icon" type="image/svg+xml" href="/src/assets/logo/favicon.svg" />
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #ffffff;
-    }
-    #mc-app-frame {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      border: 0;
-    }
-  </style>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
-  <iframe
-    id="mc-app-frame"
-    src="about:blank"
-    title="MEN'S CHOICE Storefront"
-    allow="payment *; clipboard-write *">
-  </iframe>
-
-  <script>
-    (function () {
-      const frame = document.getElementById('mc-app-frame');
-      if (!frame) return;
-
-      let initialSrc = '/home.html';
-      try {
-        const pending = sessionStorage.getItem('mc_shell_target');
-        if (pending && pending.startsWith('/') && !pending.startsWith('//') && !pending.includes('://')) {
-          sessionStorage.removeItem('mc_shell_target');
-          initialSrc = pending;
-        }
-      } catch (_) {}
-
-      frame.src = initialSrc;
-
-      frame.addEventListener('load', () => {
-        try {
-          const doc = frame.contentDocument;
-          if (doc && doc.title) {
-            document.title = doc.title;
-          }
-        } catch (_) {}
-      });
-    })();
-  </script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

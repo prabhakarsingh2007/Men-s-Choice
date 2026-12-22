@@ -1,0 +1,34 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
+
+export default function CategoryCard({ category }) {
+  return (
+    <Link
+      to={`/shop?category=${encodeURIComponent(category.name)}`}
+      aria-label={`Shop ${category.name}`}
+      className="group relative flex aspect-[4/5] cursor-pointer flex-col justify-end overflow-hidden rounded border border-[#E5E7EB] bg-[#F7F7F7] transition-all duration-250 hover:-translate-y-1 hover:border-[#D1D5DB] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
+    >
+      <img
+        src={category.image}
+        alt={category.name}
+        loading="lazy"
+        className="absolute inset-0 h-full w-full object-cover transition-transform duration-600 ease-out will-change-transform group-hover:scale-108"
+      />
+      <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/5 via-black/35 to-black/75 transition-all duration-300 group-hover:to-black/85" />
+      <div className="relative z-[2] flex w-full items-center justify-between px-4 py-5">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="font-display text-lg font-bold leading-tight tracking-tight text-white">
+            {category.name}
+          </h3>
+          <span className="text-[11px] uppercase tracking-[0.05em] text-white/75">
+            {category.itemCount}
+          </span>
+        </div>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-[4px] transition-all duration-250 group-hover:translate-x-1 group-hover:bg-white group-hover:text-[#111111]">
+          <ArrowRight className="h-4 w-4" />
+        </span>
+      </div>
+    </Link>
+  );
+}

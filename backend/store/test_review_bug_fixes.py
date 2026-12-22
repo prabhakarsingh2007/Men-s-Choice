@@ -231,39 +231,36 @@ class CodeReviewBugFixesTests(TestCase):
         self.assertTrue(res.json()['success'])
 
     # --------------------------------------------------------------------------
-    # 5. Admin dashboard HTML must not expose prefilled staff credentials
+    # 5. Admin dashboard React component & bundle must not expose staff credentials
     # --------------------------------------------------------------------------
     def test_admin_dashboard_html_has_no_prefilled_credentials(self):
         """
-        Ensure admin-dashboard.html (source and built dist if present) keeps
-        staff login inputs functional without prefilled credential values.
+        Ensure the React AdminDashboardPage (and built dist bundle if present)
+        keeps staff login inputs functional without prefilled credential values.
         """
-        import re
         from pathlib import Path
 
         repo_root = Path(settings.BASE_DIR).parent
-        candidates = [
-            repo_root / 'frontend' / 'admin-dashboard.html',
-            repo_root / 'frontend' / 'dist' / 'admin-dashboard.html',
-        ]
-        checked_any = False
-        for html_path in candidates:
-            if not html_path.exists():
-                continue
-            checked_any = True
-            html = html_path.read_text(encoding='utf-8')
-            self.assertIn('id="admin-login-form"', html)
+        admin_jsx = repo_root / 'frontend' / 'src' / 'pages' / 'AdminDashboardPage.jsx'
+        self.assertTrue(admin_jsx.exists(), "Expected frontend/src/pages/AdminDashboardPage.jsx to exist.")
 
-            email_match = re.search(r'<input[^>]*id=["\']login-email["\'][^>]*>', html)
-            pwd_match = re.search(r'<input[^>]*id=["\']login-password["\'][^>]*>', html)
-            self.assertIsNotNone(email_match, f"Missing #login-email input in {html_path}")
-            self.assertIsNotNone(pwd_match, f"Missing #login-password input in {html_path}")
+        import re
 
-            self.assertNotRegex(email_match.group(0), r'\bvalue\s*=', f"Prefilled value found on #login-email in {html_path}")
-            self.assertNotRegex(pwd_match.group(0), r'\bvalue\s*=', f"Prefilled value found on #login-password in {html_path}")
-            self.assertNotIn('@menschoice.', email_match.group(0).lower())
+        src_text = admin_jsx.read_text(encoding='utf-8')
+        self.assertIn('id="admin-login-form"', src_text)
+        self.assertIn('id="login-email"', src_text)
+        self.assertIn('id="login-password"', src_text)
+        self.assertRegex(src_text, r"const\s*\[\s*loginEmail\s*,\s*setLoginEmail\s*\]\s*=\s*useState\(\s*''\s*\)")
+        self.assertRegex(src_text, r"const\s*\[\s*loginPassword\s*,\s*setLoginPassword\s*\]\s*=\s*useState\(\s*''\s*\)")
+        self.assertNotIn('admin@menschoice.', src_text.lower())
 
-        self.assertTrue(checked_any, "Expected frontend/admin-dashboard.html to exist for verification.")
+        dist_assets = repo_root / 'frontend' / 'dist' / 'assets'
+        if dist_assets.exists():
+            bundle_texts = '\n'.join(
+                p.read_text(encoding='utf-8', errors='ignore')
+                for p in dist_assets.glob('*.js')
+            )
+            self.assertNotIn('admin@menschoice.', bundle_texts.lower())
 
     # --------------------------------------------------------------------------
     # 6. Registration endpoint creates user, logs in, and persists profile phone

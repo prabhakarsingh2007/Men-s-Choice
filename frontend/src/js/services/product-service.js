@@ -99,6 +99,7 @@ export function normalizeProduct(apiProduct) {
       { type: 'back', label: 'Back View', url: imgBack }
     ]
   };
+  return result;
 }
 
 function finalizeNormalizedProduct(apiProduct) {
@@ -163,7 +164,7 @@ export async function fetchProducts(params = {}) {
 
     const data = await response.json();
     if (data.success && Array.isArray(data.products)) {
-      const normalizedList = data.products.map(finalizeNormalizedProduct);
+      const normalizedList = data.products.map(finalizeNormalizedProduct).filter(Boolean);
       const result = {
         products: normalizedList,
         total: data.count,
@@ -210,7 +211,7 @@ export async function searchProducts(searchTerm, limit = 6) {
     if (response.ok) {
       const data = await response.json();
       if (data.success && Array.isArray(data.products)) {
-        const results = data.products.map(finalizeNormalizedProduct);
+        const results = data.products.map(finalizeNormalizedProduct).filter(Boolean);
         apiCache.set(cacheKey, { timestamp: Date.now(), data: results });
         return results;
       }

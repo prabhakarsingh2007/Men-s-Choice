@@ -4,8 +4,23 @@
 
 // Use VITE_API_BASE_URL in production (e.g., https://menschoice-api.onrender.com/api),
 // and fallback to relative /api in local Vite dev proxy so same-origin cookies work.
-const rawApiBase = import.meta.env.VITE_API_BASE_URL || '/api';
-export const API_BASE = rawApiBase.replace(/\/+$/, '');
+function resolveApiBase(rawValue) {
+  const cleaned = String(rawValue || '/api').trim().replace(/\/+$/, '');
+  if (!cleaned) return '/api';
+  if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.pathname === '' || parsed.pathname === '/') {
+        return `${parsed.origin}/api`;
+      }
+    } catch (_) {
+      // Fallback to cleaned string
+    }
+  }
+  return cleaned;
+}
+
+export const API_BASE = resolveApiBase(import.meta.env.VITE_API_BASE_URL);
 export const API_ORIGIN =
   API_BASE.startsWith('http://') || API_BASE.startsWith('https://')
     ? new URL(API_BASE).origin

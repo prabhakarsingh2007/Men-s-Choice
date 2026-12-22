@@ -160,15 +160,26 @@ default_dev_origins = [
 
 cors_env = os.getenv('CORS_ALLOWED_ORIGINS')
 if cors_env:
-    CORS_ALLOWED_ORIGINS = [o.strip() for o in cors_env.split(',') if o.strip()]
+    CORS_ALLOWED_ORIGINS = [o.strip().rstrip('/') for o in cors_env.split(',') if o.strip()]
 else:
-    CORS_ALLOWED_ORIGINS = default_dev_origins
+    CORS_ALLOWED_ORIGINS = list(default_dev_origins)
 
 csrf_env = os.getenv('CSRF_TRUSTED_ORIGINS')
 if csrf_env:
-    CSRF_TRUSTED_ORIGINS = [o.strip() for o in csrf_env.split(',') if o.strip()]
+    CSRF_TRUSTED_ORIGINS = [o.strip().rstrip('/') for o in csrf_env.split(',') if o.strip()]
 else:
     CSRF_TRUSTED_ORIGINS = list(default_dev_origins)
+
+FRONTEND_URL = os.getenv('FRONTEND_URL', '').strip().rstrip('/')
+if FRONTEND_URL:
+    if FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
+    if FRONTEND_URL not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(FRONTEND_URL)
+
+cors_regex_env = os.getenv('CORS_ALLOWED_ORIGIN_REGEXES', '')
+if cors_regex_env:
+    CORS_ALLOWED_ORIGIN_REGEXES = [r.strip() for r in cors_regex_env.split(',') if r.strip()]
 
 RENDER_EXTERNAL_URL = os.getenv('RENDER_EXTERNAL_URL', '').strip().rstrip('/')
 if RENDER_EXTERNAL_URL and RENDER_EXTERNAL_URL not in CSRF_TRUSTED_ORIGINS:

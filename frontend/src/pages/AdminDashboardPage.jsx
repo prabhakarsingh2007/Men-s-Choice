@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
-import { fetchWithAuth } from '../js/services/api.js';
+import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
 import {
   formatAdminDate,
   formatStatusLabel,
@@ -1133,7 +1133,7 @@ export default function AdminDashboardPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => window.open('/api/admin/export-orders-csv/', '_blank')}
+                      onClick={() => window.open(buildApiUrl('/api/admin/export-orders-csv/'), '_blank')}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Download className="h-4 w-4" /> Export Orders CSV
@@ -1510,7 +1510,7 @@ export default function AdminDashboardPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => window.open('/api/admin/export-orders-csv/', '_blank')}
+                      onClick={() => window.open(buildApiUrl('/api/admin/export-orders-csv/'), '_blank')}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Download className="h-4 w-4" /> Export All Orders (CSV)

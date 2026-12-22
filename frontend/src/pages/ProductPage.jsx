@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, Eye, Heart, RotateCcw, ShieldCheck, ShoppingBag, Star, Truck, X } from 'lucide-react';
 import ProductCard from '../components/ProductCard.jsx';
 import { useStore } from '../context/StoreContext.jsx';
-import { fetchWithAuth } from '../js/services/api.js';
+import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
 import { fetchProductByIdOrSlug, fetchRelatedProducts } from '../js/services/product-service.js';
 
 function formatEstDate(daysAhead = 3) {
@@ -72,7 +72,9 @@ export default function ProductPage() {
     setPincodeMsg({ type: 'neutral', text: `Checking delivery availability for ${pin}...` });
 
     try {
-      const res = await fetch(`/api/shipping/check-serviceability/?pincode=${encodeURIComponent(pin)}`);
+      const res = await fetch(
+        buildApiUrl(`/api/shipping/check-serviceability/?pincode=${encodeURIComponent(pin)}`)
+      );
       const data = await res.json();
       const serviceable = data.is_serviceable ?? data.serviceable;
       if (res.ok && serviceable) {

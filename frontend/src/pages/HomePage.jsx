@@ -9,7 +9,7 @@ import ProductCard from '../components/ProductCard.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 import { CATEGORIES } from '../js/data/categories.js';
 import { SAMPLE_PRODUCTS } from '../js/data/products.js';
-import { fetchWithAuth } from '../js/services/api.js';
+import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
 import { fetchProducts } from '../js/services/product-service.js';
 
 const LOOKBOOK_ITEMS = [
@@ -107,7 +107,7 @@ export default function HomePage() {
     // Categories
     (async () => {
       try {
-        const res = await fetch('/api/categories/', { headers: { Accept: 'application/json' } });
+        const res = await fetch(buildApiUrl('/api/categories/'), { headers: { Accept: 'application/json' } });
         if (res.ok) {
           const data = await res.json();
           if (data.success && Array.isArray(data.categories) && data.categories.length > 0) {

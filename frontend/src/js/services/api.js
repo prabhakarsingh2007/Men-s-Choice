@@ -2,9 +2,50 @@
  * MEN'S CHOICE — Base API Service Helper
  */
 
-// Use relative /api endpoint so requests route through Vite proxy on same-origin,
-// guaranteeing session cookies are preserved and sent across browsers.
-export const API_BASE = '/api';
+// Use VITE_API_BASE_URL in production (e.g., https://menschoice-api.onrender.com/api),
+// and fallback to relative /api in local Vite dev proxy so same-origin cookies work.
+const rawApiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+export const API_BASE = rawApiBase.replace(/\/+$/, '');
+export const API_ORIGIN =
+  API_BASE.startsWith('http://') || API_BASE.startsWith('https://')
+    ? new URL(API_BASE).origin
+    : '';
+
+/**
+ * Resolve any endpoint ('/api/...', '/products/...', or full URL) against API_BASE.
+ */
+export function buildApiUrl(endpoint) {
+  if (!endpoint) return API_BASE;
+  if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
+    return endpoint;
+  }
+  if (endpoint.startsWith('/api/')) {
+    return `${API_BASE}${endpoint.slice(4)}`;
+  }
+  if (endpoint === '/api') {
+    return API_BASE;
+  }
+  if (endpoint.startsWith('/')) {
+    return `${API_BASE}${endpoint}`;
+  }
+  return `${API_BASE}/${endpoint}`;
+}
+
+/**
+ * Resolve backend-hosted /media/... paths to API_ORIGIN in cross-origin deployments
+ * while normalizing legacy /src/assets/products/ paths to /products/.
+ */
+export function resolveMediaUrl(url) {
+  if (!url) return '';
+  const trimmed = String(url).trim();
+  if (trimmed.startsWith('/src/assets/products/')) {
+    return trimmed.replace('/src/assets/products/', '/products/');
+  }
+  if (trimmed.startsWith('/media/') && API_ORIGIN) {
+    return `${API_ORIGIN}${trimmed}`;
+  }
+  return trimmed;
+}
 
 /**
  * Retrieve CSRF token from document cookies.
@@ -41,16 +82,7 @@ export async function ensureCsrfToken() {
 }
 
 export async function fetchWithAuth(endpoint, options = {}) {
-  let url;
-  if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
-    url = endpoint;
-  } else if (endpoint.startsWith('/api/')) {
-    url = endpoint;
-  } else if (endpoint.startsWith('/')) {
-    url = `${API_BASE}${endpoint}`;
-  } else {
-    url = `${API_BASE}/${endpoint}`;
-  }
+  const url = buildApiUrl(endpoint);
   
   const method = (options.method || 'GET').toUpperCase();
   const headers = {

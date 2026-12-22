@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { resolveMediaUrl } from '../js/services/api.js';
 
 const CATEGORY_FALLBACK_IMAGES = {
   jeans: '/products/jeans-1.jpg',
@@ -16,10 +17,7 @@ function resolveCategoryImage(rawUrl, name) {
   const key = String(name || '').trim().toLowerCase();
   const fallback = CATEGORY_FALLBACK_IMAGES[key] || '/products/jeans-1.jpg';
   if (!rawUrl) return fallback;
-  if (rawUrl.startsWith('/src/assets/products/')) {
-    return rawUrl.replace('/src/assets/products/', '/products/');
-  }
-  return rawUrl;
+  return resolveMediaUrl(rawUrl) || fallback;
 }
 
 export default function CategoryCard({ category }) {

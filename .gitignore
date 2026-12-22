@@ -43,9 +43,11 @@ backend/db.sqlite3*
 *_backup_*/
 deploy_prep_backup_*/
 *.zip
+*sqlite_data_export*.json
 
 media/
 staticfiles/
+backend/staticfiles/
 
 # Logs & temp files
 *.log

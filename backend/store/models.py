@@ -19,6 +19,8 @@ class CustomerProfile(models.Model):
 
 @receiver(post_save, sender=User)
 def create_or_update_user_profile(sender, instance, created, **kwargs):
+    if kwargs.get('raw'):
+        return
     if created:
         CustomerProfile.objects.create(user=instance)
     else:

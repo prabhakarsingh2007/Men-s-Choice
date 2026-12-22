@@ -91,3 +91,25 @@ class DatabaseConfigurationTests(TestCase):
                     hasattr(operation, 'state_forwards') or hasattr(operation, 'database_forwards'),
                     f"Invalid migration operation in {migration_name}"
                 )
+
+    def test_database_url_neon_ssl_resolution(self):
+        """Verify dj-database-url parses a Neon DATABASE_URL with SSL required for remote hosts."""
+        import dj_database_url
+
+        neon_url = 'postgresql://testuser:testpass@ep-cool-host.us-east-2.aws.neon.tech/neondb?sslmode=require'
+        parsed = dj_database_url.parse(neon_url, conn_max_age=600, ssl_require=True)
+        self.assertEqual(parsed['ENGINE'], 'django.db.backends.postgresql')
+        self.assertEqual(parsed['NAME'], 'neondb')
+        self.assertEqual(parsed['CONN_MAX_AGE'], 600)
+        self.assertEqual(parsed.get('OPTIONS', {}).get('sslmode'), 'require')
+
+    def test_user_post_save_signal_skips_when_raw_fixture_load(self):
+        """Ensure loaddata (raw=True) does not auto-create duplicate CustomerProfile rows."""
+        from django.contrib.auth.models import User
+        from store.models import CustomerProfile, create_or_update_user_profile
+
+        user = User(username='raw_fixture_test_user', email='rawfixture@example.com')
+        user.set_unusable_password()
+        # Simulate raw=True call without saving extra CustomerProfile
+        create_or_update_user_profile(User, user, created=True, raw=True)
+        self.assertFalse(CustomerProfile.objects.filter(user__username='raw_fixture_test_user').exists())

@@ -5,6 +5,7 @@
  */
 
 import { SAMPLE_PRODUCTS } from '../data/products.js';
+import { buildApiUrl, resolveMediaUrl } from './api.js';
 
 // Cache to prevent duplicate API requests and optimize performance
 const apiCache = new Map();
@@ -41,11 +42,7 @@ export function cacheProduct(product) {
  */
 function normalizeMediaUrl(url) {
   if (!url) return '/products/jeans-1.jpg';
-  const s = String(url).trim();
-  if (s.startsWith('/src/assets/products/')) {
-    return s.replace('/src/assets/products/', '/products/');
-  }
-  return s;
+  return resolveMediaUrl(url) || '/products/jeans-1.jpg';
 }
 
 export function normalizeProduct(apiProduct) {
@@ -163,7 +160,7 @@ export async function fetchProducts(params = {}) {
   }
 
   try {
-    const response = await fetch(`/api/products/?${query.toString()}`, {
+    const response = await fetch(buildApiUrl(`/api/products/?${query.toString()}`), {
       headers: { 'Accept': 'application/json' }
     });
 
@@ -214,7 +211,9 @@ export async function searchProducts(searchTerm, limit = 6) {
   }
 
   try {
-    const response = await fetch(`/api/products/?search=${encodeURIComponent(q)}&page_size=${limit}`, {
+    const response = await fetch(
+      buildApiUrl(`/api/products/?search=${encodeURIComponent(q)}&page_size=${limit}`),
+      {
       headers: { 'Accept': 'application/json' }
     });
     if (response.ok) {
@@ -398,7 +397,7 @@ export async function fetchProductByIdOrSlug(idOrSlug) {
   }
 
   try {
-    const response = await fetch(`/api/products/${encodeURIComponent(key)}/`, {
+    const response = await fetch(buildApiUrl(`/api/products/${encodeURIComponent(key)}/`), {
       headers: { 'Accept': 'application/json' }
     });
     if (response.status === 404) {
@@ -424,7 +423,9 @@ export async function fetchRelatedProducts(currentProduct, limit = 4) {
   if (!currentProduct) return [];
   try {
     const categoryQuery = currentProduct.category ? `&category=${encodeURIComponent(currentProduct.category)}` : '';
-    const response = await fetch(`/api/products/?page_size=${limit + 2}${categoryQuery}`, {
+    const response = await fetch(
+      buildApiUrl(`/api/products/?page_size=${limit + 2}${categoryQuery}`),
+      {
       headers: { 'Accept': 'application/json' }
     });
     if (response.ok) {

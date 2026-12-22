@@ -1,8 +1,36 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
+const CATEGORY_FALLBACK_IMAGES = {
+  jeans: '/products/jeans-1.jpg',
+  shirts: '/products/shirt-1.jpg',
+  't-shirts': '/products/tshirt-1.jpg',
+  tshirts: '/products/tshirt-1.jpg',
+  trousers: '/products/trouser-1.jpg',
+  jackets: '/products/jacket-1.jpg',
+  shoes: '/products/trouser-1.jpg',
+};
+
+function resolveCategoryImage(rawUrl, name) {
+  const key = String(name || '').trim().toLowerCase();
+  const fallback = CATEGORY_FALLBACK_IMAGES[key] || '/products/jeans-1.jpg';
+  if (!rawUrl) return fallback;
+  if (rawUrl.startsWith('/src/assets/products/')) {
+    return rawUrl.replace('/src/assets/products/', '/products/');
+  }
+  return rawUrl;
+}
+
 export default function CategoryCard({ category }) {
+  const key = String(category.name || '').trim().toLowerCase();
+  const localFallback = CATEGORY_FALLBACK_IMAGES[key] || '/products/jeans-1.jpg';
+  const [imgSrc, setImgSrc] = useState(() => resolveCategoryImage(category.image, category.name));
+
+  useEffect(() => {
+    setImgSrc(resolveCategoryImage(category.image, category.name));
+  }, [category.image, category.name]);
+
   return (
     <Link
       to={`/shop?category=${encodeURIComponent(category.name)}`}
@@ -10,9 +38,14 @@ export default function CategoryCard({ category }) {
       className="group relative flex aspect-[4/5] cursor-pointer flex-col justify-end overflow-hidden rounded border border-[#E5E7EB] bg-[#F7F7F7] transition-all duration-250 hover:-translate-y-1 hover:border-[#D1D5DB] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
     >
       <img
-        src={category.image}
+        src={imgSrc}
         alt={category.name}
         loading="lazy"
+        onError={() => {
+          if (imgSrc !== localFallback) {
+            setImgSrc(localFallback);
+          }
+        }}
         className="absolute inset-0 h-full w-full object-cover transition-transform duration-600 ease-out will-change-transform group-hover:scale-108"
       />
       <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/5 via-black/35 to-black/75 transition-all duration-300 group-hover:to-black/85" />

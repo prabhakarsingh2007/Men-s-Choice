@@ -98,9 +98,7 @@ export default function ProductCard({ product }) {
             src={imgSrc}
             alt={`${product.name} - ${galleryItems[activeAngleIdx]?.type || 'front'} view`}
             loading="lazy"
-            onError={() =>
-              setImgSrc('https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=800&q=80')
-            }
+            onError={() => setImgSrc('/products/jeans-1.jpg')}
             className="block h-full w-full object-cover transition-all duration-500 ease-out group-hover:scale-[1.04]"
           />
         </Link>

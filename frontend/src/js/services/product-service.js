@@ -39,6 +39,15 @@ export function cacheProduct(product) {
 /**
  * Normalizes a product object whether it originates from Django DRF or local SAMPLE_PRODUCTS.
  */
+function normalizeMediaUrl(url) {
+  if (!url) return '/products/jeans-1.jpg';
+  const s = String(url).trim();
+  if (s.startsWith('/src/assets/products/')) {
+    return s.replace('/src/assets/products/', '/products/');
+  }
+  return s;
+}
+
 export function normalizeProduct(apiProduct) {
   if (!apiProduct) return null;
   // If already normalized or local format with existing images.front object
@@ -47,11 +56,11 @@ export function normalizeProduct(apiProduct) {
   }
 
   const imagesList = apiProduct.images || [];
-  const primaryUrl = apiProduct.primary_image || (imagesList[0]?.image_url) || 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=800&q=80';
-  const imgFront = imagesList[0]?.image_url || primaryUrl;
-  const imgBack = imagesList[1]?.image_url || imgFront;
-  const imgSide = imagesList[2]?.image_url || imgFront;
-  const imgDetail = imagesList[3]?.image_url || imgFront;
+  const primaryUrl = normalizeMediaUrl(apiProduct.primary_image || imagesList[0]?.image_url || '/products/jeans-1.jpg');
+  const imgFront = normalizeMediaUrl(imagesList[0]?.image_url || primaryUrl);
+  const imgBack = normalizeMediaUrl(imagesList[1]?.image_url || imgFront);
+  const imgSide = normalizeMediaUrl(imagesList[2]?.image_url || imgFront);
+  const imgDetail = normalizeMediaUrl(imagesList[3]?.image_url || imgFront);
 
   const variants = apiProduct.variants || [];
   const sizes = [...new Set(variants.map(v => v.size).filter(Boolean))];
@@ -93,7 +102,7 @@ export function normalizeProduct(apiProduct) {
     gallery: imagesList.length > 0 ? imagesList.map((img, idx) => ({
       type: idx === 0 ? 'front' : idx === 1 ? 'back' : idx === 2 ? 'side' : 'detail',
       label: img.alt_text || `Angle ${idx + 1}`,
-      url: img.image_url
+      url: normalizeMediaUrl(img.image_url)
     })) : [
       { type: 'front', label: 'Front View', url: imgFront },
       { type: 'back', label: 'Back View', url: imgBack }

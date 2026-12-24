@@ -44,7 +44,7 @@ export default function CategoryCard({ category }) {
             setImgSrc(localFallback);
           }
         }}
-        className="absolute inset-0 h-full w-full object-cover transition-transform duration-600 ease-out will-change-transform group-hover:scale-108"
+        className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-600 ease-out will-change-transform group-hover:scale-108"
       />
       <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/5 via-black/35 to-black/75 transition-all duration-300 group-hover:to-black/85" />
       <div className="relative z-[2] flex w-full items-center justify-between px-4 py-5">

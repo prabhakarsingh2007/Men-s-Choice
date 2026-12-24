@@ -410,8 +410,8 @@ export default function ShopPage() {
       )}
 
       {/* Controls Bar */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] pb-4">
-        <div className="relative flex w-full max-w-[340px] items-center">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] pb-4 max-sm:gap-3">
+        <div className="relative flex w-full max-w-[340px] items-center max-sm:max-w-full">
           <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#9CA3AF]" />
           <input
             type="search"
@@ -442,7 +442,7 @@ export default function ShopPage() {
           <span>Filter &amp; Refine</span>
         </button>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 max-sm:w-full max-sm:justify-between">
           <span className="text-xs font-medium text-[#6B7280]">
             {result.total} {result.total === 1 ? 'Product' : 'Products'}
             {filters.search || result.activeFilterCount > 0 ? ' Found' : ''}
@@ -504,7 +504,7 @@ export default function ShopPage() {
 
         <section>
           {loading ? (
-            <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-md:grid-cols-2 max-[480px]:grid-cols-1">
+            <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-md:grid-cols-2 max-sm:gap-2.5">
               {[0, 1, 2, 3].map((k) => (
                 <div key={k} className="animate-pulse overflow-hidden rounded border border-[#E5E7EB] bg-white">
                   <div className="aspect-[3/4] bg-[#F7F7F7]" />
@@ -532,7 +532,7 @@ export default function ShopPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-[480px]:grid-cols-1">
+            <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-sm:gap-2.5">
               {result.products.map((product) => (
                 <ProductCard key={product.slug || product.id} product={product} />
               ))}

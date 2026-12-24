@@ -109,7 +109,7 @@ export default function OrderDetailModal({ orderNumber, onClose, onUpdated, noti
       className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
     >
       <div className="max-h-[90vh] w-full max-w-[740px] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 max-sm:px-4">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Order {orderNumber}</h3>
             {order && (
@@ -128,7 +128,7 @@ export default function OrderDetailModal({ orderNumber, onClose, onUpdated, noti
         {loading || !order ? (
           <div className="p-10 text-center text-sm text-slate-500">Loading order details...</div>
         ) : (
-          <div className="space-y-4 p-6">
+          <div className="space-y-4 p-6 max-sm:p-4">
             {/* Order Meta Snapshot */}
             <div className="grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">
               <div>
@@ -168,8 +168,8 @@ export default function OrderDetailModal({ orderNumber, onClose, onUpdated, noti
             </div>
 
             {/* Items Table */}
-            <div className="overflow-hidden rounded-lg border border-slate-200">
-              <table className="w-full border-collapse text-left text-sm">
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full min-w-[460px] border-collapse text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
                   <tr>
                     <th className="px-4 py-2.5">Item</th>

@@ -63,18 +63,18 @@ export default function ProductCard({ product }) {
   };
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded border border-[#E5E7EB] bg-white transition-all duration-250 hover:-translate-y-1 hover:border-[#D1D5DB] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)]">
+    <article className="group relative flex min-w-0 flex-col overflow-hidden rounded border border-[#E5E7EB] bg-white transition-all duration-250 hover:-translate-y-1 hover:border-[#D1D5DB] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)]">
       {/* Media Container */}
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F7F7F7]">
         {/* Badges */}
-        <div className="absolute left-3 top-3 z-10 flex flex-col gap-1.5">
+        <div className="absolute left-3 top-3 z-10 flex flex-col gap-1.5 max-sm:left-2 max-sm:top-2 max-sm:gap-1">
           {product.badge && (
-            <span className={`inline-flex items-center justify-center rounded-xs border px-2.5 py-1 text-[11px] font-bold uppercase leading-none tracking-[0.08em] whitespace-nowrap ${badgeStyle(product.badge)}`}>
+            <span className={`inline-flex items-center justify-center rounded-xs border px-2.5 py-1 text-[11px] font-bold uppercase leading-none tracking-[0.08em] whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9px] ${badgeStyle(product.badge)}`}>
               {product.badge}
             </span>
           )}
           {product.secondaryBadge && product.badge !== product.secondaryBadge && (
-            <span className="inline-flex items-center justify-center rounded-xs border border-[#DC2626] bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white whitespace-nowrap">
+            <span className="inline-flex items-center justify-center rounded-xs border border-[#DC2626] bg-[#DC2626] px-2.5 py-1 text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white whitespace-nowrap max-sm:px-1.5 max-sm:py-0.5 max-sm:text-[9px]">
               {product.secondaryBadge}
             </span>
           )}
@@ -85,11 +85,11 @@ export default function ProductCard({ product }) {
           type="button"
           onClick={handleWishlistClick}
           aria-label={`Save ${product.name} to wishlist`}
-          className={`absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/5 bg-white/90 backdrop-blur-xs transition-all duration-150 hover:scale-110 hover:bg-white hover:text-[#DC2626] ${
+          className={`absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/5 bg-white/90 backdrop-blur-xs transition-all duration-150 hover:scale-110 hover:bg-white hover:text-[#DC2626] max-sm:right-2 max-sm:top-2 max-sm:h-7 max-sm:w-7 ${
             wishlisted ? 'text-[#DC2626]' : 'text-[#111111]'
           }`}
         >
-          <Heart className="h-[18px] w-[18px]" fill={wishlisted ? 'currentColor' : 'none'} />
+          <Heart className="h-[18px] w-[18px] max-sm:h-3.5 max-sm:w-3.5" fill={wishlisted ? 'currentColor' : 'none'} />
         </button>
 
         {/* Product Image */}
@@ -99,13 +99,13 @@ export default function ProductCard({ product }) {
             alt={`${product.name} - ${galleryItems[activeAngleIdx]?.type || 'front'} view`}
             loading="lazy"
             onError={() => setImgSrc('/products/jeans-1.jpg')}
-            className="block h-full w-full object-cover transition-all duration-500 ease-out group-hover:scale-[1.04]"
+            className="block h-full w-full object-cover object-top transition-all duration-500 ease-out group-hover:scale-[1.04]"
           />
         </Link>
 
         {/* Multi-angle switcher dots */}
         <div
-          className="absolute bottom-14 left-0 right-0 z-10 flex justify-center gap-1.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+          className="absolute bottom-14 left-0 right-0 z-10 flex justify-center gap-1.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100 max-sm:hidden"
           role="tablist"
           aria-label="Product angles"
         >
@@ -131,7 +131,7 @@ export default function ProductCard({ product }) {
         </div>
 
         {/* Quick View Button */}
-        <div className="absolute bottom-3 left-3 right-3 z-10 translate-y-2 opacity-0 transition-all duration-250 group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="absolute bottom-3 left-3 right-3 z-10 translate-y-2 opacity-0 transition-all duration-250 group-hover:translate-y-0 group-hover:opacity-100 max-sm:hidden">
           <button
             type="button"
             onClick={handleQuickView}
@@ -144,23 +144,23 @@ export default function ProductCard({ product }) {
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#6B7280]">
+      <div className="flex flex-1 flex-col gap-2 p-4 max-sm:gap-1.5 max-sm:p-2.5">
+        <span className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-[#6B7280] max-sm:text-[10px]">
           {product.category}
         </span>
 
-        <h3 className="text-[15px] font-semibold leading-snug text-[#111111]">
+        <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-[#111111] max-sm:text-[13px]">
           <Link to={productUrl} className="hover:underline">
             {product.name}
           </Link>
         </h3>
 
-        <div className="flex items-center gap-1.5 text-xs">
+        <div className="flex items-center gap-1.5 text-xs max-sm:gap-1 max-sm:text-[11px]">
           <div className="flex items-center gap-0.5">
             {Array.from({ length: 5 }).map((_, i) => (
               <Star
                 key={i}
-                className={`h-[13px] w-[13px] ${
+                className={`h-[13px] w-[13px] max-sm:h-3 max-sm:w-3 ${
                   i < fullStars ? 'fill-[#F59E0B] text-[#F59E0B]' : 'fill-transparent text-[#D1D5DB]'
                 }`}
               />
@@ -170,28 +170,28 @@ export default function ProductCard({ product }) {
           <span className="text-[#6B7280]">({product.reviewCount})</span>
         </div>
 
-        <div className="flex flex-wrap items-baseline gap-2 pt-0.5">
-          <span className="text-base font-bold text-[#111111]">
+        <div className="flex flex-wrap items-baseline gap-2 pt-0.5 max-sm:gap-1.5">
+          <span className="text-base font-bold text-[#111111] max-sm:text-sm">
             ₹{Number(product.currentPrice).toLocaleString('en-IN')}
           </span>
           {product.originalPrice && product.originalPrice > product.currentPrice && (
-            <span className="text-[13px] text-[#9CA3AF] line-through">
+            <span className="text-[13px] text-[#9CA3AF] line-through max-sm:text-[11px]">
               ₹{Number(product.originalPrice).toLocaleString('en-IN')}
             </span>
           )}
           {product.discountPercentage > 0 && (
-            <span className="rounded-xs bg-[#FEF2F2] px-1.5 py-0.5 text-[11px] font-bold text-[#DC2626]">
+            <span className="rounded-xs bg-[#FEF2F2] px-1.5 py-0.5 text-[11px] font-bold text-[#DC2626] max-sm:px-1 max-sm:text-[10px]">
               {product.discountPercentage}% OFF
             </span>
           )}
         </div>
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2 max-sm:pt-1">
           {product.inStock ? (
             <button
               type="button"
               onClick={handleAddToCart}
-              className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xs border px-4 py-2 text-xs font-semibold tracking-wide transition-all ${
+              className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xs border px-4 py-2 text-xs font-semibold tracking-wide transition-all max-sm:gap-1.5 max-sm:px-2 max-sm:py-1.5 max-sm:text-[11px] ${
                 addedFeedback
                   ? 'border-[#111111] bg-white text-[#111111]'
                   : 'border-[#111111] bg-[#111111] text-white hover:-translate-y-px hover:bg-[#2B2B2B]'
@@ -199,12 +199,12 @@ export default function ProductCard({ product }) {
             >
               {addedFeedback ? (
                 <>
-                  <Check className="h-4 w-4" />
+                  <Check className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" />
                   <span>Added!</span>
                 </>
               ) : (
                 <>
-                  <ShoppingBag className="h-4 w-4" />
+                  <ShoppingBag className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" />
                   <span>Add to Cart</span>
                 </>
               )}
@@ -213,7 +213,7 @@ export default function ProductCard({ product }) {
             <button
               type="button"
               disabled
-              className="inline-flex w-full cursor-not-allowed items-center justify-center rounded-xs border border-[#E5E7EB] bg-[#F7F7F7] px-4 py-2 text-xs font-semibold text-[#9CA3AF]"
+              className="inline-flex w-full cursor-not-allowed items-center justify-center rounded-xs border border-[#E5E7EB] bg-[#F7F7F7] px-4 py-2 text-xs font-semibold text-[#9CA3AF] max-sm:px-2 max-sm:py-1.5 max-sm:text-[11px]"
             >
               Out of Stock
             </button>

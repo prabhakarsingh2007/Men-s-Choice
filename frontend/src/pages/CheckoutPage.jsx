@@ -432,7 +432,7 @@ export default function CheckoutPage() {
             {/* Left Column */}
             <div className="space-y-6">
               {/* 1. Customer Contact */}
-              <div className="rounded border border-[#E5E7EB] bg-white p-6">
+              <div className="rounded border border-[#E5E7EB] bg-white p-6 max-sm:p-4">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3.5">
                   <h2 className="flex items-center gap-2.5 text-base font-bold text-[#111111]">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#111111] text-xs font-bold text-white">
@@ -447,7 +447,7 @@ export default function CheckoutPage() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   <div>
                     <label htmlFor="chk-name" className="mb-1.5 block text-xs font-semibold text-[#111111]">
                       Full Name <span className="text-[#DC2626]">*</span>
@@ -493,7 +493,7 @@ export default function CheckoutPage() {
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="9876543210"
-                        className="w-full flex-1 rounded-xs border border-[#E5E7EB] px-3 py-2.5 text-sm outline-none focus:border-[#111111]"
+                        className="min-w-0 w-full flex-1 rounded-xs border border-[#E5E7EB] px-3 py-2.5 text-sm outline-none focus:border-[#111111]"
                       />
                     </div>
                     {fieldErrors.phone && <p className="mt-1 text-xs text-[#DC2626]">{fieldErrors.phone}</p>}
@@ -502,7 +502,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* 2. Delivery Address */}
-              <div className="rounded border border-[#E5E7EB] bg-white p-6">
+              <div className="rounded border border-[#E5E7EB] bg-white p-6 max-sm:p-4">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3.5">
                   <h2 className="flex items-center gap-2.5 text-base font-bold text-[#111111]">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#111111] text-xs font-bold text-white">
@@ -544,8 +544,8 @@ export default function CheckoutPage() {
                             }}
                             className="mt-1 accent-[#111111]"
                           />
-                          <div className="flex-1">
-                            <div className="mb-1 flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                               <span className="text-[15px] font-bold text-[#111111]">{addr.full_name}</span>
                               <div className="flex items-center gap-1.5">
                                 <span className="rounded-xs border border-[#E5E7EB] bg-[#F7F7F7] px-2 py-0.5 text-[10px] font-bold uppercase">
@@ -699,7 +699,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* 3. Payment Method */}
-              <div className="rounded border border-[#E5E7EB] bg-white p-6">
+              <div className="rounded border border-[#E5E7EB] bg-white p-6 max-sm:p-4">
                 <div className="mb-5 border-b border-[#E5E7EB] pb-3.5">
                   <h2 className="flex items-center gap-2.5 text-base font-bold text-[#111111]">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#111111] text-xs font-bold text-white">
@@ -764,7 +764,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Right Column: Order Summary */}
-            <div className="sticky top-[90px] rounded border border-[#E5E7EB] bg-white p-6">
+            <div className="sticky top-[90px] rounded border border-[#E5E7EB] bg-white p-6 max-sm:p-4">
               <div className="mb-4 flex items-center justify-between border-b border-[#E5E7EB] pb-3">
                 <h2 className="font-display text-lg font-extrabold uppercase tracking-tight text-[#111111]">
                   Order Summary
@@ -786,7 +786,7 @@ export default function CheckoutPage() {
                   return (
                     <div key={item.id} className="flex items-center gap-3 border-b border-[#f0f0f0] pb-2">
                       <div className="h-16 w-[52px] shrink-0 overflow-hidden rounded-xs border border-[#E5E7EB] bg-[#F7F7F7]">
-                        <img src={imgUrl} alt={prod.name || 'Product'} className="h-full w-full object-cover" />
+                        <img src={imgUrl} alt={prod.name || 'Product'} className="h-full w-full object-cover object-top" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px] font-bold text-[#111111]">

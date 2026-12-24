@@ -218,7 +218,7 @@ export default function OrderConfirmationPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[920px] px-4 py-10">
+    <div className="mx-auto max-w-[920px] px-4 py-10 max-sm:px-3 max-sm:py-6">
       {/* Header Banner */}
       <div className="mb-8 text-center">
         <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${headerBadgeClass}`}>
@@ -232,7 +232,7 @@ export default function OrderConfirmationPage() {
       </div>
 
       {/* Main Details Card */}
-      <div className="mb-6 rounded border border-[#E5E7EB] bg-white p-6">
+      <div className="mb-6 rounded border border-[#E5E7EB] bg-white p-6 max-sm:p-4">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E7EB] pb-4">
           <div>
             <div className="text-[13px] text-[#6B7280]">
@@ -281,7 +281,7 @@ export default function OrderConfirmationPage() {
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xs bg-black text-2xl text-white">
             🚚
           </div>
-          <div className="min-w-[220px] flex-1">
+          <div className="min-w-0 flex-1 sm:min-w-[220px]">
             <div className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
               Expected Delivery Date
             </div>
@@ -340,16 +340,16 @@ export default function OrderConfirmationPage() {
           {order.items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="flex items-center gap-3 border-b border-[#F7F7F7] pb-2.5"
+              className="flex flex-wrap items-center gap-3 border-b border-[#F7F7F7] pb-2.5"
             >
               <div className="h-[60px] w-[50px] shrink-0 overflow-hidden rounded-xs bg-[#F7F7F7]">
                 <img
                   src={item.product_image || fallbackJeansImg}
                   alt={item.product_name}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover object-top"
                 />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[140px]">
                 <div className="text-sm font-semibold text-[#111111]">{item.product_name}</div>
                 <div className="text-xs text-[#6B7280]">
                   Size: {item.size} | Color: {item.color || 'Standard'} | Qty: {item.quantity}

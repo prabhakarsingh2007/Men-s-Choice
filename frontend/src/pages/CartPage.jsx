@@ -81,17 +81,17 @@ export default function CartPage() {
                 return (
                   <div
                     key={item.id}
-                    className="grid grid-cols-[2.5fr_1fr_1.1fr_1fr_64px] items-center gap-4 px-5 py-4 max-md:grid-cols-1 max-md:gap-3"
+                    className="grid grid-cols-[2.5fr_1fr_1.1fr_1fr_64px] items-center gap-4 px-5 py-4 max-md:grid-cols-1 max-md:gap-3 max-sm:px-3.5"
                   >
-                    <div className="flex items-center gap-4">
-                      <Link to={slugUrl} className="h-24 w-20 shrink-0 overflow-hidden rounded border border-[#E5E7EB] bg-[#F7F7F7]">
+                    <div className="flex items-center gap-4 max-sm:gap-3">
+                      <Link to={slugUrl} className="h-24 w-20 shrink-0 overflow-hidden rounded border border-[#E5E7EB] bg-[#F7F7F7] max-sm:h-20 max-sm:w-16">
                         <img
                           src={item.product.images.front}
                           alt={item.product.name}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-cover object-top"
                         />
                       </Link>
-                      <div className="flex flex-col gap-1">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <Link to={slugUrl} className="text-sm font-semibold text-[#111111] hover:underline">
                           {item.product.name}
                         </Link>
@@ -111,11 +111,13 @@ export default function CartPage() {
                       </div>
                     </div>
 
-                    <div className="text-sm font-medium text-[#111111]">
-                      ₹{item.product.currentPrice.toLocaleString('en-IN')}
+                    <div className="text-sm font-medium text-[#111111] max-md:flex max-md:justify-between">
+                      <span className="hidden text-xs font-normal text-[#6B7280] max-md:inline">Unit Price</span>
+                      <span>₹{item.product.currentPrice.toLocaleString('en-IN')}</span>
                     </div>
 
-                    <div>
+                    <div className="max-md:flex max-md:items-center max-md:justify-between">
+                      <span className="hidden text-xs text-[#6B7280] max-md:inline">Quantity</span>
                       <div className="inline-flex items-center rounded-xs border border-[#E5E7EB] bg-white">
                         <button
                           type="button"
@@ -142,8 +144,9 @@ export default function CartPage() {
                       </div>
                     </div>
 
-                    <div className="text-sm font-bold text-[#111111]">
-                      ₹{item.subtotal.toLocaleString('en-IN')}
+                    <div className="text-sm font-bold text-[#111111] max-md:flex max-md:justify-between">
+                      <span className="hidden text-xs font-normal text-[#6B7280] max-md:inline">Subtotal</span>
+                      <span>₹{item.subtotal.toLocaleString('en-IN')}</span>
                     </div>
 
                     <div className="text-right">
@@ -186,7 +189,7 @@ export default function CartPage() {
           </div>
 
           {/* Right: Order Summary */}
-          <aside className="flex flex-col gap-5 rounded border border-[#E5E7EB] bg-[#FAFAFA] p-6">
+          <aside className="flex flex-col gap-5 rounded border border-[#E5E7EB] bg-[#FAFAFA] p-6 max-sm:p-4">
             <h2 className="font-display text-lg font-bold text-[#111111]">Order Summary</h2>
 
             <div className="space-y-3 border-b border-[#E5E7EB] pb-4 text-sm text-[#6B7280]">
@@ -227,7 +230,7 @@ export default function CartPage() {
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value)}
                   placeholder="e.g. MENSCHOICE10"
-                  className="flex-1 rounded-xs border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#111111] outline-none focus:border-[#111111]"
+                  className="min-w-0 flex-1 rounded-xs border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#111111] outline-none focus:border-[#111111]"
                 />
                 <button
                   type="button"

@@ -354,10 +354,10 @@ export default function AccountPage() {
       </div>
 
       {/* Main Content */}
-      <div className="mx-auto mt-8 grid max-w-[1360px] grid-cols-1 gap-8 px-6 lg:grid-cols-[260px_1fr] max-md:px-4">
+      <div className="mx-auto mt-8 grid max-w-[1360px] grid-cols-1 gap-8 px-6 lg:grid-cols-[260px_1fr] max-md:mt-5 max-md:gap-5 max-md:px-4 max-sm:px-3">
         {/* Sidebar Tabs */}
-        <aside className="rounded border border-[#E5E7EB] bg-white p-3">
-          <nav className="flex flex-col gap-1">
+        <aside className="rounded border border-[#E5E7EB] bg-white p-3 max-lg:p-2">
+          <nav className="flex flex-col gap-1 max-lg:flex-row max-lg:overflow-x-auto max-lg:gap-1.5">
             {[
               { id: 'profile', label: 'My Profile', icon: User },
               { id: 'orders', label: 'My Orders', icon: Package, badge: orders.length },
@@ -372,7 +372,7 @@ export default function AccountPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex w-full cursor-pointer items-center gap-3 rounded-xs px-3.5 py-2.5 text-left text-sm font-medium transition ${
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-xs px-3.5 py-2.5 text-left text-sm font-medium transition max-lg:w-auto max-lg:shrink-0 max-lg:whitespace-nowrap max-lg:gap-2 max-lg:px-3 max-lg:py-2 max-lg:text-xs ${
                     active ? 'bg-[#111111] text-white' : 'text-[#111111] hover:bg-[#F7F7F7]'
                   }`}
                 >
@@ -394,7 +394,7 @@ export default function AccountPage() {
             {isStaff && (
               <Link
                 to="/admin-dashboard"
-                className="mt-2 flex items-center gap-3 border-l-[3px] border-black bg-[#F7F7F7] px-3.5 py-2.5 text-sm font-semibold text-black hover:bg-[#E5E7EB]"
+                className="mt-2 flex items-center gap-3 border-l-[3px] border-black bg-[#F7F7F7] px-3.5 py-2.5 text-sm font-semibold text-black hover:bg-[#E5E7EB] max-lg:mt-0 max-lg:shrink-0 max-lg:whitespace-nowrap max-lg:gap-2 max-lg:px-3 max-lg:py-2 max-lg:text-xs"
               >
                 <LayoutDashboard className="h-[18px] w-[18px]" />
                 <span className="flex-1">Admin Dashboard</span>
@@ -407,7 +407,7 @@ export default function AccountPage() {
         </aside>
 
         {/* Tab Panels */}
-        <div className="min-w-0 rounded border border-[#E5E7EB] bg-white p-6">
+        <div className="min-w-0 rounded border border-[#E5E7EB] bg-white p-6 max-sm:p-4">
           {/* 1. Profile */}
           {activeTab === 'profile' && (
             <div>
@@ -523,7 +523,7 @@ export default function AccountPage() {
                     );
 
                     return (
-                      <div key={order.order_number} className="rounded border border-[#E5E7EB] p-5">
+                      <div key={order.order_number} className="rounded border border-[#E5E7EB] p-5 max-sm:p-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
                           <div>
                             <div className="font-mono text-sm font-bold text-[#111111]">
@@ -557,13 +557,13 @@ export default function AccountPage() {
 
                         <div className="mt-4 divide-y divide-[#F3F4F6]">
                           {(order.items || []).map((item, idx) => (
-                            <div key={item.id || idx} className="flex items-center gap-3 py-3">
+                            <div key={item.id || idx} className="flex flex-wrap items-center gap-3 py-3">
                               <img
                                 src={item.product_image || fallbackJeansImg}
                                 alt={item.product_name}
-                                className="h-[72px] w-[60px] shrink-0 rounded-xs bg-[#F7F7F7] object-cover"
+                                className="h-[72px] w-[60px] shrink-0 rounded-xs bg-[#F7F7F7] object-cover object-top"
                               />
-                              <div className="min-w-0 flex-1">
+                              <div className="min-w-0 flex-1 basis-[150px]">
                                 <div className="text-sm font-semibold text-[#111111]">{item.product_name}</div>
                                 <div className="mt-0.5 text-xs text-[#6B7280]">
                                   Size: <strong>{item.size}</strong> | Color:{' '}
@@ -571,7 +571,7 @@ export default function AccountPage() {
                                   <strong>{item.quantity}</strong>
                                 </div>
                               </div>
-                              <div className="text-right">
+                              <div className="text-right max-sm:flex max-sm:w-full max-sm:items-center max-sm:justify-between max-sm:text-left">
                                 <div className="text-sm font-bold text-[#111111]">
                                   ₹{parseFloat(item.unit_price).toLocaleString('en-IN')}
                                 </div>
@@ -772,23 +772,23 @@ export default function AccountPage() {
                   </Link>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 max-sm:gap-2.5">
                   {wishlist.items.map((item) => {
                     const price = item.currentPrice !== undefined ? item.currentPrice : item.price || 0;
                     const img = item.images?.front || item.image || item.primary_image || fallbackJeansImg;
                     const sz = item.sizes?.[0] || '32';
                     const col = item.colors?.[0] || 'Standard';
                     return (
-                      <div key={item.slug || item.id} className="overflow-hidden rounded border border-[#E5E7EB] bg-white">
+                      <div key={item.slug || item.id} className="min-w-0 overflow-hidden rounded border border-[#E5E7EB] bg-white">
                         <div className="aspect-[4/5] bg-[#F7F7F7]">
-                          <img src={img} alt={item.name} className="h-full w-full object-cover" />
+                          <img src={img} alt={item.name} className="h-full w-full object-cover object-top" />
                         </div>
-                        <div className="p-3.5">
-                          <div className="truncate text-sm font-semibold text-[#111111]">{item.name}</div>
-                          <div className="mt-1 text-sm font-bold text-[#111111]">
+                        <div className="p-3.5 max-sm:p-2.5">
+                          <div className="truncate text-sm font-semibold text-[#111111] max-sm:text-xs">{item.name}</div>
+                          <div className="mt-1 text-sm font-bold text-[#111111] max-sm:text-xs">
                             ₹{Math.round(price).toLocaleString('en-IN')}
                           </div>
-                          <div className="mt-3 flex gap-1.5">
+                          <div className="mt-3 flex flex-wrap gap-1.5">
                             <Link
                               to={`/product?slug=${encodeURIComponent(item.slug || item.id)}`}
                               className="flex-1 rounded-xs border border-[#111111] py-1.5 text-center text-xs font-semibold text-[#111111]"
@@ -957,7 +957,7 @@ export default function AccountPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold">Pincode *</label>
                   <input

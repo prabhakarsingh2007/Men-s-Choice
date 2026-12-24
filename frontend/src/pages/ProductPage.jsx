@@ -332,7 +332,7 @@ export default function ProductPage() {
             <img
               src={gallery[activeImgIdx]?.url || product.images.front}
               alt={`${product.name} - ${gallery[activeImgIdx]?.label || 'View'}`}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
             />
             <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded bg-black/70 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
               <Eye className="h-3.5 w-3.5" />
@@ -525,13 +525,13 @@ export default function ProductPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
               {product.inStock ? (
                 <>
                   <button
                     type="button"
                     onClick={() => validateAndAdd(false)}
-                    className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xs border px-6 py-3.5 text-sm font-semibold transition ${
+                    className={`inline-flex flex-1 min-w-[140px] cursor-pointer items-center justify-center gap-2 rounded-xs border px-6 py-3.5 text-sm font-semibold transition max-sm:px-4 max-sm:py-3 max-sm:text-xs ${
                       addedFeedback
                         ? 'border-[#111111] bg-white text-[#111111]'
                         : 'border-[#111111] bg-[#111111] text-white hover:bg-[#2B2B2B]'
@@ -543,7 +543,7 @@ export default function ProductPage() {
                   <button
                     type="button"
                     onClick={() => validateAndAdd(true)}
-                    className="inline-flex flex-1 cursor-pointer items-center justify-center rounded-xs border border-[#111111] bg-white px-6 py-3.5 text-sm font-semibold text-[#111111] transition hover:bg-[#F7F7F7]"
+                    className="inline-flex flex-1 min-w-[120px] cursor-pointer items-center justify-center rounded-xs border border-[#111111] bg-white px-6 py-3.5 text-sm font-semibold text-[#111111] transition hover:bg-[#F7F7F7] max-sm:px-4 max-sm:py-3 max-sm:text-xs"
                   >
                     Buy Now
                   </button>
@@ -628,7 +628,7 @@ export default function ProductPage() {
                           }
                         }}
                         placeholder="Enter 6-digit Pincode (e.g. 560001)"
-                        className="flex-1 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#111111]"
+                        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#111111]"
                       />
                       <button
                         type="button"
@@ -728,7 +728,7 @@ export default function ProductPage() {
             </div>
 
             {highlightsExpanded && (
-              <div className="grid grid-cols-2 gap-x-6 gap-y-3.5 text-sm">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-3.5 text-sm max-[380px]:grid-cols-1">
                 <div className="border-b border-neutral-100 pb-2.5">
                   <div className="text-xs text-neutral-500">Color</div>
                   <div className="mt-0.5 font-medium text-neutral-900">
@@ -807,7 +807,7 @@ export default function ProductPage() {
         )}
 
         {activeTab === 'specifications' && (
-          <div className="max-w-[700px] overflow-hidden rounded border border-[#E5E7EB]">
+          <div className="max-w-[700px] overflow-x-auto rounded border border-[#E5E7EB]">
             <table className="w-full border-collapse text-sm">
               <tbody className="divide-y divide-[#E5E7EB]">
                 {(
@@ -821,8 +821,8 @@ export default function ProductPage() {
                   ]
                 ).map((spec) => (
                   <tr key={spec.label} className="odd:bg-[#FAFAFA]">
-                    <td className="w-48 px-4 py-3 font-semibold text-[#111111]">{spec.label}</td>
-                    <td className="px-4 py-3 text-[#6B7280]">{spec.value}</td>
+                    <td className="w-32 px-3 py-3 font-semibold text-[#111111] sm:w-48 sm:px-4">{spec.label}</td>
+                    <td className="px-3 py-3 text-[#6B7280] sm:px-4">{spec.value}</td>
                   </tr>
                 ))}
               </tbody>
@@ -978,7 +978,7 @@ export default function ProductPage() {
               Explore related styles and matching denim essentials from our collection.
             </p>
           </div>
-          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-md:grid-cols-2 max-[480px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-md:grid-cols-2 max-sm:gap-2.5">
             {related.map((relProd) => (
               <ProductCard key={relProd.slug || relProd.id} product={relProd} />
             ))}
@@ -997,7 +997,7 @@ export default function ProductPage() {
           }}
           className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
         >
-          <div className="relative w-full max-w-[650px] rounded bg-white p-8 shadow-2xl">
+          <div className="relative max-h-[90vh] w-full max-w-[650px] overflow-y-auto rounded bg-white p-5 shadow-2xl sm:p-8">
             <button
               type="button"
               onClick={() => setSizeGuideOpen(false)}
@@ -1006,13 +1006,14 @@ export default function ProductPage() {
             >
               <X className="h-5 w-5" />
             </button>
-            <h3 className="mb-1 font-display text-xl font-semibold text-[#111111]">
+            <h3 className="mb-1 pr-8 font-display text-xl font-semibold text-[#111111]">
               Men&apos;s Denim &amp; Pants Size Guide
             </h3>
             <p className="mb-4 text-xs text-[#6B7280]">
               All measurements are in inches. Measure around your natural waistline where your pants comfortably sit.
             </p>
-            <table className="w-full border-collapse text-left text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E5E7EB] bg-[#F7F7F7] text-xs uppercase text-[#6B7280]">
                   <th className="p-2.5">Tag Size</th>
@@ -1041,6 +1042,7 @@ export default function ProductPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

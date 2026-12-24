@@ -175,7 +175,7 @@ export default function OrderTimeline({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-4">
+        <div className="mt-4 grid grid-cols-2 gap-4 max-sm:grid-cols-1 max-sm:gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#111111] text-xs font-bold text-white">
               ✓
@@ -252,7 +252,7 @@ export default function OrderTimeline({
   ];
 
   return (
-    <div className="mt-4 rounded-md border border-[#E5E7EB] bg-white p-4">
+    <div className="mt-4 rounded-md border border-[#E5E7EB] bg-white p-4 max-sm:p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
         <div className="flex items-center gap-2 text-sm font-bold text-[#111111]">
           <Truck className="h-4 w-4" />

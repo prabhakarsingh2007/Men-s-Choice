@@ -124,7 +124,7 @@ export default function ProductModal({ productId, categories, onClose, onSaved, 
       className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
     >
       <div className="max-h-[90vh] w-full max-w-[680px] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 max-sm:px-4">
           <h3 className="text-lg font-bold text-slate-900">
             {isEdit ? 'Edit Product' : 'Create New Product'}
           </h3>
@@ -140,7 +140,7 @@ export default function ProductModal({ productId, categories, onClose, onSaved, 
         {loading ? (
           <div className="p-8 text-center text-sm text-slate-500">Loading product...</div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          <form onSubmit={handleSubmit} className="space-y-4 p-6 max-sm:p-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Product Name *</label>

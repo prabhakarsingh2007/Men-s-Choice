@@ -150,7 +150,7 @@ export default function Navbar() {
   };
 
   const navLinkClass = (active, isSale = false) =>
-    `relative py-2 text-[14px] max-[1100px]:text-[13px] font-medium whitespace-nowrap transition-colors duration-150 after:content-[''] after:absolute after:bottom-0 after:left-0 after:h-[2px] after:transition-all after:duration-250 ${
+    `relative py-2 text-[14px] max-xl:text-[13px] font-medium whitespace-nowrap transition-colors duration-150 after:content-[''] after:absolute after:bottom-0 after:left-0 after:h-[2px] after:transition-all after:duration-250 ${
       isSale
         ? 'text-[#DC2626] after:bg-[#DC2626]'
         : 'text-[#111111] after:bg-[#111111]'
@@ -158,25 +158,25 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-[1000] border-b border-[#E5E7EB] bg-white/96 backdrop-blur-md transition-all duration-250">
-      <div className="mx-auto flex h-[72px] max-w-[1360px] items-center justify-between gap-6 px-6 max-md:px-4 max-[960px]:h-16">
+      <div className="mx-auto flex h-[72px] max-w-[1360px] items-center justify-between gap-6 px-6 max-xl:gap-4 max-lg:h-16 max-lg:gap-2 max-md:px-4 max-sm:h-14 max-sm:gap-1 max-sm:px-3">
         {/* Mobile Hamburger */}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label="Open mobile navigation"
-          className="hidden h-10 w-10 cursor-pointer items-center justify-center rounded text-[#111111] hover:bg-[#F7F7F7] max-[960px]:flex"
+          className="hidden h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded text-[#111111] hover:bg-[#F7F7F7] max-lg:flex max-sm:h-9 max-sm:w-9"
         >
-          <Menu className="h-6 w-6" />
+          <Menu className="h-6 w-6 max-sm:h-5 max-sm:w-5" />
         </button>
 
         {/* Brand Logo */}
-        <Link to="/" className="flex shrink-0 items-center" aria-label="MEN'S CHOICE Home">
-          <img src={logoDesktop} alt="MEN'S CHOICE" className="block h-[38px] w-auto max-[960px]:hidden" />
-          <img src={logoMobile} alt="MEN'S CHOICE" className="hidden h-8 w-auto max-[960px]:block" />
+        <Link to="/" className="flex min-w-0 shrink-0 items-center" aria-label="MEN'S CHOICE Home">
+          <img src={logoDesktop} alt="MEN'S CHOICE" className="block h-[38px] w-auto max-xl:h-[32px] max-lg:hidden" />
+          <img src={logoMobile} alt="MEN'S CHOICE" className="hidden h-8 w-auto max-lg:block max-sm:h-6 max-[360px]:max-w-[115px] object-contain" />
         </Link>
 
         {/* Center Navigation Links */}
-        <nav className="flex items-center gap-6 max-[1100px]:gap-4 max-[960px]:hidden" aria-label="Main Navigation">
+        <nav className="flex items-center gap-6 max-xl:gap-3.5 max-lg:hidden" aria-label="Main Navigation">
           <Link to="/" className={navLinkClass(isHome)}>Home</Link>
           <Link to="/shop" className={navLinkClass(isShop && !activeCategory && !activeBadge)}>Shop</Link>
           <Link to="/shop?category=Jeans" className={navLinkClass(isShop && activeCategory === 'Jeans')}>Jeans</Link>
@@ -189,27 +189,27 @@ export default function Navbar() {
         </nav>
 
         {/* Right Action Icons */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-sm:gap-0.5">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
             aria-label="Search products"
             title="Search (SKU, brand, style)"
-            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7]"
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7] max-sm:h-9 max-sm:w-9"
           >
-            <Search className="h-5 w-5" />
+            <Search className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px]" />
           </button>
 
           <Link
             to="/wishlist"
             aria-label="Wishlist"
-            className={`relative flex h-10 w-10 items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7] ${
+            className={`relative flex h-10 w-10 items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7] max-sm:h-9 max-sm:w-9 ${
               isWishlist ? 'bg-[#F7F7F7]' : ''
             }`}
           >
-            <Heart className="h-5 w-5" />
+            <Heart className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px]" />
             {wishlist.count > 0 && (
-              <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#111111] px-1 text-[10px] font-bold leading-none text-white">
+              <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#111111] px-1 text-[10px] font-bold leading-none text-white max-sm:right-1 max-sm:top-1">
                 {wishlist.count}
               </span>
             )}
@@ -218,13 +218,13 @@ export default function Navbar() {
           <Link
             to="/cart"
             aria-label="Shopping Cart"
-            className={`relative flex h-10 w-10 items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7] ${
+            className={`relative flex h-10 w-10 items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7] max-sm:h-9 max-sm:w-9 ${
               isCart ? 'bg-[#F7F7F7]' : ''
             }`}
           >
-            <ShoppingBag className="h-5 w-5" />
+            <ShoppingBag className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px]" />
             {cart.count > 0 && (
-              <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold leading-none text-white">
+              <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold leading-none text-white max-sm:right-1 max-sm:top-1">
                 {cart.count}
               </span>
             )}
@@ -241,11 +241,11 @@ export default function Navbar() {
               aria-haspopup="true"
               aria-expanded={accountOpen}
               title="Account"
-              className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7] ${
+              className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded text-[#111111] transition-colors hover:bg-[#F7F7F7] max-sm:h-9 max-sm:w-9 ${
                 isAccount ? 'bg-[#F7F7F7]' : ''
               }`}
             >
-              <User className="h-5 w-5" />
+              <User className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px]" />
               {isStaff && (
                 <span
                   title="Staff Administrator"
@@ -257,7 +257,7 @@ export default function Navbar() {
             {accountOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-[calc(100%+8px)] z-[1000] w-[250px] rounded-md border border-[#E5E7EB] bg-white py-2 shadow-[0_10px_25px_-5px_rgba(15,23,42,0.1),0_8px_10px_-6px_rgba(15,23,42,0.05)] animate-[mcFadeIn_0.15s_ease-out]"
+                className="absolute right-0 top-[calc(100%+8px)] z-[1000] w-[250px] max-w-[calc(100vw-24px)] rounded-md border border-[#E5E7EB] bg-white py-2 shadow-[0_10px_25px_-5px_rgba(15,23,42,0.1),0_8px_10px_-6px_rgba(15,23,42,0.05)] animate-[mcFadeIn_0.15s_ease-out]"
               >
                 {user ? (
                   <>
@@ -370,7 +370,7 @@ export default function Navbar() {
                   placeholder="Search jeans, shirts, jackets, SKUs (e.g. MC-JNS-001)..."
                   autoComplete="off"
                   spellCheck="false"
-                  className="w-full border-none bg-transparent text-[17px] font-medium text-[#111111] outline-none placeholder:font-normal placeholder:text-[#9CA3AF]"
+                  className="min-w-0 w-full border-none bg-transparent text-[17px] max-sm:text-sm font-medium text-[#111111] outline-none placeholder:font-normal placeholder:text-[#9CA3AF]"
                 />
                 {searchTerm && (
                   <button

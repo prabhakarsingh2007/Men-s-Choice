@@ -75,8 +75,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-140px)] items-center justify-center bg-[#F7F7F7] px-4 py-12">
-      <div className="w-full max-w-[440px] rounded border border-[#E5E7EB] bg-white p-8 shadow-sm max-sm:p-6">
+    <div className="flex min-h-[calc(100vh-140px)] items-center justify-center bg-[#F7F7F7] px-4 py-12 max-sm:px-3 max-sm:py-8">
+      <div className="w-full max-w-[440px] rounded border border-[#E5E7EB] bg-white p-8 shadow-sm max-sm:p-5">
         <div className="mb-6 text-center">
           <span className="inline-block text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B7280]">
             MEN&apos;S CHOICE

@@ -92,7 +92,7 @@ export default function QuickViewModal() {
       }}
       className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs animate-[mcFadeIn_0.2s_ease-out]"
     >
-      <div className="relative max-h-[90vh] w-full max-w-[920px] overflow-y-auto rounded bg-white p-6 shadow-2xl md:p-8">
+      <div className="relative max-h-[90vh] w-full max-w-[920px] overflow-y-auto rounded bg-white p-4 shadow-2xl sm:p-6 md:p-8">
         <button
           type="button"
           onClick={closeQuickView}
@@ -109,7 +109,7 @@ export default function QuickViewModal() {
               <img
                 src={gallery[activeImgIdx]?.url || product.images?.front}
                 alt={product.name}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-top"
               />
               {product.badge && (
                 <span className="absolute left-3 top-3 inline-flex rounded-xs bg-[#111111] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-white">
@@ -308,7 +308,7 @@ export default function QuickViewModal() {
               <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">Free Delivery ₹999+</span>
             </div>
 
-            <div className="mt-2 flex items-center justify-between border-t border-[#E5E7EB] pt-3">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3">
               <button
                 type="button"
                 onClick={() => {

@@ -15,9 +15,9 @@ export default function Footer() {
   };
 
   return (
-    <footer className="border-t border-[#2B2B2B] bg-[#111111] pb-8 pt-16 text-white">
+    <footer className="border-t border-[#2B2B2B] bg-[#111111] pb-8 pt-16 text-white max-sm:pt-10">
       <div className="mx-auto max-w-[1360px] px-6 max-md:px-4">
-        <div className="mb-12 grid grid-cols-[2fr_1fr_1fr_1fr_2fr] gap-8 max-lg:grid-cols-3 max-lg:gap-6 max-sm:grid-cols-1 max-sm:gap-8">
+        <div className="mb-12 grid grid-cols-[2fr_1fr_1fr_1fr_2fr] gap-8 max-lg:grid-cols-3 max-lg:gap-6 max-sm:mb-8 max-sm:grid-cols-1 max-sm:gap-6">
           {/* Brand Info */}
           <div className="flex flex-col gap-4">
             <img src={logoWhite} alt="MEN'S CHOICE" className="h-[38px] w-auto self-start" />
@@ -123,7 +123,7 @@ export default function Footer() {
           </div>
 
           {/* Newsletter */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 max-lg:col-span-2 max-sm:col-span-1">
             <h4 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-white">Newsletter</h4>
             <p className="text-sm leading-normal text-[#9CA3AF]">
               Subscribe for exclusive early drops, editorial features, and member-only styling previews.
@@ -137,7 +137,7 @@ export default function Footer() {
                   placeholder="Enter your email"
                   required
                   aria-label="Email address for newsletter"
-                  className="flex-1 rounded-xs border border-white/15 bg-[#2B2B2B] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-[#6B7280] focus:border-white"
+                  className="min-w-0 flex-1 rounded-xs border border-white/15 bg-[#2B2B2B] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-[#6B7280] focus:border-white"
                 />
                 <button
                   type="submit"

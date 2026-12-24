@@ -223,7 +223,7 @@ export default function HomePage() {
       {/* 1. Video Hero Campaign */}
       <section
         aria-label="Fashion Campaign Hero"
-        className="relative flex min-h-[85vh] items-center overflow-hidden bg-[#0c0d0e] text-white"
+        className="relative flex min-h-[85vh] items-center overflow-hidden bg-[#0c0d0e] text-white max-sm:min-h-[68vh]"
       >
         <div className="absolute inset-0 z-[1] h-full w-full overflow-hidden">
           {!videoFailed ? (
@@ -257,33 +257,33 @@ export default function HomePage() {
           />
         </div>
 
-        <div className="relative z-[3] mx-auto w-full max-w-[1360px] px-6 py-16 max-md:px-4">
+        <div className="relative z-[3] mx-auto w-full max-w-[1360px] px-6 py-16 max-md:px-4 max-sm:py-10">
           <div className="max-w-[820px]">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/35 px-4 py-1.5 text-[13px] font-bold uppercase tracking-[0.16em] text-[#F3F4F6] backdrop-blur-md">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/35 px-4 py-1.5 text-[13px] font-bold uppercase tracking-[0.16em] text-[#F3F4F6] backdrop-blur-md max-sm:px-3 max-sm:py-1 max-sm:text-[11px]">
               <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981] animate-[mcPulseDot_2s_infinite]" />
               <span>AUTUMN / WINTER 2026</span>
             </div>
 
-            <h1 className="mb-4 font-display text-[clamp(2.75rem,6.5vw,5.25rem)] font-black uppercase leading-[1.04] tracking-[-0.035em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.65)]">
+            <h1 className="mb-4 font-display text-[clamp(2.75rem,6.5vw,5.25rem)] font-black uppercase leading-[1.04] tracking-[-0.035em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.65)] max-sm:text-[clamp(2.1rem,10vw,2.75rem)]">
               YOUR STYLE.
               <br />
               YOUR CHOICE.
             </h1>
 
-            <p className="mb-8 max-w-[620px] text-[clamp(1.125rem,2.2vw,1.375rem)] font-medium leading-[1.55] tracking-[0.01em] text-[#F3F4F6] drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
+            <p className="mb-8 max-w-[620px] text-[clamp(1.125rem,2.2vw,1.375rem)] font-medium leading-[1.55] tracking-[0.01em] text-[#F3F4F6] drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] max-sm:mb-6 max-sm:text-base">
               Discover premium denim. Find your perfect fit.
             </p>
 
-            <div className="mb-8 flex flex-wrap items-center gap-5">
+            <div className="mb-8 flex flex-wrap items-center gap-5 max-sm:mb-6 max-sm:gap-3">
               <Link
                 to="/shop?category=Jeans"
-                className="inline-flex items-center justify-center rounded-xs border border-white bg-white px-9 py-4 text-[15px] font-bold uppercase tracking-[0.06em] text-[#111111] transition hover:-translate-y-0.5 hover:bg-[#E5E7EB] hover:shadow-xl"
+                className="inline-flex items-center justify-center rounded-xs border border-white bg-white px-9 py-4 text-[15px] font-bold uppercase tracking-[0.06em] text-[#111111] transition hover:-translate-y-0.5 hover:bg-[#E5E7EB] hover:shadow-xl max-sm:px-5 max-sm:py-3 max-sm:text-xs"
               >
                 SHOP JEANS
               </Link>
               <Link
                 to="/shop"
-                className="inline-flex items-center justify-center rounded-xs border border-white/35 bg-white/6 px-9 py-4 text-[15px] font-bold uppercase tracking-[0.06em] text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/18"
+                className="inline-flex items-center justify-center rounded-xs border border-white/35 bg-white/6 px-9 py-4 text-[15px] font-bold uppercase tracking-[0.06em] text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/18 max-sm:px-5 max-sm:py-3 max-sm:text-xs"
               >
                 EXPLORE COLLECTION
               </Link>
@@ -358,7 +358,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-[480px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-sm:gap-2.5">
             {trendingJeans.map((product) => (
               <ProductCard key={product.slug || product.id} product={product} />
             ))}
@@ -378,7 +378,7 @@ export default function HomePage() {
             />
           </div>
 
-          <div className="flex flex-col justify-center gap-4 p-[clamp(2.5rem,5vw,5rem)]">
+          <div className="flex flex-col justify-center gap-4 p-[clamp(2.5rem,5vw,5rem)] max-sm:p-6">
             <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#9CA3AF]">
               The Architecture of Denim
             </span>
@@ -389,7 +389,7 @@ export default function HomePage() {
               Every pair of MEN&apos;S CHOICE denim is built with long-staple cotton fibers, reinforced stress points, custom branded copper hardware, and a subtle 2% stretch weave. Finished to age gracefully with every wear.
             </p>
 
-            <div className="my-4 grid grid-cols-3 gap-4 border-y border-white/12 py-4">
+            <div className="my-4 grid grid-cols-3 gap-4 border-y border-white/12 py-4 max-sm:gap-2">
               <div className="flex flex-col gap-1">
                 <span className="text-lg font-extrabold tracking-tight text-white">12.5 oz</span>
                 <span className="text-[11px] uppercase tracking-[0.08em] text-[#9CA3AF]">Mid-Weight Denim</span>
@@ -445,7 +445,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-[480px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-sm:gap-2.5">
             {newArrivals.map((product) => (
               <ProductCard key={product.slug || product.id} product={product} />
             ))}
@@ -476,7 +476,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-[480px]:grid-cols-1">
+          <div className="grid grid-cols-4 gap-6 max-[1100px]:grid-cols-3 max-[1100px]:gap-4 max-md:grid-cols-2 max-md:gap-3 max-sm:gap-2.5">
             {bestSellers.map((product) => (
               <ProductCard key={product.slug || product.id} product={product} />
             ))}
@@ -555,9 +555,9 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="flex min-w-[260px] max-w-full flex-col items-center gap-3 rounded-xs border border-dashed border-white/25 bg-white/4 px-7 py-6 text-center max-sm:w-full">
-              <div className="flex w-full items-center justify-center gap-3">
-                <span className="rounded-xs border border-white/15 bg-white/10 px-4 py-1.5 font-mono text-[22px] font-extrabold tracking-[0.15em] text-white">
+            <div className="flex w-full sm:w-auto sm:min-w-[260px] max-w-full flex-col items-center gap-3 rounded-xs border border-dashed border-white/25 bg-white/4 px-7 py-6 text-center max-sm:px-4 max-sm:py-5">
+              <div className="flex w-full flex-wrap items-center justify-center gap-3 max-sm:gap-2">
+                <span className="rounded-xs border border-white/15 bg-white/10 px-4 py-1.5 font-mono text-[22px] font-extrabold tracking-[0.15em] text-white max-sm:px-3 max-sm:text-base max-sm:tracking-[0.08em]">
                   MENSCHOICE10
                 </span>
                 <button
@@ -751,7 +751,7 @@ export default function HomePage() {
               placeholder="Enter your email address"
               required
               aria-label="Email address for VIP newsletter"
-              className="min-w-[260px] flex-1 rounded-xs border border-white/20 bg-white/7 px-5 py-3.5 text-[15px] text-white outline-none transition placeholder:text-[#9CA3AF] focus:border-white focus:bg-white/12 focus:ring-2 focus:ring-white/20"
+              className="min-w-0 w-full sm:w-auto sm:min-w-[260px] flex-1 rounded-xs border border-white/20 bg-white/7 px-5 py-3.5 text-[15px] text-white outline-none transition placeholder:text-[#9CA3AF] focus:border-white focus:bg-white/12 focus:ring-2 focus:ring-white/20 max-sm:px-4 max-sm:py-3 max-sm:text-sm"
             />
             <button
               type="submit"

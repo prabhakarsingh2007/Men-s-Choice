@@ -649,8 +649,8 @@ export default function AdminDashboardPage() {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 max-md:px-4">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-6 py-2 max-md:px-4 max-sm:px-3">
+          <div className="flex min-w-0 items-center gap-3 max-sm:gap-2">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -696,7 +696,7 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setProductModalId(null)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 max-sm:px-2.5 max-sm:py-1.5"
             >
               <Plus className="h-4 w-4" />
               <span>Add Product</span>
@@ -799,7 +799,7 @@ export default function AdminDashboardPage() {
                   {/* Charts Row */}
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
                     <div className="rounded-xl border border-slate-200 bg-white p-5">
-                      <div className="mb-4 flex items-center justify-between">
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="text-sm font-bold text-slate-900">Verified Sales Revenue Trend</h3>
                           <p className="text-xs text-slate-500">Real dated payment confirmation timeline</p>
@@ -854,7 +854,7 @@ export default function AdminDashboardPage() {
 
                   {/* Recent Orders */}
                   <div className="rounded-xl border border-slate-200 bg-white">
-                    <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4 max-sm:px-4">
                       <div>
                         <h3 className="text-sm font-bold text-slate-900">Recent Orders</h3>
                         <p className="text-xs text-slate-500">Latest store purchases synced directly from database</p>
@@ -937,13 +937,13 @@ export default function AdminDashboardPage() {
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap gap-3 border-b border-slate-200 bg-slate-50 px-6 py-3">
+                  <div className="flex flex-wrap gap-3 border-b border-slate-200 bg-slate-50 px-6 py-3 max-sm:px-4">
                     <input
                       type="text"
                       value={prodFilters.search}
                       onChange={(e) => setProdFilters((p) => ({ ...p, search: e.target.value }))}
                       placeholder="Search by name, slug..."
-                      className="w-60 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900 sm:w-60"
                     />
                     <select
                       value={prodFilters.category}
@@ -1140,13 +1140,13 @@ export default function AdminDashboardPage() {
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap gap-3 border-b border-slate-200 bg-slate-50 px-6 py-3">
+                  <div className="flex flex-wrap gap-3 border-b border-slate-200 bg-slate-50 px-6 py-3 max-sm:px-4">
                     <input
                       type="text"
                       value={ordFilters.search}
                       onChange={(e) => setOrdFilters((p) => ({ ...p, search: e.target.value }))}
                       placeholder="Search order #, customer, phone..."
-                      className="w-60 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900 sm:w-60"
                     />
                     <select
                       value={ordFilters.status}
@@ -1230,13 +1230,13 @@ export default function AdminDashboardPage() {
                     <h2 className="text-base font-bold">Customer Accounts ({customers.length})</h2>
                     <p className="text-xs text-slate-500">Verified account profiles and purchase history</p>
                   </div>
-                  <div className="border-b border-slate-200 bg-slate-50 px-6 py-3">
+                  <div className="border-b border-slate-200 bg-slate-50 px-6 py-3 max-sm:px-4">
                     <input
                       type="text"
                       value={custSearch}
                       onChange={(e) => setCustSearch(e.target.value)}
                       placeholder="Search by name, email, phone..."
-                      className="w-72 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900 sm:w-72"
                     />
                   </div>
                   <div className="overflow-x-auto">
@@ -1290,13 +1290,13 @@ export default function AdminDashboardPage() {
                     <h2 className="text-base font-bold">Inventory Variants ({inventory.length})</h2>
                     <p className="text-xs text-slate-500">Real-time stock quantities, thresholds, and replenishment adjustments</p>
                   </div>
-                  <div className="flex flex-wrap gap-3 border-b border-slate-200 bg-slate-50 px-6 py-3">
+                  <div className="flex flex-wrap gap-3 border-b border-slate-200 bg-slate-50 px-6 py-3 max-sm:px-4">
                     <input
                       type="text"
                       value={invFilters.search}
                       onChange={(e) => setInvFilters((p) => ({ ...p, search: e.target.value }))}
                       placeholder="Search SKU, item, color..."
-                      className="w-60 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900 sm:w-60"
                     />
                     <select
                       value={invFilters.status}
@@ -1665,7 +1665,7 @@ export default function AdminDashboardPage() {
           }}
           className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/50 p-4"
         >
-          <div className="w-full max-w-[460px] rounded-xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-[460px] overflow-y-auto rounded-xl bg-white p-6 shadow-2xl max-sm:p-4">
             <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-base font-bold">Add New Category</h3>
               <button type="button" onClick={() => setCatModalOpen(false)} className="cursor-pointer p-1">
@@ -1715,7 +1715,7 @@ export default function AdminDashboardPage() {
           }}
           className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/50 p-4"
         >
-          <div className="w-full max-w-[440px] rounded-xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-[440px] overflow-y-auto rounded-xl bg-white p-6 shadow-2xl max-sm:p-4">
             <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-base font-bold">Adjust Stock Level</h3>
               <button type="button" onClick={() => setStockModal(null)} className="cursor-pointer p-1">
@@ -1775,7 +1775,7 @@ export default function AdminDashboardPage() {
       )}
 
       {/* Admin Toast Container */}
-      <div className="fixed bottom-6 right-6 z-[3000] flex flex-col gap-2">
+      <div className="fixed bottom-6 right-6 z-[3000] flex flex-col gap-2 max-sm:bottom-4 max-sm:left-4 max-sm:right-4">
         {adminToasts.map((t) => (
           <div
             key={t.id}

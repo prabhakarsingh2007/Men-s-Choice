@@ -14,8 +14,9 @@ import {
   User,
   X,
 } from 'lucide-react';
-import fallbackJeansImg from '../assets/products/jeans-1.jpg';
 import CancelOrderModal from '../components/CancelOrderModal.jsx';
+
+const fallbackJeansImg = '/products/jeans-1.webp';
 import OrderTimeline from '../components/OrderTimeline.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 import { changePassword, logoutUser, updateProfile } from '../js/services/auth-service.js';

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { resolveMediaUrl } from '../js/services/api.js';
+import { getProductWebpSrcSet } from '../js/utils/image-utils.js';
 
 const CATEGORY_FALLBACK_IMAGES = {
   jeans: '/products/jeans-1.jpg',
@@ -20,7 +21,7 @@ function resolveCategoryImage(rawUrl, name) {
   return resolveMediaUrl(rawUrl) || fallback;
 }
 
-export default function CategoryCard({ category }) {
+function CategoryCard({ category }) {
   const key = String(category.name || '').trim().toLowerCase();
   const localFallback = CATEGORY_FALLBACK_IMAGES[key] || '/products/jeans-1.jpg';
   const [imgSrc, setImgSrc] = useState(() => resolveCategoryImage(category.image, category.name));
@@ -35,17 +36,29 @@ export default function CategoryCard({ category }) {
       aria-label={`Shop ${category.name}`}
       className="group relative flex aspect-[4/5] cursor-pointer flex-col justify-end overflow-hidden rounded border border-[#E5E7EB] bg-[#F7F7F7] transition-all duration-250 hover:-translate-y-1 hover:border-[#D1D5DB] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
     >
-      <img
-        src={imgSrc}
-        alt={category.name}
-        loading="lazy"
-        onError={() => {
-          if (imgSrc !== localFallback) {
-            setImgSrc(localFallback);
-          }
-        }}
-        className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-600 ease-out will-change-transform group-hover:scale-108"
-      />
+      <picture className="pointer-events-none absolute inset-0 block h-full w-full">
+        {getProductWebpSrcSet(imgSrc) && (
+          <source
+            type="image/webp"
+            srcSet={getProductWebpSrcSet(imgSrc)}
+            sizes="(max-width: 640px) 48vw, (max-width: 1200px) 32vw, 16vw"
+          />
+        )}
+        <img
+          src={imgSrc}
+          alt={`${category.name} menswear collection`}
+          width="400"
+          height="500"
+          loading="lazy"
+          decoding="async"
+          onError={() => {
+            if (imgSrc !== localFallback) {
+              setImgSrc(localFallback);
+            }
+          }}
+          className="h-full w-full object-cover object-top transition-transform duration-600 ease-out will-change-transform group-hover:scale-108"
+        />
+      </picture>
       <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/5 via-black/35 to-black/75 transition-all duration-300 group-hover:to-black/85" />
       <div className="relative z-[2] flex w-full items-center justify-between px-4 py-5">
         <div className="flex flex-col gap-0.5">
@@ -63,3 +76,5 @@ export default function CategoryCard({ category }) {
     </Link>
   );
 }
+
+export default memo(CategoryCard);

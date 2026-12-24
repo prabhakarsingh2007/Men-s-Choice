@@ -11,6 +11,7 @@ import {
   verifyRazorpayPayment,
 } from '../js/services/order-service.js';
 import { resolveCanonicalSlug } from '../js/services/product-service.js';
+import { loadRazorpaySdk } from '../js/services/razorpay-loader.js';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -194,7 +195,8 @@ export default function CheckoutPage() {
       }
 
       const rzpData = rzpRes.data;
-      if (typeof window.Razorpay !== 'function') {
+      const sdkLoaded = await loadRazorpaySdk();
+      if (!sdkLoaded || typeof window.Razorpay !== 'function') {
         setPaymentStatus({
           type: 'failed',
           title: 'Payment Failed',

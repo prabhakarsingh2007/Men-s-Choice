@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Check, Info, X } from 'lucide-react';
 import {
   checkAuthStatus,
@@ -107,30 +107,59 @@ export function StoreProvider({ children }) {
     return serviceIsWishlisted(productOrId);
   }, []);
 
+  const refreshAuth = useCallback(() => checkAuthStatus(true), []);
+  const openQuickView = useCallback((product) => setQuickViewProduct(product), []);
+  const closeQuickView = useCallback(() => setQuickViewProduct(null), []);
+  const showAddedToCartBar = useCallback((info) => setAddedToCartInfo(info), []);
+  const closeAddedToCartBar = useCallback(() => setAddedToCartInfo(null), []);
+
+  const contextValue = useMemo(
+    () => ({
+      user,
+      authReady,
+      refreshAuth,
+      cart,
+      wishlist,
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      toggleWishlist,
+      removeFromWishlist,
+      isWishlisted,
+      showToast,
+      quickViewProduct,
+      openQuickView,
+      closeQuickView,
+      addedToCartInfo,
+      showAddedToCartBar,
+      closeAddedToCartBar,
+    }),
+    [
+      user,
+      authReady,
+      refreshAuth,
+      cart,
+      wishlist,
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      toggleWishlist,
+      removeFromWishlist,
+      isWishlisted,
+      showToast,
+      quickViewProduct,
+      openQuickView,
+      closeQuickView,
+      addedToCartInfo,
+      showAddedToCartBar,
+      closeAddedToCartBar,
+    ]
+  );
+
   return (
-    <StoreContext.Provider
-      value={{
-        user,
-        authReady,
-        refreshAuth: () => checkAuthStatus(true),
-        cart,
-        wishlist,
-        addToCart,
-        updateCartQuantity,
-        removeFromCart,
-        clearCart,
-        toggleWishlist,
-        removeFromWishlist,
-        isWishlisted,
-        showToast,
-        quickViewProduct,
-        openQuickView: (product) => setQuickViewProduct(product),
-        closeQuickView: () => setQuickViewProduct(null),
-        addedToCartInfo,
-        showAddedToCartBar: (info) => setAddedToCartInfo(info),
-        closeAddedToCartBar: () => setAddedToCartInfo(null),
-      }}
-    >
+    <StoreContext.Provider value={contextValue}>
       {children}
 
       {/* Global Toast Container */}

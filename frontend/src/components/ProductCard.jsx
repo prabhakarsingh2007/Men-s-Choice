@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Eye, Heart, ShoppingBag, Star } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
+import { getProductWebpSrcSet } from '../js/utils/image-utils.js';
 
-export default function ProductCard({ product }) {
+function ProductCard({ product }) {
   const { addToCart, toggleWishlist, isWishlisted, openQuickView, showToast } = useStore();
 
   const galleryItems = product.gallery?.length
@@ -94,13 +95,25 @@ export default function ProductCard({ product }) {
 
         {/* Product Image */}
         <Link to={productUrl} aria-label={`View ${product.name} details`} className="block h-full w-full">
-          <img
-            src={imgSrc}
-            alt={`${product.name} - ${galleryItems[activeAngleIdx]?.type || 'front'} view`}
-            loading="lazy"
-            onError={() => setImgSrc('/products/jeans-1.jpg')}
-            className="block h-full w-full object-cover object-top transition-all duration-500 ease-out group-hover:scale-[1.04]"
-          />
+          <picture className="block h-full w-full">
+            {getProductWebpSrcSet(imgSrc) && (
+              <source
+                type="image/webp"
+                srcSet={getProductWebpSrcSet(imgSrc)}
+                sizes="(max-width: 640px) 48vw, (max-width: 1100px) 32vw, 24vw"
+              />
+            )}
+            <img
+              src={imgSrc}
+              alt={`${product.name} - ${galleryItems[activeAngleIdx]?.type || 'front'} view`}
+              width="480"
+              height="640"
+              loading="lazy"
+              decoding="async"
+              onError={() => setImgSrc('/products/jeans-1.jpg')}
+              className="block h-full w-full object-cover object-top transition-all duration-500 ease-out group-hover:scale-[1.04]"
+            />
+          </picture>
         </Link>
 
         {/* Multi-angle switcher dots */}
@@ -223,3 +236,5 @@ export default function ProductCard({ product }) {
     </article>
   );
 }
+
+export default memo(ProductCard);

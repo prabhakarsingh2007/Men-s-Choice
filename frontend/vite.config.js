@@ -47,6 +47,26 @@ export default defineConfig(async () => {
 
   return {
     plugins: [react(), tailwindcss(), seoTemplateCopyPlugin()],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /node_modules[\\/](react|react-dom|react-router-dom|scheduler)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'icons-vendor',
+                test: /node_modules[\\/]lucide-react[\\/]/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-router-dom', 'lucide-react'],
     },

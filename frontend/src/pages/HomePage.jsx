@@ -1,9 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Lock, RotateCcw, Shield, Truck } from 'lucide-react';
-import heroPosterImg from '../assets/images/hero-poster.jpg';
-import heroVideoSrc from '../assets/videos/hero-campaign.mp4';
-import fallbackJeansImg from '../assets/products/jeans-1.jpg';
 import CategoryCard from '../components/CategoryCard.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import SeoHead, { SITE_URL } from '../components/SeoHead.jsx';
@@ -13,34 +10,36 @@ import { SAMPLE_PRODUCTS } from '../js/data/products.js';
 import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
 import { fetchProducts } from '../js/services/product-service.js';
 
+const fallbackJeansImg = '/products/jeans-1.webp';
+
 const LOOKBOOK_ITEMS = [
   {
     tag: 'Look 01',
     title: 'The Urban Minimalist',
     pieces: 'Vintage Indigo Jeans • Supima Cotton Crewneck',
     to: '/shop?category=Jeans',
-    img: 'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=800&q=80',
+    img: 'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=640&q=75',
   },
   {
     tag: 'Look 02',
     title: 'The Tailored Casual',
     pieces: 'Jet Black Denim • Tailored Oxford Shirt',
     to: '/shop?category=Shirts',
-    img: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=800&q=80',
+    img: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=640&q=75',
   },
   {
     tag: 'Look 03',
     title: 'The Rugged Heritage',
     pieces: 'Trucker Denim Jacket • Selvedge Raw Jeans',
     to: '/shop?category=Jackets',
-    img: 'https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=800&q=80',
+    img: 'https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=640&q=75',
   },
   {
     tag: 'Look 04',
     title: 'The Weekend Refined',
     pieces: 'Pleated Wool Trousers • Italian Chelsea Boots',
     to: '/shop?category=Trousers',
-    img: 'https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=800&q=80',
+    img: 'https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=640&q=75',
   },
 ];
 
@@ -87,6 +86,8 @@ export default function HomePage() {
   const { showToast } = useStore();
 
   const [videoFailed, setVideoFailed] = useState(false);
+  const [enableHeroVideo, setEnableHeroVideo] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
   const [categories, setCategories] = useState(CATEGORIES);
   const [trendingJeans, setTrendingJeans] = useState(() =>
     SAMPLE_PRODUCTS.filter((p) => p.category === 'Jeans').slice(0, 4)
@@ -101,6 +102,31 @@ export default function HomePage() {
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterLoading, setNewsletterLoading] = useState(false);
   const [newsletterStatus, setNewsletterStatus] = useState(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const isDesktop = window.matchMedia?.('(min-width: 768px)')?.matches;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const saveData = Boolean(navigator.connection?.saveData);
+    if (!isDesktop || reducedMotion || saveData) return undefined;
+
+    let cancelled = false;
+    const schedule = () => {
+      if (!cancelled) setEnableHeroVideo(true);
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(schedule, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timerId = setTimeout(schedule, 1000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timerId);
+    };
+  }, []);
 
   useEffect(() => {
     // Categories
@@ -254,26 +280,39 @@ export default function HomePage() {
         className="relative flex min-h-[85vh] items-center overflow-hidden bg-[#0c0d0e] text-white max-sm:min-h-[68vh]"
       >
         <div className="absolute inset-0 z-[1] h-full w-full overflow-hidden">
-          {!videoFailed ? (
+          <picture className="block h-full w-full">
+            <source
+              type="image/webp"
+              srcSet="/images/hero-poster-768w.webp 768w, /images/hero-poster.webp 1280w"
+              sizes="100vw"
+            />
+            <img
+              src="/images/hero-poster.jpg"
+              alt="MEN'S CHOICE Autumn / Winter 2026 Menswear Campaign"
+              width="1280"
+              height="720"
+              loading="eager"
+              fetchPriority="high"
+              decoding="sync"
+              className="h-full w-full scale-102 object-cover opacity-88"
+            />
+          </picture>
+          {enableHeroVideo && !videoFailed && (
             <video
               autoPlay
               muted
               loop
               playsInline
-              preload="auto"
-              poster={heroPosterImg}
+              preload="metadata"
+              poster="/images/hero-poster.webp"
+              onCanPlay={() => setVideoReady(true)}
               onError={() => setVideoFailed(true)}
-              className="h-full w-full scale-102 object-cover opacity-88 transition-opacity duration-700"
+              className={`absolute inset-0 h-full w-full scale-102 object-cover transition-opacity duration-700 ${
+                videoReady ? 'opacity-88' : 'opacity-0'
+              }`}
             >
-              <source src={heroVideoSrc} type="video/mp4" />
               <source src="/videos/hero-campaign.mp4" type="video/mp4" />
             </video>
-          ) : (
-            <img
-              src={heroPosterImg}
-              alt="MEN'S CHOICE Autumn / Winter Campaign"
-              className="h-full w-full object-cover opacity-88"
-            />
           )}
           <div
             aria-hidden="true"
@@ -399,9 +438,12 @@ export default function HomePage() {
         <div className="grid min-h-[540px] grid-cols-2 max-md:grid-cols-1">
           <div className="relative min-h-[380px] overflow-hidden">
             <img
-              src="https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=1200&q=80"
+              src="https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=960&q=75"
               alt="Handcrafted Denim Close-up Craftsmanship"
+              width="960"
+              height="720"
               loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.04]"
             />
           </div>
@@ -546,7 +588,10 @@ export default function HomePage() {
                 <img
                   src={look.img}
                   alt={look.title}
+                  width="640"
+                  height="896"
                   loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-900 ease-out group-hover:scale-[1.06]"
                 />
                 <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-b from-black/10 via-black/30 to-black/90 p-6 transition-all group-hover:to-black/95">

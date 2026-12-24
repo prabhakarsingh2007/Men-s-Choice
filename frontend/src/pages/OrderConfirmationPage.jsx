@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, Check, Clock, Download, X } from 'lucide-react';
-import fallbackJeansImg from '../assets/products/jeans-1.jpg';
 import CancelOrderModal from '../components/CancelOrderModal.jsx';
+
+const fallbackJeansImg = '/products/jeans-1.webp';
 import OrderTimeline from '../components/OrderTimeline.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 import {
@@ -11,6 +12,7 @@ import {
   getOrderDetails,
   verifyRazorpayPayment,
 } from '../js/services/order-service.js';
+import { loadRazorpaySdk } from '../js/services/razorpay-loader.js';
 
 export default function OrderConfirmationPage() {
   const location = useLocation();
@@ -78,7 +80,8 @@ export default function OrderConfirmationPage() {
     }
 
     const rzpData = rzpRes.data;
-    if (typeof window.Razorpay !== 'function') {
+    const sdkLoaded = await loadRazorpaySdk();
+    if (!sdkLoaded || typeof window.Razorpay !== 'function') {
       setPaymentBanner({
         title: 'Payment Failed',
         desc: 'Razorpay Checkout SDK is unavailable.',

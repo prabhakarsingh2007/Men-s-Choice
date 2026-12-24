@@ -17,8 +17,9 @@ import {
 } from 'lucide-react';
 import logoDesktop from '../assets/logo/logo-desktop.svg';
 import logoMobile from '../assets/logo/logo-mobile.svg';
-import fallbackJeansImg from '../assets/products/jeans-1.jpg';
 import { useStore } from '../context/StoreContext.jsx';
+
+const fallbackJeansImg = '/products/jeans-1.webp';
 import { logoutUser } from '../js/services/auth-service.js';
 import { searchProducts } from '../js/services/product-service.js';
 

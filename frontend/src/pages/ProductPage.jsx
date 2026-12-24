@@ -7,6 +7,7 @@ import SeoHead, { SITE_URL, toAbsoluteSiteUrl } from '../components/SeoHead.jsx'
 import { useStore } from '../context/StoreContext.jsx';
 import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
 import { fetchProductByIdOrSlug, fetchRelatedProducts } from '../js/services/product-service.js';
+import { getProductWebpSrcSet } from '../js/utils/image-utils.js';
 
 function formatEstDate(daysAhead = 3) {
   const dt = new Date();
@@ -421,11 +422,25 @@ export default function ProductPage() {
                 {product.badge}
               </span>
             )}
-            <img
-              src={gallery[activeImgIdx]?.url || product.images.front}
-              alt={`${product.name} - ${gallery[activeImgIdx]?.label || 'View'}`}
-              className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-            />
+            <picture className="block h-full w-full">
+              {getProductWebpSrcSet(gallery[activeImgIdx]?.url || product.images.front) && (
+                <source
+                  type="image/webp"
+                  srcSet={getProductWebpSrcSet(gallery[activeImgIdx]?.url || product.images.front)}
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                />
+              )}
+              <img
+                src={gallery[activeImgIdx]?.url || product.images.front}
+                alt={`${product.name} - ${gallery[activeImgIdx]?.label || 'View'}`}
+                width="800"
+                height="1067"
+                loading="eager"
+                fetchPriority="high"
+                decoding="sync"
+                className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+            </picture>
             <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded bg-black/70 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
               <Eye className="h-3.5 w-3.5" />
               <span>Click to Zoom</span>
@@ -445,7 +460,20 @@ export default function ProductPage() {
                     : 'border-[#E5E7EB] opacity-75 hover:opacity-100'
                 }`}
               >
-                <img src={item.url} alt={item.label} className="h-full w-full object-cover" />
+                <picture className="block h-full w-full">
+                  {getProductWebpSrcSet(item.url) && (
+                    <source type="image/webp" srcSet={getProductWebpSrcSet(item.url)} sizes="140px" />
+                  )}
+                  <img
+                    src={item.url}
+                    alt={`${product.name} — ${item.label}`}
+                    width="160"
+                    height="160"
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
+                </picture>
               </button>
             ))}
           </div>

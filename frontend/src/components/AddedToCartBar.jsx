@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, X } from 'lucide-react';
-import fallbackJeansImg from '../assets/products/jeans-1.jpg';
 import { useStore } from '../context/StoreContext.jsx';
+
+const fallbackJeansImg = '/products/jeans-1.webp';
 
 export default function AddedToCartBar() {
   const { addedToCartInfo, closeAddedToCartBar } = useStore();

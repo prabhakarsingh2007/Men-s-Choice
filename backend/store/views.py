@@ -8,6 +8,7 @@ from decimal import Decimal
 import razorpay
 from django.db import transaction, connection, DatabaseError
 from django.http import HttpResponse
+from django.views import View
 from django.conf import settings
 from rest_framework import status, permissions
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -18,7 +19,7 @@ from .throttling import LoginRateThrottle, PasswordResetRateThrottle, RegisterRa
 from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
 from django.middleware.csrf import get_token
-from django.db.models import Q, Sum, Count, F
+from django.db.models import Q, Sum, Count, F, Avg
 from django.utils import timezone
 from .models import (
     CustomerProfile, Category, Product, ProductImage, ProductVariant,
@@ -401,10 +402,11 @@ class ProductDetailView(APIView):
 
     def get(self, request, pk_or_slug):
         try:
+            active_products = Product.objects.filter(is_archived=False)
             if pk_or_slug.isdigit():
-                product = Product.objects.get(pk=int(pk_or_slug))
+                product = active_products.get(pk=int(pk_or_slug))
             else:
-                product = Product.objects.get(slug=pk_or_slug)
+                product = active_products.get(slug=pk_or_slug)
         except Product.DoesNotExist:
             return Response({'success': False, 'message': 'Product not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -2957,15 +2959,13 @@ class ShiprocketWebhookView(APIView):
             return Response({'success': False, 'message': 'Internal error processing webhook.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class SitemapXMLView(APIView):
+class SitemapXMLView(View):
     """
     GET /sitemap.xml
     Read-only dynamic XML sitemap exposing only canonical public storefront URLs
     (homepage, shop, categories, and published non-archived products).
+    Uses django.views.View so strict XML Accept headers never trigger DRF 406.
     """
-    authentication_classes = []
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = []
 
     def get(self, request):
         base_url = (
@@ -3019,6 +3019,215 @@ class SitemapXMLView(APIView):
             content_type='application/xml; charset=utf-8',
             status=status.HTTP_200_OK,
         )
+
+
+LEGACY_PRODUCT_SLUGS = {
+    'slim-fit-vintage-indigo-jeans': 'slim-fit-dark-indigo-jeans',
+    'regular-fit-jet-black-denim': 'classic-black-stretch-slim-jeans',
+    'straight-fit-japanese-selvedge-jeans': 'japanese-selvedge-raw-denim',
+    'relaxed-fit-light-wash-jeans': 'relaxed-tapered-light-wash-jeans',
+    'raw-selvedge-denim-jacket': 'trucker-heavyweight-denim-jacket',
+    'tailored-linen-oxford-shirt': 'oxford-cotton-button-down-shirt',
+    'heavyweight-supima-cotton-crewneck-tee': 'heavyweight-crewneck-t-shirt',
+    'pleated-wool-blend-trousers': 'tailored-stretch-chino-trousers',
+}
+
+
+def _seo_site_base_url():
+    base_url = (
+        getattr(settings, 'SITE_URL', '') or os.getenv('SITE_URL', 'https://menschoice.kharchagraph.in')
+    ).strip().rstrip('/')
+    return base_url or 'https://menschoice.kharchagraph.in'
+
+
+def _seo_public_image_url(raw_url, base_url, request):
+    cleaned = str(raw_url or '').strip()
+    if not cleaned:
+        return f'{base_url}/images/hero-poster.jpg'
+    if cleaned.startswith('/src/assets/products/'):
+        cleaned = '/products/' + cleaned[len('/src/assets/products/'):]
+    if cleaned.startswith('http://') or cleaned.startswith('https://'):
+        return cleaned
+    if cleaned.startswith('/media/'):
+        return request.build_absolute_uri(cleaned)
+    if cleaned.startswith('/'):
+        return f'{base_url}{cleaned}'
+    return f'{base_url}/{cleaned}'
+
+
+class SeoMetadataView(APIView):
+    """
+    GET /api/seo/meta/?type=product&slug=... | ?type=category&category=... | ?type=home
+    Lightweight read-only SEO payload used by edge/serverless HTML rendering for crawlers
+    and social link previews without exposing archived/private records.
+    """
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = []
+
+    def get(self, request):
+        base_url = _seo_site_base_url()
+        route_type = (request.query_params.get('type') or 'home').strip().lower()
+
+        if route_type == 'product':
+            raw_slug = (request.query_params.get('slug') or '').strip()
+            raw_id = (request.query_params.get('id') or '').strip()
+            if not raw_slug and not raw_id:
+                resp = Response(
+                    {'success': False, 'found': False, 'noindex': True, 'message': 'Product identifier is required.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+                resp['Cache-Control'] = 'no-store'
+                return resp
+
+            resolved_slug = LEGACY_PRODUCT_SLUGS.get(raw_slug.lower(), raw_slug) if raw_slug else ''
+            active_qs = Product.objects.select_related('category').prefetch_related('images', 'variants').filter(is_archived=False)
+            product = None
+            if resolved_slug:
+                product = active_qs.filter(slug__iexact=resolved_slug).first()
+            elif raw_id.isdigit():
+                product = active_qs.filter(pk=int(raw_id)).first()
+
+            if not product:
+                resp = Response(
+                    {'success': False, 'found': False, 'noindex': True, 'message': 'Product not found.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+                resp['Cache-Control'] = 'no-store'
+                return resp
+
+            ordered_images = list(product.images.all().order_by('-is_primary', 'display_order', 'id'))
+            image_urls = []
+            for img in ordered_images:
+                resolved = _seo_public_image_url(img.image_url, base_url, request)
+                if resolved and resolved not in image_urls:
+                    image_urls.append(resolved)
+            if not image_urls:
+                image_urls = [f'{base_url}/products/jeans-1.jpg']
+
+            variants = list(product.variants.all())
+            in_stock = any((v.stock_quantity or 0) > 0 for v in variants) if variants else True
+            real_sku = next((v.sku.strip() for v in variants if v.sku and v.sku.strip()), '')
+
+            approved_reviews = Review.objects.filter(product=product, is_approved=True)
+            review_count = approved_reviews.count()
+            average_rating = None
+            if review_count > 0:
+                avg_val = approved_reviews.aggregate(avg=Avg('rating'))['avg']
+                if avg_val is not None:
+                    average_rating = round(float(avg_val), 1)
+
+            cat_name = product.category.name if product.category else 'Menswear'
+            canonical_path = f'/product?slug={quote(product.slug)}'
+            resp = Response({
+                'success': True,
+                'found': True,
+                'type': 'product',
+                'product': {
+                    'id': product.id,
+                    'name': product.name,
+                    'slug': product.slug,
+                    'subtitle': product.subtitle,
+                    'description': product.description,
+                    'category': cat_name,
+                    'fit': product.fit,
+                    'fabric': product.fabric,
+                    'price': f'{product.price:.2f}',
+                    'original_price': f'{product.original_price:.2f}' if product.original_price is not None else None,
+                    'currency': 'INR',
+                    'in_stock': in_stock,
+                    'sku': real_sku,
+                    'images': image_urls,
+                    'primary_image': image_urls[0],
+                    'canonical_path': canonical_path,
+                    'canonical_url': f'{base_url}{canonical_path}',
+                    'review_count': review_count,
+                    'average_rating': average_rating,
+                },
+            })
+            resp['Cache-Control'] = 'public, max-age=300, s-maxage=300'
+            return resp
+
+        if route_type in ('category', 'shop'):
+            raw_cat = (request.query_params.get('category') or 'All').strip()
+            active_qs = Product.objects.select_related('category').prefetch_related('images').filter(is_archived=False)
+            cat_obj = None
+            if raw_cat and raw_cat.lower() != 'all':
+                cat_obj = Category.objects.filter(Q(name__iexact=raw_cat) | Q(slug__iexact=raw_cat)).first()
+                if cat_obj:
+                    filtered_qs = active_qs.filter(category=cat_obj)
+                else:
+                    filtered_qs = active_qs.filter(Q(category__name__iexact=raw_cat) | Q(category__slug__iexact=raw_cat))
+            else:
+                filtered_qs = active_qs
+
+            sample_items = []
+            for prod in filtered_qs.order_by('-is_featured', '-is_best_seller', '-id')[:4]:
+                first_img = prod.images.filter(is_primary=True).first() or prod.images.first()
+                sample_items.append({
+                    'name': prod.name,
+                    'slug': prod.slug,
+                    'category': prod.category.name if prod.category else raw_cat,
+                    'price': f'{prod.price:.2f}',
+                    'image': _seo_public_image_url(first_img.image_url if first_img else '/products/jeans-1.jpg', base_url, request),
+                    'url': f'{base_url}/product?slug={quote(prod.slug)}',
+                })
+
+            resolved_name = cat_obj.name if cat_obj else (raw_cat if raw_cat else 'All')
+            canonical_path = '/shop' if resolved_name.lower() == 'all' else f'/shop?category={quote(resolved_name)}'
+            resp = Response({
+                'success': True,
+                'found': True,
+                'type': 'category',
+                'category': {
+                    'name': resolved_name,
+                    'slug': cat_obj.slug if cat_obj else resolved_name.lower().replace(' ', '-'),
+                    'description': cat_obj.description if cat_obj else '',
+                    'image': _seo_public_image_url(cat_obj.image_url, base_url, request) if (cat_obj and cat_obj.image_url) else f'{base_url}/images/hero-poster.jpg',
+                    'product_count': filtered_qs.count(),
+                    'canonical_path': canonical_path,
+                    'canonical_url': f'{base_url}{canonical_path}',
+                    'products': sample_items,
+                },
+            })
+            resp['Cache-Control'] = 'public, max-age=300, s-maxage=300'
+            return resp
+
+        # Default: home
+        categories_data = []
+        for cat in Category.objects.all().order_by('id')[:8]:
+            categories_data.append({
+                'name': cat.name,
+                'slug': cat.slug,
+                'url': f'{base_url}/shop?category={quote(cat.name)}',
+                'image': _seo_public_image_url(cat.image_url, base_url, request) if cat.image_url else f'{base_url}/images/hero-poster.jpg',
+            })
+
+        featured_qs = Product.objects.select_related('category').prefetch_related('images').filter(is_archived=False).order_by('-is_featured', '-is_best_seller', '-id')[:4]
+        featured_items = []
+        for prod in featured_qs:
+            first_img = prod.images.filter(is_primary=True).first() or prod.images.first()
+            featured_items.append({
+                'name': prod.name,
+                'slug': prod.slug,
+                'category': prod.category.name if prod.category else 'Menswear',
+                'price': f'{prod.price:.2f}',
+                'image': _seo_public_image_url(first_img.image_url if first_img else '/products/jeans-1.jpg', base_url, request),
+                'url': f'{base_url}/product?slug={quote(prod.slug)}',
+            })
+
+        resp = Response({
+            'success': True,
+            'found': True,
+            'type': 'home',
+            'home': {
+                'canonical_url': f'{base_url}/',
+                'categories': categories_data,
+                'featured_products': featured_items,
+            },
+        })
+        resp['Cache-Control'] = 'public, max-age=300, s-maxage=300'
+        return resp
 
 
 

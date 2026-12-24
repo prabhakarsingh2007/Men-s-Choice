@@ -22,10 +22,19 @@ elif not DEBUG and SECRET_KEY.startswith('django-insecure-'):
     from django.core.exceptions import ImproperlyConfigured
     raise ImproperlyConfigured("CRITICAL: Insecure SECRET_KEY detected in production (prefixed with 'django-insecure-').")
 
+from urllib.parse import urlparse
+
 ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver').split(',') if h.strip()]
 RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
 if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
+SITE_URL = os.getenv('SITE_URL', 'https://menschoice.kharchagraph.in').strip().rstrip('/')
+for _origin in (SITE_URL, os.getenv('FRONTEND_URL', '').strip()):
+    if _origin:
+        _parsed_host = urlparse(_origin).hostname
+        if _parsed_host and _parsed_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_parsed_host)
 
 INSTALLED_APPS = [
     'django.contrib.admin',

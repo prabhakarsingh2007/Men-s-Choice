@@ -1,7 +1,24 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'http';
+
+function seoTemplateCopyPlugin() {
+  return {
+    name: 'mens-choice-seo-template-copy',
+    closeBundle() {
+      const builtHtml = path.resolve(process.cwd(), 'dist', 'index.html');
+      const targetDir = path.resolve(process.cwd(), 'api');
+      const targetFile = path.join(targetDir, '_template.html');
+      if (fs.existsSync(builtHtml)) {
+        fs.mkdirSync(targetDir, { recursive: true });
+        fs.copyFileSync(builtHtml, targetFile);
+      }
+    },
+  };
+}
 
 function checkPort(port) {
   return new Promise((resolve) => {
@@ -29,7 +46,7 @@ export default defineConfig(async () => {
   const backendTarget = `http://127.0.0.1:${backendPort}`;
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), seoTemplateCopyPlugin()],
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-router-dom', 'lucide-react'],
     },

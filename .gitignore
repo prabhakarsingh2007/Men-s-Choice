@@ -5,6 +5,7 @@ dist/
 frontend/dist/
 dist-ssr/
 frontend/dist-ssr/
+frontend/api/_template.html
 *.local
 
 # Environment variables (never commit real secrets)

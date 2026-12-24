@@ -1,12 +1,37 @@
 {
+  "functions": {
+    "api/seo.js": {
+      "includeFiles": "api/_template.html"
+    }
+  },
   "rewrites": [
     {
-      "source": "/sitemap.xml",
-      "destination": "https://mens-choice-api.onrender.com/sitemap.xml"
+      "source": "/",
+      "destination": "/api/seo?route=home"
     },
     {
-      "source": "/((?!robots\\.txt|sitemap\\.xml).*)",
+      "source": "/shop",
+      "destination": "/api/seo?route=shop"
+    },
+    {
+      "source": "/product",
+      "destination": "/api/seo?route=product"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/:private(cart|wishlist|login|register|forgot-password|account|checkout|order-confirmation|design-system|admin-dashboard|home|home\\.html|index\\.html|shop\\.html|product\\.html)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/:privateTrailing(cart|wishlist|login|register|forgot-password|account|checkout|order-confirmation|design-system|admin-dashboard)/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/((?!robots\\.txt|sitemap\\.xml|api/|assets/|products/|images/|videos/|favicon\\.svg|index\\.html).*)",
+      "destination": "/api/seo?route=notfound"
     }
   ],
   "headers": [
@@ -16,6 +41,19 @@
         {
           "key": "Content-Type",
           "value": "text/plain; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/:private(cart|wishlist|login|register|forgot-password|account|checkout|order-confirmation|design-system|admin-dashboard)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
         }
       ]
     }

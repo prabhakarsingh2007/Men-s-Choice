@@ -6,6 +6,7 @@ import heroVideoSrc from '../assets/videos/hero-campaign.mp4';
 import fallbackJeansImg from '../assets/products/jeans-1.jpg';
 import CategoryCard from '../components/CategoryCard.jsx';
 import ProductCard from '../components/ProductCard.jsx';
+import SeoHead, { SITE_URL } from '../components/SeoHead.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 import { CATEGORIES } from '../js/data/categories.js';
 import { SAMPLE_PRODUCTS } from '../js/data/products.js';
@@ -102,8 +103,6 @@ export default function HomePage() {
   const [newsletterStatus, setNewsletterStatus] = useState(null);
 
   useEffect(() => {
-    document.title = "MEN'S CHOICE — Premium Men's Fashion & Denim";
-
     // Categories
     (async () => {
       try {
@@ -218,8 +217,37 @@ export default function HomePage() {
     }
   };
 
+  const homeSchemas = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: "MEN'S CHOICE",
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/favicon.svg`,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: "MEN'S CHOICE",
+      url: `${SITE_URL}/`,
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${SITE_URL}/shop?search={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  ];
+
   return (
     <>
+      <SeoHead
+        title="MEN'S CHOICE — Premium Men's Fashion, Selvedge Denim & Essentials"
+        description="Shop MEN'S CHOICE for handcrafted Japanese selvedge jeans, Oxford shirts, heavyweight crewneck tees, tailored chinos, and denim jackets across India."
+        canonicalUrl="/"
+        ogType="website"
+        ogImage="/images/hero-poster.jpg"
+        schema={homeSchemas}
+      />
       {/* 1. Video Hero Campaign */}
       <section
         aria-label="Fashion Campaign Hero"

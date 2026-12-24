@@ -64,6 +64,7 @@ export function normalizeProduct(apiProduct) {
   const colors = [...new Set(variants.map(v => v.color_name).filter(Boolean))];
   const colorHexes = [...new Set(variants.map(v => v.color_hex).filter(Boolean))];
   const sku = variants[0]?.sku || `MC-PRD-${apiProduct.id}`;
+  const rawSku = variants.find(v => v.sku)?.sku || '';
   const inStock = variants.length > 0 ? variants.some(v => (v.stock_quantity || 0) > 0) : true;
 
   const price = parseFloat(apiProduct.price) || 0;
@@ -76,6 +77,8 @@ export function normalizeProduct(apiProduct) {
     name: apiProduct.name,
     category: apiProduct.category_name || (typeof apiProduct.category === 'string' ? apiProduct.category : 'Jeans'),
     sku: sku,
+    rawSku: rawSku,
+    fromApi: true,
     fit: apiProduct.fit || 'Regular Fit',
     currentPrice: price,
     originalPrice: origPrice,

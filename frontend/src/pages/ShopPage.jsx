@@ -2,7 +2,51 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import ProductCard from '../components/ProductCard.jsx';
+import SeoHead, { SITE_URL } from '../components/SeoHead.jsx';
 import { fetchProducts } from '../js/services/product-service.js';
+
+const CATEGORY_SEO_META = {
+  All: {
+    title: "Shop All Men's Fashion, Denim & Essentials — MEN'S CHOICE",
+    description:
+      "Explore MEN'S CHOICE collections including handcrafted selvedge jeans, Oxford shirts, heavyweight T-shirts, tailored trousers, and outerwear with India-wide shipping.",
+  },
+  Jeans: {
+    title: "Men's Jeans — Handcrafted Selvedge & Tailored Denim | MEN'S CHOICE",
+    description:
+      "Shop slim, straight, and relaxed fit men's jeans crafted from 12.5oz custom Japanese selvedge and stretch denim at MEN'S CHOICE.",
+  },
+  Shirts: {
+    title: "Men's Shirts — Oxford Cotton & Tailored Casual Shirts | MEN'S CHOICE",
+    description:
+      "Discover breathable Oxford button-downs and tailored men's shirts crafted from long-staple cotton at MEN'S CHOICE.",
+  },
+  'T-Shirts': {
+    title: "Men's T-Shirts — Heavyweight Crewneck & Supima Tees | MEN'S CHOICE",
+    description:
+      "Shop heavyweight crewneck and Supima cotton men's T-shirts engineered for clean drape and everyday comfort at MEN'S CHOICE.",
+  },
+  Trousers: {
+    title: "Men's Trousers & Stretch Chinos — Tailored Fits | MEN'S CHOICE",
+    description:
+      "Browse tailored stretch chinos and formal-casual men's trousers designed for structured all-day comfort at MEN'S CHOICE.",
+  },
+  Jackets: {
+    title: "Men's Jackets — Selvedge Denim & Structured Outerwear | MEN'S CHOICE",
+    description:
+      "Shop heavyweight trucker denim jackets and seasonal outerwear crafted with antique copper hardware at MEN'S CHOICE.",
+  },
+  Shoes: {
+    title: "Men's Footwear — Minimalist Leather Sneakers & Essentials | MEN'S CHOICE",
+    description:
+      "Explore clean minimalist men's footwear designed to pair effortlessly with selvedge denim and tailored trousers at MEN'S CHOICE.",
+  },
+  Accessories: {
+    title: "Men's Accessories — Leather Belts & Wardrobe Essentials | MEN'S CHOICE",
+    description:
+      "Complete your look with handcrafted leather belts and everyday men's accessories from MEN'S CHOICE.",
+  },
+};
 
 const CATEGORIES_LIST = ['All', 'Jeans', 'T-Shirts', 'Shirts', 'Trousers', 'Jackets', 'Shoes', 'Accessories'];
 const SIDEBAR_CATEGORIES = ['Jeans', 'T-Shirts', 'Shirts', 'Trousers', 'Jackets', 'Shoes'];
@@ -29,7 +73,7 @@ export default function ShopPage() {
   const [filters, setFilters] = useState(() => {
     const urlParams = new URLSearchParams(location.search);
     return {
-      category: urlParams.get('category') || 'Jeans',
+      category: urlParams.get('category') || 'All',
       fits: parseListParam(urlParams, 'fit'),
       sizes: parseListParam(urlParams, 'size'),
       colors: parseListParam(urlParams, 'color'),
@@ -50,16 +94,13 @@ export default function ShopPage() {
   const [result, setResult] = useState({ products: [], total: 0, page: 1, totalPages: 1, activeFilterCount: 0 });
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
-  // Sync URL query navigation into filter state (e.g., Navbar links)
+  // Sync URL query navigation into filter state (e.g., Navbar links & pagination Links)
   useEffect(() => {
     const urlParams = new URLSearchParams(location.search);
-    const hasParams = Array.from(urlParams.keys()).length > 0;
-    if (!hasParams) return;
-
     const nextSearch = urlParams.get('search') || '';
     setSearchDraft(nextSearch);
     setFilters({
-      category: urlParams.get('category') || (nextSearch || urlParams.get('badge') || urlParams.get('sort') ? 'All' : 'Jeans'),
+      category: urlParams.get('category') || 'All',
       fits: parseListParam(urlParams, 'fit'),
       sizes: parseListParam(urlParams, 'size'),
       colors: parseListParam(urlParams, 'color'),
@@ -85,7 +126,6 @@ export default function ShopPage() {
 
   // Fetch products on filter change
   useEffect(() => {
-    document.title = "Shop Men's Fashion & Jeans — MEN'S CHOICE";
     let cancelled = false;
     setLoading(true);
     fetchProducts(filters).then((res) => {
@@ -341,8 +381,92 @@ export default function ShopPage() {
     </div>
   );
 
+  const seoMeta = useMemo(() => {
+    const activeCat = filters.category && filters.category !== 'All' ? filters.category : 'All';
+    const catKey =
+      Object.keys(CATEGORY_SEO_META).find((k) => k.toLowerCase() === activeCat.toLowerCase()) || activeCat;
+    const baseMeta = CATEGORY_SEO_META[catKey] || {
+      title: `Men's ${activeCat} — Shop Premium ${activeCat} Online | MEN'S CHOICE`,
+      description: `Shop premium men's ${activeCat.toLowerCase()} from MEN'S CHOICE. Crafted with tailored fits and fast Pan-India delivery.`,
+    };
+
+    const canonicalPath =
+      activeCat !== 'All' ? `/shop?category=${encodeURIComponent(activeCat)}` : '/shop';
+    const canonicalFull = `${SITE_URL}${canonicalPath}`;
+
+    const isSearch = Boolean(filters.search && filters.search.trim());
+    const pageTitle = isSearch
+      ? `Search "${filters.search.trim()}" — Shop | MEN'S CHOICE`
+      : baseMeta.title;
+    const pageDescription = isSearch
+      ? `Search results for ${filters.search.trim()} in the MEN'S CHOICE collection.`
+      : baseMeta.description;
+
+    const breadcrumbItems = [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` },
+    ];
+    if (activeCat !== 'All') {
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 3,
+        name: activeCat,
+        item: canonicalFull,
+      });
+    }
+
+    const schemas = [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: activeCat === 'All' ? "Shop Men's Fashion" : `Men's ${activeCat}`,
+        description: baseMeta.description,
+        url: canonicalFull,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: breadcrumbItems,
+      },
+    ];
+
+    return {
+      title: pageTitle,
+      description: pageDescription,
+      canonicalUrl: canonicalPath,
+      robots: isSearch ? 'noindex, follow' : 'index, follow',
+      schemas,
+    };
+  }, [filters.category, filters.search]);
+
+  const buildPageLink = (targetPage) => {
+    const q = new URLSearchParams();
+    if (filters.category && filters.category !== 'All') q.set('category', filters.category);
+    if (filters.fits.length > 0) q.set('fit', filters.fits.join(','));
+    if (filters.sizes.length > 0) q.set('size', filters.sizes.join(','));
+    if (filters.colors.length > 0) q.set('color', filters.colors.join(','));
+    if (filters.availability) q.set('availability', filters.availability);
+    if (filters.maxPrice < 5000) q.set('max_price', String(filters.maxPrice));
+    if (filters.minRating > 0) q.set('rating', String(filters.minRating));
+    if (filters.badge) q.set('badge', filters.badge);
+    if (filters.search) q.set('search', filters.search);
+    if (filters.sort && filters.sort !== 'recommended') q.set('sort', filters.sort);
+    if (targetPage > 1) q.set('page', String(targetPage));
+    const qs = q.toString();
+    return qs ? `/shop?${qs}` : '/shop';
+  };
+
   return (
     <div className="mx-auto max-w-[1360px] px-6 pb-16 max-md:px-4">
+      <SeoHead
+        title={seoMeta.title}
+        description={seoMeta.description}
+        canonicalUrl={seoMeta.canonicalUrl}
+        robots={seoMeta.robots}
+        ogType="website"
+        ogImage="/images/hero-poster.jpg"
+        schema={seoMeta.schemas}
+      />
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 border-b border-[#E5E7EB] py-4 text-xs text-[#6B7280]">
         <Link to="/" className="hover:text-[#111111]">Home</Link>
@@ -366,11 +490,11 @@ export default function ShopPage() {
       <nav aria-label="Category Navigation" className="mb-5 flex gap-2 overflow-x-auto border-b border-[#E5E7EB] pb-3">
         {CATEGORIES_LIST.map((cat) => {
           const active = filters.category === cat;
+          const catHref = cat === 'All' ? '/shop' : `/shop?category=${encodeURIComponent(cat)}`;
           return (
-            <button
+            <Link
               key={cat}
-              type="button"
-              onClick={() => setFilters((p) => ({ ...p, category: cat, page: 1 }))}
+              to={catHref}
               className={`cursor-pointer whitespace-nowrap rounded-xs px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${
                 active
                   ? 'bg-[#111111] text-white'
@@ -378,7 +502,7 @@ export default function ShopPage() {
               }`}
             >
               {cat}
-            </button>
+            </Link>
           );
         })}
       </nav>
@@ -541,29 +665,29 @@ export default function ShopPage() {
 
           {/* Pagination */}
           {result.totalPages > 1 && (
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                disabled={result.page === 1}
-                onClick={() => {
-                  setFilters((p) => ({ ...p, page: Math.max(1, p.page - 1) }));
-                  window.scrollTo({ top: 180, behavior: 'smooth' });
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xs border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-[#111111] hover:border-[#111111] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" /> Prev
-              </button>
+            <nav aria-label="Shop Pagination" className="mt-10 flex flex-wrap items-center justify-center gap-2">
+              {result.page === 1 ? (
+                <span className="inline-flex cursor-not-allowed items-center gap-1 rounded-xs border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-[#111111] opacity-40">
+                  <ArrowLeft className="h-3.5 w-3.5" /> Prev
+                </span>
+              ) : (
+                <Link
+                  to={buildPageLink(Math.max(1, result.page - 1))}
+                  onClick={() => window.scrollTo({ top: 180, behavior: 'smooth' })}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xs border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-[#111111] hover:border-[#111111]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Prev
+                </Link>
+              )}
 
               {Array.from({ length: result.totalPages }).map((_, idx) => {
                 const pageNum = idx + 1;
                 return (
-                  <button
+                  <Link
                     key={pageNum}
-                    type="button"
-                    onClick={() => {
-                      setFilters((p) => ({ ...p, page: pageNum }));
-                      window.scrollTo({ top: 180, behavior: 'smooth' });
-                    }}
+                    to={buildPageLink(pageNum)}
+                    aria-current={pageNum === result.page ? 'page' : undefined}
+                    onClick={() => window.scrollTo({ top: 180, behavior: 'smooth' })}
                     className={`cursor-pointer rounded-xs border px-3.5 py-2 text-xs font-semibold transition ${
                       pageNum === result.page
                         ? 'border-[#111111] bg-[#111111] text-white'
@@ -571,22 +695,24 @@ export default function ShopPage() {
                     }`}
                   >
                     {pageNum}
-                  </button>
+                  </Link>
                 );
               })}
 
-              <button
-                type="button"
-                disabled={result.page === result.totalPages}
-                onClick={() => {
-                  setFilters((p) => ({ ...p, page: Math.min(result.totalPages, p.page + 1) }));
-                  window.scrollTo({ top: 180, behavior: 'smooth' });
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xs border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-[#111111] hover:border-[#111111] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Next <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
+              {result.page === result.totalPages ? (
+                <span className="inline-flex cursor-not-allowed items-center gap-1 rounded-xs border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-[#111111] opacity-40">
+                  Next <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              ) : (
+                <Link
+                  to={buildPageLink(Math.min(result.totalPages, result.page + 1))}
+                  onClick={() => window.scrollTo({ top: 180, behavior: 'smooth' })}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xs border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-[#111111] hover:border-[#111111]"
+                >
+                  Next <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </nav>
           )}
         </section>
       </div>

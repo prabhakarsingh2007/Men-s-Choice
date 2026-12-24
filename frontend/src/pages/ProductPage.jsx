@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, Eye, Heart, RotateCcw, ShieldCheck, ShoppingBag, Star, Truck, X } from 'lucide-react';
+import NoIndex from '../components/NoIndex.jsx';
 import ProductCard from '../components/ProductCard.jsx';
+import SeoHead, { SITE_URL, toAbsoluteSiteUrl } from '../components/SeoHead.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
 import { fetchProductByIdOrSlug, fetchRelatedProducts } from '../js/services/product-service.js';
@@ -148,7 +150,6 @@ export default function ProductPage() {
       setLoading(false);
 
       if (prod) {
-        document.title = `${prod.name} — MEN'S CHOICE`;
         setSelectedColor(prod.colors?.[0] || 'Blue');
         const identifier = prod.slug || prod.id;
         loadReviews(identifier);
@@ -251,21 +252,29 @@ export default function ProductPage() {
 
   if (!product) {
     return (
-      <div className="mx-auto my-12 max-w-[1360px] px-6 max-md:px-4">
-        <div className="rounded border border-[#E5E7EB] bg-[#FAFAFA] px-6 py-16 text-center">
-          <div className="mb-2 text-5xl">🛍️</div>
-          <h2 className="font-display text-2xl font-semibold text-[#111111]">Product Not Found</h2>
-          <p className="mx-auto mt-2 max-w-[450px] text-sm text-[#6B7280]">
-            The product you requested could not be found or may have been removed from our catalog.
-          </p>
-          <Link
-            to="/shop"
-            className="mt-6 inline-flex items-center justify-center rounded-xs bg-[#111111] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2B2B2B]"
-          >
-            Return to Shop
-          </Link>
+      <>
+        <NoIndex />
+        <SeoHead
+          title="Product Not Found — MEN'S CHOICE"
+          description="The requested product could not be found at MEN'S CHOICE."
+          robots="noindex, nofollow"
+        />
+        <div className="mx-auto my-12 max-w-[1360px] px-6 max-md:px-4">
+          <div className="rounded border border-[#E5E7EB] bg-[#FAFAFA] px-6 py-16 text-center">
+            <div className="mb-2 text-5xl">🛍️</div>
+            <h1 className="font-display text-2xl font-semibold text-[#111111]">Product Not Found</h1>
+            <p className="mx-auto mt-2 max-w-[450px] text-sm text-[#6B7280]">
+              The product you requested could not be found or may have been removed from our catalog.
+            </p>
+            <Link
+              to="/shop"
+              className="mt-6 inline-flex items-center justify-center rounded-xs bg-[#111111] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2B2B2B]"
+            >
+              Return to Shop
+            </Link>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -301,8 +310,91 @@ export default function ProductPage() {
     setTimeout(() => setAddedFeedback(false), 2000);
   };
 
+  const canonicalSlug = product.slug || product.id;
+  const canonicalPath = `/product?slug=${encodeURIComponent(canonicalSlug)}`;
+  const canonicalFull = `${SITE_URL}${canonicalPath}`;
+
+  const rawDescSource = (product.description || product.fabricDetails || '').trim();
+  const baseDesc = rawDescSource
+    ? rawDescSource.slice(0, 140).trim()
+    : `${product.name} in ${product.fit || 'tailored fit'} from ${product.category || "MEN'S CHOICE"}.`;
+  const priceText = product.currentPrice ? ` ₹${Math.round(Number(product.currentPrice)).toLocaleString('en-IN')}.` : '';
+  const seoDescription = `${baseDesc}${baseDesc.endsWith('.') ? '' : '.'}${priceText}`.slice(0, 160);
+
+  const imageUrls = Array.from(
+    new Set(
+      [
+        product.images?.front,
+        ...gallery.map((g) => g?.url),
+      ]
+        .filter(Boolean)
+        .map((u) => toAbsoluteSiteUrl(u))
+    )
+  );
+
+  const productSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: rawDescSource || `${product.name} — ${product.category}`,
+    image: imageUrls,
+    brand: {
+      '@type': 'Brand',
+      name: "MEN'S CHOICE",
+    },
+    category: product.category,
+    offers: {
+      '@type': 'Offer',
+      url: canonicalFull,
+      priceCurrency: 'INR',
+      price: Number(product.currentPrice || 0).toFixed(2),
+      availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+    },
+  };
+
+  const realSku = product.rawSku || (!product.fromApi && product.sku ? product.sku : '');
+  if (realSku) {
+    productSchema.sku = realSku;
+  }
+
+  if (!reviewsData.loading && Number(reviewsData.summary?.total_reviews) > 0) {
+    productSchema.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: Number(reviewsData.summary.average_rating).toFixed(1),
+      reviewCount: Number(reviewsData.summary.total_reviews),
+    };
+  }
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: product.category || 'Menswear',
+        item: `${SITE_URL}/shop?category=${encodeURIComponent(product.category || 'All')}`,
+      },
+      { '@type': 'ListItem', position: 4, name: product.name, item: canonicalFull },
+    ],
+  };
+
   return (
     <div className="mx-auto max-w-[1360px] px-6 pb-16 max-md:px-4">
+      <SeoHead
+        title={`${product.name} (${product.category}) — MEN'S CHOICE`}
+        description={seoDescription}
+        canonicalUrl={canonicalPath}
+        robots="index, follow"
+        ogType="product"
+        ogTitle={`${product.name} — MEN'S CHOICE`}
+        ogDescription={seoDescription}
+        ogImage={imageUrls[0] || '/images/hero-poster.jpg'}
+        schema={[breadcrumbSchema, productSchema]}
+      />
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] py-4 text-xs text-[#6B7280]">
         <Link to="/" className="hover:text-[#111111]">Home</Link>
@@ -363,7 +455,12 @@ export default function ProductPage() {
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs uppercase tracking-wider">
-              <span className="font-semibold text-[#6B7280]">{product.category}</span>
+              <Link
+                to={`/shop?category=${encodeURIComponent(product.category)}`}
+                className="font-semibold text-[#6B7280] hover:text-[#111111] hover:underline"
+              >
+                {product.category}
+              </Link>
               {product.fit && (
                 <span className="rounded bg-[#F7F7F7] px-2 py-0.5 font-semibold text-[#111111]">
                   {product.fit}

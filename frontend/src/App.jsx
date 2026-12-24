@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import NoIndex from './components/NoIndex.jsx';
 import StorefrontLayout from './components/StorefrontLayout.jsx';
 import { StoreProvider } from './context/StoreContext.jsx';
@@ -39,6 +39,11 @@ function PrivatePage({ children }) {
   );
 }
 
+function LegacyRedirect({ to, preserveSearch = false }) {
+  const location = useLocation();
+  return <Navigate to={{ pathname: to, search: preserveSearch ? location.search : '' }} replace />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -46,45 +51,45 @@ export default function App() {
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<Storefront><HomePage /></Storefront>} />
-          <Route path="/home" element={<Storefront><HomePage /></Storefront>} />
-          <Route path="/home.html" element={<Storefront><HomePage /></Storefront>} />
-          <Route path="/index.html" element={<Storefront><HomePage /></Storefront>} />
+          <Route path="/home" element={<LegacyRedirect to="/" />} />
+          <Route path="/home.html" element={<LegacyRedirect to="/" />} />
+          <Route path="/index.html" element={<LegacyRedirect to="/" />} />
 
           <Route path="/shop" element={<Storefront><ShopPage /></Storefront>} />
-          <Route path="/shop.html" element={<Storefront><ShopPage /></Storefront>} />
+          <Route path="/shop.html" element={<LegacyRedirect to="/shop" preserveSearch />} />
 
           <Route path="/product" element={<Storefront><ProductPage /></Storefront>} />
-          <Route path="/product.html" element={<Storefront><ProductPage /></Storefront>} />
+          <Route path="/product.html" element={<LegacyRedirect to="/product" preserveSearch />} />
 
           <Route path="/cart" element={<Storefront><PrivatePage><CartPage /></PrivatePage></Storefront>} />
-          <Route path="/cart.html" element={<Storefront><PrivatePage><CartPage /></PrivatePage></Storefront>} />
+          <Route path="/cart.html" element={<LegacyRedirect to="/cart" />} />
 
           <Route path="/wishlist" element={<Storefront><PrivatePage><WishlistPage /></PrivatePage></Storefront>} />
-          <Route path="/wishlist.html" element={<Storefront><PrivatePage><WishlistPage /></PrivatePage></Storefront>} />
+          <Route path="/wishlist.html" element={<LegacyRedirect to="/wishlist" />} />
 
           <Route path="/login" element={<Storefront><PrivatePage><LoginPage /></PrivatePage></Storefront>} />
-          <Route path="/login.html" element={<Storefront><PrivatePage><LoginPage /></PrivatePage></Storefront>} />
+          <Route path="/login.html" element={<LegacyRedirect to="/login" preserveSearch />} />
 
           <Route path="/register" element={<Storefront><PrivatePage><RegisterPage /></PrivatePage></Storefront>} />
-          <Route path="/register.html" element={<Storefront><PrivatePage><RegisterPage /></PrivatePage></Storefront>} />
+          <Route path="/register.html" element={<LegacyRedirect to="/register" />} />
 
           <Route path="/forgot-password" element={<Storefront><PrivatePage><ForgotPasswordPage /></PrivatePage></Storefront>} />
-          <Route path="/forgot-password.html" element={<Storefront><PrivatePage><ForgotPasswordPage /></PrivatePage></Storefront>} />
+          <Route path="/forgot-password.html" element={<LegacyRedirect to="/forgot-password" />} />
 
           <Route path="/account" element={<Storefront><PrivatePage><AccountPage /></PrivatePage></Storefront>} />
-          <Route path="/account.html" element={<Storefront><PrivatePage><AccountPage /></PrivatePage></Storefront>} />
+          <Route path="/account.html" element={<LegacyRedirect to="/account" preserveSearch />} />
 
           <Route path="/checkout" element={<Storefront><PrivatePage><CheckoutPage /></PrivatePage></Storefront>} />
-          <Route path="/checkout.html" element={<Storefront><PrivatePage><CheckoutPage /></PrivatePage></Storefront>} />
+          <Route path="/checkout.html" element={<LegacyRedirect to="/checkout" />} />
 
           <Route path="/order-confirmation" element={<Storefront><PrivatePage><OrderConfirmationPage /></PrivatePage></Storefront>} />
-          <Route path="/order-confirmation.html" element={<Storefront><PrivatePage><OrderConfirmationPage /></PrivatePage></Storefront>} />
+          <Route path="/order-confirmation.html" element={<LegacyRedirect to="/order-confirmation" preserveSearch />} />
 
           <Route path="/design-system" element={<Storefront><PrivatePage><DesignSystemPage /></PrivatePage></Storefront>} />
-          <Route path="/design-system.html" element={<Storefront><PrivatePage><DesignSystemPage /></PrivatePage></Storefront>} />
+          <Route path="/design-system.html" element={<LegacyRedirect to="/design-system" />} />
 
           <Route path="/admin-dashboard" element={<PrivatePage><AdminDashboardPage /></PrivatePage>} />
-          <Route path="/admin-dashboard.html" element={<PrivatePage><AdminDashboardPage /></PrivatePage>} />
+          <Route path="/admin-dashboard.html" element={<LegacyRedirect to="/admin-dashboard" />} />
 
           <Route path="*" element={<Storefront><NotFoundPage /></Storefront>} />
         </Routes>

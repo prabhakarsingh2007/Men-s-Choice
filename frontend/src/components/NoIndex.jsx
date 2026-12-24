@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 
 /**
- * Sets <meta name="robots" content="noindex, nofollow"> while mounted
- * and restores/removes it cleanly on unmount so public pages remain indexable.
+ * Sets <meta name="robots" content="noindex, nofollow"> while mounted,
+ * clears stale SEO canonical/JSON-LD tags from prior public routes,
+ * and restores/removes robots meta cleanly on unmount.
  */
 export default function NoIndex({ content = 'noindex, nofollow' }) {
   useEffect(() => {
@@ -16,6 +17,12 @@ export default function NoIndex({ content = 'noindex, nofollow' }) {
       document.head.appendChild(meta);
     }
     meta.setAttribute('content', content);
+
+    const canonical = document.head.querySelector('link[rel="canonical"]');
+    if (canonical) {
+      canonical.remove();
+    }
+    document.head.querySelectorAll('script[data-seo-jsonld="true"]').forEach((node) => node.remove());
 
     return () => {
       if (createdByComponent) {

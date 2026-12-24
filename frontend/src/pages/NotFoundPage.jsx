@@ -1,16 +1,18 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ShoppingBag } from 'lucide-react';
 import NoIndex from '../components/NoIndex.jsx';
+import SeoHead from '../components/SeoHead.jsx';
 
 export default function NotFoundPage() {
-  useEffect(() => {
-    document.title = "Page Not Found (404) — MEN'S CHOICE";
-  }, []);
-
   return (
     <>
       <NoIndex />
+      <SeoHead
+        title="Page Not Found (404) — MEN'S CHOICE"
+        description="The requested page could not be found at MEN'S CHOICE."
+        robots="noindex, nofollow"
+      />
       <div className="flex min-h-[calc(100vh-180px)] items-center justify-center bg-[#F7F7F7] px-4 py-16 max-sm:px-3 max-sm:py-10">
         <div className="w-full max-w-[520px] rounded border border-[#E5E7EB] bg-white p-8 text-center shadow-sm max-sm:p-6">
           <span className="inline-block rounded-xs bg-[#111111] px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em] text-white">

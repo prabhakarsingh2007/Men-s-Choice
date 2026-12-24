@@ -27,6 +27,8 @@ from .models import (
 )
 import hmac
 import logging
+from urllib.parse import quote
+from xml.sax.saxutils import escape
 from .delivery_service import get_delivery_estimate
 from .invoice_pdf import build_order_invoice_pdf
 from .shiprocket import get_shiprocket_service
@@ -2953,6 +2955,70 @@ class ShiprocketWebhookView(APIView):
         except Exception as e:
             logger.error(f"Shiprocket webhook processing error: {str(e)}")
             return Response({'success': False, 'message': 'Internal error processing webhook.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class SitemapXMLView(APIView):
+    """
+    GET /sitemap.xml
+    Read-only dynamic XML sitemap exposing only canonical public storefront URLs
+    (homepage, shop, categories, and published non-archived products).
+    """
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = []
+
+    def get(self, request):
+        base_url = (
+            getattr(settings, 'SITE_URL', '') or os.getenv('SITE_URL', 'https://menschoice.kharchagraph.in')
+        ).strip().rstrip('/')
+        if not base_url:
+            base_url = 'https://menschoice.kharchagraph.in'
+
+        entries = [
+            {'loc': f'{base_url}/', 'changefreq': 'daily', 'priority': '1.0'},
+            {'loc': f'{base_url}/shop', 'changefreq': 'daily', 'priority': '0.9'},
+        ]
+
+        categories = Category.objects.all().order_by('id')
+        for cat in categories:
+            if cat.name:
+                entries.append({
+                    'loc': f'{base_url}/shop?category={quote(cat.name)}',
+                    'changefreq': 'weekly',
+                    'priority': '0.8',
+                })
+
+        products = Product.objects.filter(is_archived=False).order_by('-updated_at', 'id')
+        for prod in products:
+            if prod.slug:
+                entry = {
+                    'loc': f'{base_url}/product?slug={quote(prod.slug)}',
+                    'changefreq': 'weekly',
+                    'priority': '0.8',
+                }
+                if prod.updated_at:
+                    entry['lastmod'] = prod.updated_at.date().isoformat()
+                entries.append(entry)
+
+        xml_lines = [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ]
+        for item in entries:
+            xml_lines.append('  <url>')
+            xml_lines.append(f'    <loc>{escape(item["loc"])}</loc>')
+            if 'lastmod' in item:
+                xml_lines.append(f'    <lastmod>{escape(item["lastmod"])}</lastmod>')
+            xml_lines.append(f'    <changefreq>{escape(item["changefreq"])}</changefreq>')
+            xml_lines.append(f'    <priority>{escape(item["priority"])}</priority>')
+            xml_lines.append('  </url>')
+        xml_lines.append('</urlset>')
+
+        return HttpResponse(
+            '\n'.join(xml_lines),
+            content_type='application/xml; charset=utf-8',
+            status=status.HTTP_200_OK,
+        )
 
 
 

@@ -1,0 +1,25 @@
+User-agent: *
+Allow: /
+Disallow: /admin-dashboard
+Disallow: /admin-dashboard.html
+Disallow: /account
+Disallow: /account.html
+Disallow: /cart
+Disallow: /cart.html
+Disallow: /checkout
+Disallow: /checkout.html
+Disallow: /wishlist
+Disallow: /wishlist.html
+Disallow: /login
+Disallow: /login.html
+Disallow: /register
+Disallow: /register.html
+Disallow: /forgot-password
+Disallow: /forgot-password.html
+Disallow: /order-confirmation
+Disallow: /order-confirmation.html
+Disallow: /design-system
+Disallow: /design-system.html
+Disallow: /api/
+
+Sitemap: https://menschoice.kharchagraph.in/sitemap.xml

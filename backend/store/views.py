@@ -3336,10 +3336,17 @@ class AdminSeoHealthView(APIView):
                 })
 
         seen_slugs = set()
+        seen_names = {}
+        seen_descriptions = {}
         duplicate_slug_count = 0
+        duplicate_titles = []
+        duplicate_descriptions = []
         missing_metadata = []
         missing_canonical = []
         missing_images = []
+        missing_alt_items = []
+        broken_image_items = []
+        invalid_schema_items = []
         missing_sku_count = 0
         in_stock_count = 0
 
@@ -3356,6 +3363,13 @@ class AdminSeoHealthView(APIView):
                     'type': 'Product',
                 })
 
+            norm_name = (prod.name or '').strip().lower()
+            if norm_name:
+                if norm_name in seen_names:
+                    duplicate_titles.append({'id': prod.id, 'slug': prod.slug, 'name': prod.name, 'matches_id': seen_names[norm_name]})
+                else:
+                    seen_names[norm_name] = prod.id
+
             desc_text = (prod.description or '').strip()
             if len(desc_text) < 20:
                 missing_metadata.append({
@@ -3364,13 +3378,50 @@ class AdminSeoHealthView(APIView):
                     'name': prod.name,
                     'reason': 'Description missing or under 20 characters',
                 })
+            else:
+                norm_desc = desc_text.lower()
+                if norm_desc in seen_descriptions:
+                    duplicate_descriptions.append({'id': prod.id, 'slug': prod.slug, 'name': prod.name, 'matches_id': seen_descriptions[norm_desc]})
+                else:
+                    seen_descriptions[norm_desc] = prod.id
 
-            if not prod.images.exists():
+            prod_images = list(prod.images.all())
+            if not prod_images:
                 missing_images.append({
                     'id': prod.id,
                     'slug': prod.slug,
                     'name': prod.name,
                     'reason': 'No ProductImage record attached (uses fallback)',
+                })
+            else:
+                blank_alt_count = sum(1 for im in prod_images if not (im.alt_text or '').strip())
+                if blank_alt_count > 0:
+                    missing_alt_items.append({
+                        'id': prod.id,
+                        'slug': prod.slug,
+                        'name': prod.name,
+                        'blank_alt_count': blank_alt_count,
+                    })
+                media_root_abs = os.path.abspath(str(settings.MEDIA_ROOT))
+                for im in prod_images:
+                    img_u = (im.image_url or '').strip()
+                    if img_u.startswith('/media/'):
+                        rel_path = img_u[len('/media/'):].lstrip('/\\')
+                        abs_path = os.path.abspath(os.path.join(media_root_abs, rel_path))
+                        if abs_path.startswith(media_root_abs) and not os.path.exists(abs_path):
+                            broken_image_items.append({
+                                'id': prod.id,
+                                'slug': prod.slug,
+                                'name': prod.name,
+                                'image_url': img_u,
+                            })
+
+            if not (prod.name and prod.slug and prod.category_id and prod.price is not None and prod.price > 0):
+                invalid_schema_items.append({
+                    'id': prod.id,
+                    'slug': prod.slug,
+                    'name': prod.name,
+                    'reason': 'Missing required Product JSON-LD property (name, slug, category, or positive price)',
                 })
 
             variants = list(prod.variants.all())
@@ -3378,6 +3429,12 @@ class AdminSeoHealthView(APIView):
                 in_stock_count += 1
             if not any(v.sku and v.sku.strip() for v in variants):
                 missing_sku_count += 1
+
+        empty_categories = [
+            {'id': cat.id, 'name': cat.name, 'slug': cat.slug}
+            for cat in categories
+            if not any(p.category_id == cat.id for p in active_products)
+        ]
 
         noindex_routes = [
             '/cart',
@@ -3399,11 +3456,27 @@ class AdminSeoHealthView(APIView):
                 'code': 'empty_catalog',
                 'message': 'Database currently contains 0 active products; only Home and Shop appear in sitemap and Merchant feed.',
             })
-        if duplicate_slug_count > 0:
+        if duplicate_slug_count > 0 or duplicate_titles or duplicate_descriptions:
             issues.append({
                 'severity': 'warning',
-                'code': 'duplicate_slugs',
-                'message': f'{duplicate_slug_count} duplicate product slug(s) detected.',
+                'code': 'duplicate_content',
+                'message': (
+                    f'Duplicate content check: {duplicate_slug_count} duplicate slug(s), '
+                    f'{len(duplicate_titles)} duplicate product title(s), '
+                    f'{len(duplicate_descriptions)} duplicate product description(s).'
+                ),
+            })
+        if invalid_schema_items:
+            issues.append({
+                'severity': 'critical',
+                'code': 'invalid_schema',
+                'message': f'{len(invalid_schema_items)} active product(s) are missing required Product JSON-LD properties.',
+            })
+        if broken_image_items:
+            issues.append({
+                'severity': 'critical',
+                'code': 'broken_images',
+                'message': f'{len(broken_image_items)} product image /media/ file(s) were not found on disk.',
             })
         if missing_canonical:
             issues.append({
@@ -3423,6 +3496,18 @@ class AdminSeoHealthView(APIView):
                 'code': 'missing_product_images',
                 'message': f'{len(missing_images)} active product(s) have no dedicated ProductImage record.',
             })
+        if missing_alt_items:
+            issues.append({
+                'severity': 'info',
+                'code': 'missing_db_alt',
+                'message': f'{len(missing_alt_items)} product(s) have blank DB image alt_text (covered dynamically by frontend fallback ALT).',
+            })
+        if empty_categories:
+            issues.append({
+                'severity': 'warning',
+                'code': 'empty_categories',
+                'message': f'{len(empty_categories)} category page(s) currently have 0 published products ({", ".join(c["name"] for c in empty_categories)}).',
+            })
         if missing_sku_count > 0:
             issues.append({
                 'severity': 'info',
@@ -3436,6 +3521,8 @@ class AdminSeoHealthView(APIView):
             'counts': {
                 'indexable_urls': len(indexable_urls),
                 'sitemap_urls': len(indexable_urls),
+                'indexable_categories': len(categories),
+                'indexable_products': len(active_products) - len(missing_canonical),
                 'noindex_routes': len(noindex_routes),
                 'categories': len(categories),
                 'active_products': len(active_products),
@@ -3444,6 +3531,12 @@ class AdminSeoHealthView(APIView):
                 'missing_metadata_count': len(missing_metadata),
                 'missing_canonical_count': len(missing_canonical),
                 'missing_image_count': len(missing_images),
+                'missing_alt_count': len(missing_alt_items),
+                'broken_images_count': len(broken_image_items),
+                'duplicate_titles_count': len(duplicate_titles),
+                'duplicate_descriptions_count': len(duplicate_descriptions),
+                'invalid_schema_count': len(invalid_schema_items),
+                'empty_categories_count': len(empty_categories),
                 'missing_sku_count': missing_sku_count,
             },
             'endpoints': {
@@ -3457,6 +3550,10 @@ class AdminSeoHealthView(APIView):
             'missing_metadata_items': missing_metadata[:25],
             'missing_canonical_items': missing_canonical[:25],
             'missing_image_items': missing_images[:25],
+            'duplicate_descriptions': duplicate_descriptions[:25],
+            'broken_image_items': broken_image_items[:25],
+            'empty_categories': empty_categories,
+            'invalid_schema_items': invalid_schema_items[:25],
         })
 
 

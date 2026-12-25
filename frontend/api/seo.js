@@ -339,6 +339,7 @@ function buildShopSeo(rawCategory, apiData) {
   <h1>${escapeHtml(isAll ? 'All Collections' : resolvedName)}</h1>
   <p>${escapeHtml(description)}</p>
   ${productLinksHtml ? `<ul>${productLinksHtml}</ul>` : '<p><a href="/shop">Explore catalog</a></p>'}
+  <nav aria-label="Explore Collections"><a href="/shop?category=Jeans">Jeans</a> | <a href="/shop?category=Shirts">Shirts</a> | <a href="/shop?category=T-Shirts">T-Shirts</a> | <a href="/shop?category=Trousers">Trousers</a> | <a href="/shop?category=Jackets">Jackets</a></nav>
 </main>`.trim();
 
   return {
@@ -398,8 +399,14 @@ function buildProductNotFoundSeo(reasonText) {
 function buildProductSeo(prod) {
   const category = prod.category || 'Menswear';
   const rawDescSource = (prod.description || prod.subtitle || prod.fabric || '').trim();
-  const baseDesc = rawDescSource
-    ? rawDescSource.slice(0, 140).trim()
+  const detailSuffix = [prod.fit, prod.fabric]
+    .filter((v) => v && !rawDescSource.toLowerCase().includes(String(v).toLowerCase()))
+    .join(' • ');
+  const enrichedSource = detailSuffix && rawDescSource.length < 95
+    ? `${rawDescSource}${rawDescSource && !rawDescSource.endsWith('.') ? '.' : ''} ${detailSuffix}`.trim()
+    : rawDescSource;
+  const baseDesc = enrichedSource
+    ? enrichedSource.slice(0, 140).trim()
     : `${prod.name} in ${prod.fit || 'tailored fit'} from ${category}.`;
   const priceNumber = Number(prod.price || 0);
   const priceFormatted = Math.round(priceNumber).toLocaleString('en-IN');
@@ -468,8 +475,9 @@ function buildProductSeo(prod) {
   <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop">Shop</a> / <a href="/shop?category=${encodeURIComponent(category)}">${escapeHtml(category)}</a> / <span>${escapeHtml(prod.name)}</span></nav>
   <h1>${escapeHtml(prod.name)}</h1>
   <p>Category: ${escapeHtml(category)} | Price: ₹${escapeHtml(priceFormatted)} | ${escapeHtml(stockLabel)}</p>
-  <img src="${escapeHtml(images[0])}" alt="${escapeHtml(prod.name)}" style="max-width:480px;height:auto" />
+  <img src="${escapeHtml(images[0])}" alt="${escapeHtml(prod.name)} — ${escapeHtml(category)}" style="max-width:480px;height:auto" />
   <p>${escapeHtml(rawDescSource || `${prod.name} from MEN'S CHOICE.`)}</p>
+  <nav aria-label="Related Collections"><a href="/shop?category=${encodeURIComponent(category)}">All ${escapeHtml(category)}</a> | <a href="/shop?category=Jeans">Jeans</a> | <a href="/shop?category=Shirts">Shirts</a></nav>
 </main>`.trim();
 
   return {

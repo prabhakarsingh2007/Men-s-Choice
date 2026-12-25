@@ -105,7 +105,7 @@ function ProductCard({ product }) {
             )}
             <img
               src={imgSrc}
-              alt={`${product.name} - ${galleryItems[activeAngleIdx]?.type || 'front'} view`}
+              alt={`${product.name} — ${product.category}${product.fit ? ` (${product.fit})` : ''}, ${galleryItems[activeAngleIdx]?.type || 'front'} view`}
               width="480"
               height="640"
               loading="lazy"

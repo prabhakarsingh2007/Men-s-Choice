@@ -318,8 +318,14 @@ export default function ProductPage() {
   const canonicalFull = `${SITE_URL}${canonicalPath}`;
 
   const rawDescSource = (product.description || product.fabricDetails || '').trim();
-  const baseDesc = rawDescSource
-    ? rawDescSource.slice(0, 140).trim()
+  const detailSuffix = [product.fit, product.fabricDetails]
+    .filter((v) => v && !rawDescSource.toLowerCase().includes(String(v).toLowerCase()))
+    .join(' • ');
+  const enrichedSource = detailSuffix && rawDescSource.length < 95
+    ? `${rawDescSource}${rawDescSource && !rawDescSource.endsWith('.') ? '.' : ''} ${detailSuffix}`.trim()
+    : rawDescSource;
+  const baseDesc = enrichedSource
+    ? enrichedSource.slice(0, 140).trim()
     : `${product.name} in ${product.fit || 'tailored fit'} from ${product.category || "MEN'S CHOICE"}.`;
   const priceText = product.currentPrice ? ` ₹${Math.round(Number(product.currentPrice)).toLocaleString('en-IN')}.` : '';
   const seoDescription = `${baseDesc}${baseDesc.endsWith('.') ? '' : '.'}${priceText}`.slice(0, 160);
@@ -434,7 +440,7 @@ export default function ProductPage() {
               )}
               <img
                 src={gallery[activeImgIdx]?.url || product.images.front}
-                alt={`${product.name} - ${gallery[activeImgIdx]?.label || 'View'}`}
+                alt={`${product.name} — ${product.category} ${gallery[activeImgIdx]?.label || 'Front View'}${product.fit ? ` (${product.fit})` : ''}`}
                 width="800"
                 height="1067"
                 loading="eager"
@@ -468,7 +474,7 @@ export default function ProductPage() {
                   )}
                   <img
                     src={item.url}
-                    alt={`${product.name} — ${item.label}`}
+                    alt={`${product.name} — ${product.category} ${item.label}`}
                     width="160"
                     height="160"
                     loading="lazy"
@@ -1113,6 +1119,33 @@ export default function ProductPage() {
         </section>
       )}
 
+      {/* Cross-Category Internal Linking */}
+      <nav
+        aria-label="Explore Related Collections"
+        className="mt-10 flex flex-wrap items-center gap-2 rounded border border-[#E5E7EB] bg-[#FAFAFA] px-5 py-4"
+      >
+        <span className="mr-1 text-xs font-bold uppercase tracking-wider text-[#6B7280]">
+          Explore More:
+        </span>
+        <Link
+          to={`/shop?category=${encodeURIComponent(product.category || 'All')}`}
+          className="rounded-xs border border-[#111111] bg-[#111111] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2B2B2B]"
+        >
+          All {product.category}
+        </Link>
+        {['Jeans', 'Shirts', 'T-Shirts', 'Trousers', 'Jackets']
+          .filter((cat) => cat.toLowerCase() !== String(product.category || '').toLowerCase())
+          .map((cat) => (
+            <Link
+              key={cat}
+              to={`/shop?category=${encodeURIComponent(cat)}`}
+              className="rounded-xs border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#111111] transition hover:border-[#111111]"
+            >
+              Men&apos;s {cat}
+            </Link>
+          ))}
+      </nav>
+
       {/* Size Guide Modal */}
       {sizeGuideOpen && (
         <div
@@ -1193,7 +1226,7 @@ export default function ProductPage() {
           </button>
           <img
             src={gallery[activeImgIdx]?.url || product.images.front}
-            alt="Fullscreen view"
+            alt={`${product.name} — ${product.category} fullscreen view`}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90vh] max-w-[90vw] rounded object-contain"
           />

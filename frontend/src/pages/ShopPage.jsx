@@ -48,6 +48,57 @@ const CATEGORY_SEO_META = {
   },
 };
 
+const CATEGORY_GUIDE_COPY = {
+  All: {
+    heading: "Curated Men's Wardrobe Essentials",
+    intro:
+      "Built for effortless everyday dressing across India, our collection pairs custom shuttle-loomed selvedge denim with breathable long-staple Oxford shirts, heavyweight Supima tees, and tailored stretch chinos.",
+    relatedCategories: ['Jeans', 'Shirts', 'T-Shirts', 'Trousers', 'Jackets'],
+  },
+  Jeans: {
+    heading: "Finding Your Ideal Denim Cut",
+    intro:
+      "Our jeans are cut from 12.5oz–14oz cotton and subtle 2% stretch weaves to retain structure all day. Pair Slim Fit or Straight Fit selvedge denim with crisp Oxford shirts or heavyweight crewneck tees.",
+    relatedCategories: ['Shirts', 'T-Shirts', 'Jackets', 'Trousers'],
+  },
+  Shirts: {
+    heading: "Tailored Oxford & Casual Shirts",
+    intro:
+      "Designed for breathable versatility from desk to weekend, our long-staple cotton shirts layer cleanly under trucker jackets and pair naturally with indigo denim or stretch chinos.",
+    relatedCategories: ['Jeans', 'Trousers', 'Jackets', 'T-Shirts'],
+  },
+  'T-Shirts': {
+    heading: "Heavyweight Crewneck Foundations",
+    intro:
+      "Knit from dense combed cotton that holds a sharp collar line and structured drape, these tees work solo with tapered jeans or layered beneath unstructured outerwear.",
+    relatedCategories: ['Jeans', 'Jackets', 'Trousers', 'Shirts'],
+  },
+  Trousers: {
+    heading: "Structured Chinos & Everyday Tailoring",
+    intro:
+      "Tailored silhouettes with four-season stretch deliver clean lines for office, travel, and smart-casual evenings when paired with Oxford shirts or minimalist footwear.",
+    relatedCategories: ['Shirts', 'Jackets', 'T-Shirts', 'Shoes'],
+  },
+  Jackets: {
+    heading: "Architectural Outerwear & Denim Layers",
+    intro:
+      "Built with custom hardware and durable weaves designed to break in with character over years of wear alongside selvedge denim and heavyweight tees.",
+    relatedCategories: ['Jeans', 'T-Shirts', 'Shirts', 'Trousers'],
+  },
+  Shoes: {
+    heading: "Versatile Menswear Footwear",
+    intro:
+      "Clean, grounded silhouettes engineered to anchor cuffed selvedge denim and tailored trousers without visual clutter.",
+    relatedCategories: ['Jeans', 'Trousers', 'Jackets'],
+  },
+  Accessories: {
+    heading: "Functional Wardrobe Details",
+    intro:
+      "Durable everyday accents designed to complement custom denim hardware and tailored menswear essentials.",
+    relatedCategories: ['Jeans', 'Shirts', 'Trousers'],
+  },
+};
+
 const CATEGORIES_LIST = ['All', 'Jeans', 'T-Shirts', 'Shirts', 'Trousers', 'Jackets', 'Shoes', 'Accessories'];
 const SIDEBAR_CATEGORIES = ['Jeans', 'T-Shirts', 'Shirts', 'Trousers', 'Jackets', 'Shoes'];
 const FIT_OPTIONS = ['Slim Fit', 'Regular Fit', 'Straight Fit', 'Relaxed Fit', 'Skinny Fit', 'Tapered Fit', 'Baggy Fit'];
@@ -415,14 +466,32 @@ export default function ShopPage() {
       });
     }
 
+    const itemListElements = (!isSearch && Array.isArray(result.products) ? result.products : [])
+      .filter((p) => p?.slug && p?.name)
+      .slice(0, 8)
+      .map((p, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${SITE_URL}/product?slug=${encodeURIComponent(p.slug)}`,
+        name: p.name,
+      }));
+
+    const collectionSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: activeCat === 'All' ? "Shop Men's Fashion" : `Men's ${activeCat}`,
+      description: baseMeta.description,
+      url: canonicalFull,
+    };
+    if (itemListElements.length > 0) {
+      collectionSchema.mainEntity = {
+        '@type': 'ItemList',
+        itemListElement: itemListElements,
+      };
+    }
+
     const schemas = [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: activeCat === 'All' ? "Shop Men's Fashion" : `Men's ${activeCat}`,
-        description: baseMeta.description,
-        url: canonicalFull,
-      },
+      collectionSchema,
       {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
@@ -437,7 +506,7 @@ export default function ShopPage() {
       robots: isSearch ? 'noindex, follow' : 'index, follow',
       schemas,
     };
-  }, [filters.category, filters.search]);
+  }, [filters.category, filters.search, result.products]);
 
   const buildPageLink = (targetPage) => {
     const q = new URLSearchParams();
@@ -714,6 +783,34 @@ export default function ShopPage() {
               )}
             </nav>
           )}
+
+          {/* Category Editorial Intro & Cross-Category Internal Links */}
+          {!filters.search && (() => {
+            const guide = CATEGORY_GUIDE_COPY[filters.category] || CATEGORY_GUIDE_COPY.All;
+            return (
+              <section
+                aria-label="Collection Styling Guide and Related Categories"
+                className="mt-10 rounded border border-[#E5E7EB] bg-[#FAFAFA] p-6 max-sm:p-4"
+              >
+                <h2 className="font-display text-lg font-bold text-[#111111]">{guide.heading}</h2>
+                <p className="mt-2 max-w-[780px] text-sm leading-relaxed text-[#6B7280]">{guide.intro}</p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
+                    Explore Collections:
+                  </span>
+                  {guide.relatedCategories.map((relCat) => (
+                    <Link
+                      key={relCat}
+                      to={`/shop?category=${encodeURIComponent(relCat)}`}
+                      className="rounded-xs border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#111111] transition hover:border-[#111111]"
+                    >
+                      Men&apos;s {relCat}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
         </section>
       </div>
 

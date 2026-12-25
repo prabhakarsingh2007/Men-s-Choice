@@ -1611,19 +1611,21 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-white p-5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Protected Noindex Routes</div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Schema &amp; Duplicate Audit</div>
                       <div className="mt-1 text-2xl font-extrabold text-slate-900">
-                        {seoHealth.counts?.noindex_routes ?? 0}
+                        {(seoHealth.counts?.invalid_schema_count ?? 0) + (seoHealth.counts?.duplicate_descriptions_count ?? 0)}
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">Cart, Checkout, Auth, Account, Admin</div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        Invalid schema: {seoHealth.counts?.invalid_schema_count ?? 0} &bull; Dup descriptions: {seoHealth.counts?.duplicate_descriptions_count ?? 0}
+                      </div>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-white p-5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Audit Warnings</div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Audit Warnings &amp; Links</div>
                       <div className="mt-1 text-2xl font-extrabold text-slate-900">
                         {(seoHealth.issues || []).length}
                       </div>
                       <div className="mt-1 text-xs text-slate-500">
-                        Missing metadata: {seoHealth.counts?.missing_metadata_count ?? 0} &bull; Missing SKU: {seoHealth.counts?.missing_sku_count ?? 0}
+                        Broken images: {seoHealth.counts?.broken_images_count ?? 0} &bull; Missing meta: {seoHealth.counts?.missing_metadata_count ?? 0}
                       </div>
                     </div>
                   </div>

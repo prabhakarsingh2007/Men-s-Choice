@@ -13,6 +13,7 @@ import {
   verifyRazorpayPayment,
 } from '../js/services/order-service.js';
 import { loadRazorpaySdk } from '../js/services/razorpay-loader.js';
+import { trackPurchase } from '../js/services/analytics.js';
 
 export default function OrderConfirmationPage() {
   const location = useLocation();
@@ -47,6 +48,12 @@ export default function OrderConfirmationPage() {
     document.title = orderNumber ? `Order #${orderNumber} — MEN'S CHOICE` : "Order Confirmation — MEN'S CHOICE";
     if (authReady) loadOrder();
   }, [authReady, loadOrder, orderNumber]);
+
+  useEffect(() => {
+    if (order && String(order.payment_status || '').toUpperCase() === 'PAID') {
+      trackPurchase(order);
+    }
+  }, [order]);
 
   const handleDownloadPdf = async () => {
     if (!order) return;

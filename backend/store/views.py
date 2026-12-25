@@ -3230,6 +3230,237 @@ class SeoMetadataView(APIView):
         return resp
 
 
+class MerchantFeedXMLView(View):
+    """
+    GET /api/seo/merchant-feed.xml
+    Read-only Google Merchant Center RSS 2.0 product feed generated strictly
+    from published, non-archived catalog products in the database.
+    """
+
+    def get(self, request):
+        base_url = _seo_site_base_url()
+        products = (
+            Product.objects.select_related('category')
+            .prefetch_related('images', 'variants')
+            .filter(is_archived=False)
+            .order_by('id')
+        )
+
+        lines = [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">',
+            '  <channel>',
+            '    <title>MEN&apos;S CHOICE — Official Product Catalog</title>',
+            f'    <link>{escape(base_url)}/</link>',
+            '    <description>Handcrafted selvedge denim, shirts, and tailored menswear in INR.</description>',
+        ]
+
+        for prod in products:
+            if not prod.slug or not prod.name:
+                continue
+            variants = list(prod.variants.all())
+            in_stock = any((v.stock_quantity or 0) > 0 for v in variants) if variants else True
+            real_sku = next((v.sku.strip() for v in variants if v.sku and v.sku.strip()), '')
+            item_id = real_sku or f'MC-{prod.id}'
+
+            first_img = (
+                prod.images.filter(is_primary=True).first()
+                or prod.images.all().order_by('display_order', 'id').first()
+            )
+            image_url = _seo_public_image_url(
+                first_img.image_url if first_img else '/products/jeans-1.jpg',
+                base_url,
+                request,
+            )
+            cat_name = prod.category.name if prod.category else 'Menswear'
+            product_link = f'{base_url}/product?slug={quote(prod.slug)}'
+            desc = (prod.description or prod.subtitle or f"{prod.name} — {cat_name}").strip()
+
+            lines.append('    <item>')
+            lines.append(f'      <g:id>{escape(item_id)}</g:id>')
+            lines.append(f'      <g:title>{escape(prod.name)}</g:title>')
+            lines.append(f'      <g:description>{escape(desc)}</g:description>')
+            lines.append(f'      <g:link>{escape(product_link)}</g:link>')
+            lines.append(f'      <g:image_link>{escape(image_url)}</g:image_link>')
+            if prod.original_price and prod.original_price > prod.price:
+                lines.append(f'      <g:price>{prod.original_price:.2f} INR</g:price>')
+                lines.append(f'      <g:sale_price>{prod.price:.2f} INR</g:sale_price>')
+            else:
+                lines.append(f'      <g:price>{prod.price:.2f} INR</g:price>')
+            lines.append(f'      <g:availability>{"in_stock" if in_stock else "out_of_stock"}</g:availability>')
+            lines.append('      <g:brand>MEN&apos;S CHOICE</g:brand>')
+            lines.append('      <g:condition>new</g:condition>')
+            lines.append('      <g:google_product_category>Apparel &amp; Accessories &gt; Clothing</g:google_product_category>')
+            lines.append(f'      <g:product_type>{escape(cat_name)}</g:product_type>')
+            lines.append('    </item>')
+
+        lines.append('  </channel>')
+        lines.append('</rss>')
+
+        resp = HttpResponse(
+            '\n'.join(lines),
+            content_type='application/xml; charset=utf-8',
+            status=status.HTTP_200_OK,
+        )
+        resp['Cache-Control'] = 'public, max-age=300, s-maxage=300'
+        return resp
+
+
+class AdminSeoHealthView(APIView):
+    """
+    GET /api/admin/seo-health/
+    Staff-only SEO, sitemap, Merchant Center, and indexing diagnostics.
+    """
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        base_url = _seo_site_base_url()
+        categories = list(Category.objects.all().order_by('id'))
+        active_products = list(
+            Product.objects.select_related('category')
+            .prefetch_related('images', 'variants')
+            .filter(is_archived=False)
+            .order_by('-updated_at', 'id')
+        )
+        archived_count = Product.objects.filter(is_archived=True).count()
+
+        indexable_urls = [
+            {'url': f'{base_url}/', 'type': 'Home'},
+            {'url': f'{base_url}/shop', 'type': 'Shop'},
+        ]
+        for cat in categories:
+            if cat.name:
+                indexable_urls.append({
+                    'url': f'{base_url}/shop?category={quote(cat.name)}',
+                    'type': 'Category',
+                })
+
+        seen_slugs = set()
+        duplicate_slug_count = 0
+        missing_metadata = []
+        missing_canonical = []
+        missing_images = []
+        missing_sku_count = 0
+        in_stock_count = 0
+
+        for prod in active_products:
+            if not prod.slug:
+                missing_canonical.append({'id': prod.id, 'name': prod.name, 'reason': 'Missing product slug'})
+            else:
+                slug_key = prod.slug.strip().lower()
+                if slug_key in seen_slugs:
+                    duplicate_slug_count += 1
+                seen_slugs.add(slug_key)
+                indexable_urls.append({
+                    'url': f'{base_url}/product?slug={quote(prod.slug)}',
+                    'type': 'Product',
+                })
+
+            desc_text = (prod.description or '').strip()
+            if len(desc_text) < 20:
+                missing_metadata.append({
+                    'id': prod.id,
+                    'slug': prod.slug,
+                    'name': prod.name,
+                    'reason': 'Description missing or under 20 characters',
+                })
+
+            if not prod.images.exists():
+                missing_images.append({
+                    'id': prod.id,
+                    'slug': prod.slug,
+                    'name': prod.name,
+                    'reason': 'No ProductImage record attached (uses fallback)',
+                })
+
+            variants = list(prod.variants.all())
+            if any((v.stock_quantity or 0) > 0 for v in variants) or not variants:
+                in_stock_count += 1
+            if not any(v.sku and v.sku.strip() for v in variants):
+                missing_sku_count += 1
+
+        noindex_routes = [
+            '/cart',
+            '/checkout',
+            '/wishlist',
+            '/login',
+            '/register',
+            '/forgot-password',
+            '/account',
+            '/order-confirmation',
+            '/admin-dashboard',
+            '/design-system',
+        ]
+
+        issues = []
+        if len(active_products) == 0:
+            issues.append({
+                'severity': 'critical',
+                'code': 'empty_catalog',
+                'message': 'Database currently contains 0 active products; only Home and Shop appear in sitemap and Merchant feed.',
+            })
+        if duplicate_slug_count > 0:
+            issues.append({
+                'severity': 'warning',
+                'code': 'duplicate_slugs',
+                'message': f'{duplicate_slug_count} duplicate product slug(s) detected.',
+            })
+        if missing_canonical:
+            issues.append({
+                'severity': 'critical',
+                'code': 'missing_canonical',
+                'message': f'{len(missing_canonical)} active product(s) are missing a URL slug.',
+            })
+        if missing_metadata:
+            issues.append({
+                'severity': 'warning',
+                'code': 'missing_metadata',
+                'message': f'{len(missing_metadata)} active product(s) have missing or short (<20 char) descriptions.',
+            })
+        if missing_images:
+            issues.append({
+                'severity': 'warning',
+                'code': 'missing_product_images',
+                'message': f'{len(missing_images)} active product(s) have no dedicated ProductImage record.',
+            })
+        if missing_sku_count > 0:
+            issues.append({
+                'severity': 'info',
+                'code': 'missing_sku',
+                'message': f'{missing_sku_count} active product(s) lack a variant SKU (Merchant feed falls back to MC-<id>).',
+            })
+
+        return Response({
+            'success': True,
+            'site_url': base_url,
+            'counts': {
+                'indexable_urls': len(indexable_urls),
+                'sitemap_urls': len(indexable_urls),
+                'noindex_routes': len(noindex_routes),
+                'categories': len(categories),
+                'active_products': len(active_products),
+                'archived_products': archived_count,
+                'in_stock_products': in_stock_count,
+                'missing_metadata_count': len(missing_metadata),
+                'missing_canonical_count': len(missing_canonical),
+                'missing_image_count': len(missing_images),
+                'missing_sku_count': missing_sku_count,
+            },
+            'endpoints': {
+                'robots_txt': f'{base_url}/robots.txt',
+                'sitemap_xml': f'{base_url}/sitemap.xml',
+                'merchant_feed_xml': request.build_absolute_uri('/api/seo/merchant-feed.xml'),
+            },
+            'indexable_urls': indexable_urls[:100],
+            'noindex_routes': noindex_routes,
+            'issues': issues,
+            'missing_metadata_items': missing_metadata[:25],
+            'missing_canonical_items': missing_canonical[:25],
+            'missing_image_items': missing_images[:25],
+        })
+
+
+
 
 
 

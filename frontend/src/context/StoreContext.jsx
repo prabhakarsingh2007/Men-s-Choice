@@ -22,6 +22,7 @@ import {
   removeFromWishlist as serviceRemoveFromWishlist,
   toggleWishlist as serviceToggleWishlist,
 } from '../js/services/wishlist-service.js';
+import { trackAddToCart } from '../js/services/analytics.js';
 
 const StoreContext = createContext(null);
 
@@ -71,12 +72,17 @@ export function StoreProvider({ children }) {
   const addToCart = useCallback(
     (productOrId, size = '32', color = 'Standard', quantity = 1, showBar = false) => {
       const ok = serviceAddToCart(productOrId, size, color, quantity);
-      if (ok && showBar && typeof productOrId === 'object' && productOrId) {
-        setAddedToCartInfo({
-          product: productOrId,
-          size: size || productOrId.sizes?.[0] || '32',
-          color: color && color !== 'Default' ? color : productOrId.colors?.[0] || 'Standard',
-        });
+      if (ok && typeof productOrId === 'object' && productOrId) {
+        const cleanColor = color && color !== 'Default' ? color : productOrId.colors?.[0] || 'Standard';
+        const cleanSize = size || productOrId.sizes?.[0] || '32';
+        trackAddToCart(productOrId, quantity, cleanSize, cleanColor);
+        if (showBar) {
+          setAddedToCartInfo({
+            product: productOrId,
+            size: cleanSize,
+            color: cleanColor,
+          });
+        }
       }
       return ok;
     },

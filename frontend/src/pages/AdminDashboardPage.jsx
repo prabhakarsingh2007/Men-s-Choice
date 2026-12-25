@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Download,
   ExternalLink,
+  Globe,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext.jsx';
 import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
+import { getAnalyticsMeasurementIdStatus } from '../js/services/analytics.js';
 import {
   formatAdminDate,
   formatStatusLabel,
@@ -43,6 +45,7 @@ const TAB_TITLES = {
   reviews: 'Reviews',
   discounts: 'Discounts',
   reports: 'Reports',
+  seo: 'SEO & Indexing',
   settings: 'Store Settings',
 };
 
@@ -191,6 +194,7 @@ export default function AdminDashboardPage() {
   const [reviews, setReviews] = useState([]);
 
   const [reports, setReports] = useState(null);
+  const [seoHealth, setSeoHealth] = useState(null);
 
   // Modals & Toasts
   const [productModalId, setProductModalId] = useState(undefined); // undefined=closed, null=create, id=edit
@@ -324,6 +328,11 @@ export default function AdminDashboardPage() {
         if (!res.ok) throw new Error('Failed to load store reports.');
         const d = await res.json();
         setReports(d.reports || {});
+      } else if (activeTab === 'seo') {
+        const res = await fetchWithAuth('/api/admin/seo-health/');
+        if (!res.ok) throw new Error('Failed to load SEO health diagnostics.');
+        const d = await res.json();
+        setSeoHealth(d);
       }
     } catch (err) {
       setTabError(err.message);
@@ -536,6 +545,7 @@ export default function AdminDashboardPage() {
     { id: 'reviews', label: 'Reviews', icon: Star },
     { id: 'discounts', label: 'Discounts', icon: Percent },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
+    { id: 'seo', label: 'SEO & Indexing', icon: Globe },
     { id: 'settings', label: 'Store Settings', icon: Settings },
   ];
 
@@ -1578,7 +1588,142 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* TAB 10: SETTINGS */}
+              {/* TAB 10: SEO & INDEXING */}
+              {activeTab === 'seo' && seoHealth && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Indexable URLs</div>
+                      <div className="mt-1 text-2xl font-extrabold text-slate-900">
+                        {seoHealth.counts?.indexable_urls ?? 0}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        Sitemap URL count: {seoHealth.counts?.sitemap_urls ?? 0}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Published Products</div>
+                      <div className="mt-1 text-2xl font-extrabold text-slate-900">
+                        {seoHealth.counts?.active_products ?? 0}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        In stock: {seoHealth.counts?.in_stock_products ?? 0} &bull; Archived: {seoHealth.counts?.archived_products ?? 0}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Protected Noindex Routes</div>
+                      <div className="mt-1 text-2xl font-extrabold text-slate-900">
+                        {seoHealth.counts?.noindex_routes ?? 0}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">Cart, Checkout, Auth, Account, Admin</div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Audit Warnings</div>
+                      <div className="mt-1 text-2xl font-extrabold text-slate-900">
+                        {(seoHealth.issues || []).length}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        Missing metadata: {seoHealth.counts?.missing_metadata_count ?? 0} &bull; Missing SKU: {seoHealth.counts?.missing_sku_count ?? 0}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Integration Status */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-5">
+                    <h2 className="mb-3 text-sm font-bold text-slate-900">Search Console, Analytics &amp; Merchant Feed Status</h2>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                        <div className="font-bold text-slate-800">Google Analytics 4 (VITE_GA_MEASUREMENT_ID)</div>
+                        <div className="mt-1 text-slate-600">
+                          {getAnalyticsMeasurementIdStatus().configured
+                            ? `Configured (${getAnalyticsMeasurementIdStatus().maskedId})`
+                            : 'Not set in environment (tracking paused safely)'}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                        <div className="font-bold text-slate-800">GSC Verification Meta Token</div>
+                        <div className="mt-1 text-slate-600">
+                          {String(import.meta.env.VITE_GOOGLE_SITE_VERIFICATION || '').trim()
+                            ? 'Configured via VITE_GOOGLE_SITE_VERIFICATION'
+                            : 'Not set (DNS TXT or env token pending)'}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                        <div className="font-bold text-slate-800">Merchant Center XML Feed</div>
+                        <a
+                          href={seoHealth.endpoints?.merchant_feed_xml || '/api/seo/merchant-feed.xml'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 font-medium text-blue-700 hover:underline"
+                        >
+                          Open /api/seo/merchant-feed.xml <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Audit Alerts */}
+                  {(seoHealth.issues || []).length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-5">
+                      <h2 className="mb-3 text-sm font-bold text-slate-900">Catalog &amp; Indexing Diagnostics</h2>
+                      <div className="space-y-2">
+                        {seoHealth.issues.map((issue) => (
+                          <div
+                            key={issue.code}
+                            className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+                              issue.severity === 'critical'
+                                ? 'border-red-200 bg-red-50 text-red-800'
+                                : issue.severity === 'warning'
+                                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                : 'border-slate-200 bg-slate-50 text-slate-700'
+                            }`}
+                          >
+                            <span className="mr-2 font-bold uppercase">[{issue.severity}]</span>
+                            {issue.message}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* URL Lists */}
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                      <div className="border-b border-slate-200 px-5 py-3.5">
+                        <h3 className="text-sm font-bold text-slate-900">Indexable Public URLs</h3>
+                      </div>
+                      <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                        {(seoHealth.indexable_urls || []).map((item, idx) => (
+                          <div key={idx} className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs">
+                            <span className="truncate font-mono text-slate-700">{item.url}</span>
+                            <span className="shrink-0 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              {item.type}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                      <div className="border-b border-slate-200 px-5 py-3.5">
+                        <h3 className="text-sm font-bold text-slate-900">Protected Noindex Routes</h3>
+                      </div>
+                      <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                        {(seoHealth.noindex_routes || []).map((r) => (
+                          <div key={r} className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs">
+                            <span className="font-mono text-slate-700">{r}</span>
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                              noindex, nofollow
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 11: SETTINGS */}
               {activeTab === 'settings' && (
                 <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-6">
                   <div>

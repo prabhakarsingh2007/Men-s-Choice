@@ -12,6 +12,7 @@ import {
 } from '../js/services/order-service.js';
 import { resolveCanonicalSlug } from '../js/services/product-service.js';
 import { loadRazorpaySdk } from '../js/services/razorpay-loader.js';
+import { trackBeginCheckout } from '../js/services/analytics.js';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -95,6 +96,12 @@ export default function CheckoutPage() {
   }, 0);
   const delivery = subtotal >= 999 ? 0 : 99;
   const finalTotal = subtotal + delivery;
+
+  useEffect(() => {
+    if (!checkingSession && cartItems.length > 0) {
+      trackBeginCheckout(cartItems, finalTotal);
+    }
+  }, [checkingSession, cartItems, finalTotal]);
 
   const validateForm = () => {
     const nextErr = {};

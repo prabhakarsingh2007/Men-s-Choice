@@ -8,6 +8,7 @@ import { useStore } from '../context/StoreContext.jsx';
 import { buildApiUrl, fetchWithAuth } from '../js/services/api.js';
 import { fetchProductByIdOrSlug, fetchRelatedProducts } from '../js/services/product-service.js';
 import { getProductWebpSrcSet } from '../js/utils/image-utils.js';
+import { trackViewItem } from '../js/services/analytics.js';
 
 function formatEstDate(daysAhead = 3) {
   const dt = new Date();
@@ -151,6 +152,7 @@ export default function ProductPage() {
       setLoading(false);
 
       if (prod) {
+        trackViewItem(prod);
         setSelectedColor(prod.colors?.[0] || 'Blue');
         const identifier = prod.slug || prod.id;
         loadReviews(identifier);

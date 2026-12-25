@@ -1,7 +1,8 @@
 from django.urls import path
 from .views import (
     RegisterView, LoginView, LogoutView, UserProfileView, CSRFTokenView,
-    ChangePasswordView, PasswordResetView, HealthCheckView, SitemapXMLView, SeoMetadataView,
+    ChangePasswordView, PasswordResetView, HealthCheckView, SitemapXMLView,
+    SeoMetadataView, MerchantFeedXMLView, AdminSeoHealthView,
     CategoryListView, ProductListView, ProductDetailView,
     CartView, AddToCartView, UpdateCartItemView, ClearCartView,
     WishlistView, ToggleWishlistView, AddressListCreateView, AddressDetailView,
@@ -23,6 +24,7 @@ urlpatterns = [
     path('health/', HealthCheckView.as_view(), name='health_check'),
     path('sitemap.xml', SitemapXMLView.as_view(), name='api_sitemap_xml'),
     path('seo/meta/', SeoMetadataView.as_view(), name='seo_metadata'),
+    path('seo/merchant-feed.xml', MerchantFeedXMLView.as_view(), name='merchant_feed_xml'),
 
     # Auth Endpoints
     path('auth/csrf/', CSRFTokenView.as_view(), name='auth_csrf'),
@@ -87,6 +89,7 @@ urlpatterns = [
     path('admin/customers/', AdminCustomerListView.as_view(), name='admin_customer_list'),
     path('admin/reviews/', AdminReviewListView.as_view(), name='admin_review_list'),
     path('admin/reviews/<int:review_id>/', AdminReviewListView.as_view(), name='admin_review_detail'),
+    path('admin/seo-health/', AdminSeoHealthView.as_view(), name='admin_seo_health'),
 
     # Shiprocket Logistics & Tracking (Phase 2B)
     path('shipping/check-serviceability/', ShippingServiceabilityView.as_view(), name='shipping_serviceability'),

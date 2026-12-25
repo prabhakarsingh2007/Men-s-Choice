@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import NoIndex from './components/NoIndex.jsx';
 import StorefrontLayout from './components/StorefrontLayout.jsx';
 import { StoreProvider } from './context/StoreContext.jsx';
+import { trackPageView } from './js/services/analytics.js';
 import HomePage from './pages/HomePage.jsx';
 
 const ShopPage = lazy(() => import('./pages/ShopPage.jsx'));
@@ -23,7 +24,23 @@ function ScrollToTop() {
   const { pathname, search } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
+    trackPageView(`${pathname}${search}`, document.title);
   }, [pathname, search]);
+  return null;
+}
+
+function GscVerificationMeta() {
+  useEffect(() => {
+    const token = String(import.meta.env.VITE_GOOGLE_SITE_VERIFICATION || '').trim();
+    if (!token) return;
+    let el = document.querySelector('meta[name="google-site-verification"]');
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute('name', 'google-site-verification');
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', token);
+  }, []);
   return null;
 }
 
@@ -60,6 +77,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <StoreProvider>
+        <GscVerificationMeta />
         <ScrollToTop />
         <Suspense fallback={<RouteFallback />}>
           <Routes>

@@ -160,12 +160,19 @@ export function injectSeoIntoTemplate(templateHtml, seo) {
     .replace(/<meta[^>]+name=["']twitter:[^"']+["'][^>]*>\s*/gi, '')
     .replace(/<script[^>]+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>\s*/gi, '');
 
+  const gscToken = String(
+    process.env.GOOGLE_SITE_VERIFICATION || process.env.VITE_GOOGLE_SITE_VERIFICATION || ''
+  ).trim();
+
   const headTags = [
     `<title>${escapeHtml(seo.title)}</title>`,
     seo.description
       ? `<meta name="description" content="${escapeHtml(seo.description)}" />`
       : '',
     `<meta name="robots" content="${escapeHtml(seo.robots || 'index, follow')}" />`,
+    gscToken
+      ? `<meta name="google-site-verification" content="${escapeHtml(gscToken)}" />`
+      : '',
     seo.canonicalUrl
       ? `<link rel="canonical" href="${escapeHtml(seo.canonicalUrl)}" />`
       : '',

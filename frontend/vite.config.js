@@ -9,12 +9,19 @@ function seoTemplateCopyPlugin() {
   return {
     name: 'mens-choice-seo-template-copy',
     closeBundle() {
-      const builtHtml = path.resolve(process.cwd(), 'dist', 'index.html');
+      const distDir = path.resolve(process.cwd(), 'dist');
+      const builtHtml = path.join(distDir, 'index.html');
+      const spaHtml = path.join(distDir, '_spa.html');
       const targetDir = path.resolve(process.cwd(), 'api');
       const targetFile = path.join(targetDir, '_template.html');
       if (fs.existsSync(builtHtml)) {
         fs.mkdirSync(targetDir, { recursive: true });
         fs.copyFileSync(builtHtml, targetFile);
+        fs.copyFileSync(builtHtml, spaHtml);
+        // Prevent Vercel static index.html from shadowing the / -> /api/seo?route=home rewrite
+        if (process.env.VERCEL) {
+          fs.unlinkSync(builtHtml);
+        }
       }
     },
   };

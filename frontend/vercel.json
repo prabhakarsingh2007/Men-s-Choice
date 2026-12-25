@@ -23,14 +23,14 @@
     },
     {
       "source": "/:private(cart|wishlist|login|register|forgot-password|account|checkout|order-confirmation|design-system|admin-dashboard|home|home\\.html|index\\.html|shop\\.html|product\\.html)",
-      "destination": "/index.html"
+      "destination": "/_spa.html"
     },
     {
       "source": "/:privateTrailing(cart|wishlist|login|register|forgot-password|account|checkout|order-confirmation|design-system|admin-dashboard)/",
-      "destination": "/index.html"
+      "destination": "/_spa.html"
     },
     {
-      "source": "/((?!robots\\.txt|sitemap\\.xml|api/|assets/|products/|images/|videos/|favicon\\.svg|index\\.html).*)",
+      "source": "/((?!robots\\.txt|sitemap\\.xml|api/|assets/|products/|images/|videos/|favicon\\.svg|_spa\\.html|index\\.html).*)",
       "destination": "/api/seo?route=notfound"
     }
   ],
